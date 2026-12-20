@@ -6,7 +6,7 @@
 "use strict";
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
-const VERSIONE = 2;
+const VERSIONE = 3;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -295,13 +295,31 @@ const tutte = D => D.matches.concat(D.doppi).sort((x, y) => x.played_on < y.play
 const fn = (m, singolo, dop) => m.doppio ? dop : singolo;   // nome della funzione del database giusta
 
 /* ---------- statistiche: Elo (1200 di partenza), percentuali, testa a testa ---------- */
-function computeStats() {
-  const D = S.data, P = {};
+/* ---------- stagioni: le classifiche valgono per l'anno solare (si azzerano il 31/12), i livelli no ---------- */
+const ANNO = () => new Date().getFullYear();
+const annoDi = d => +String(d || "").slice(0, 4);
+// anni già finiti che hanno partite confermate (dal più recente)
+const stagioniPassate = D => [...new Set(D.matches.concat(D.doppi).filter(m => m.status === "confirmed").map(m => annoDi(m.played_on)))].filter(a => a < ANNO()).sort((a, b) => b - a);
+// classifiche di un anno passato, senza toccare quelle della stagione in corso
+function stagione(anno) {
+  const D = S.data; computeStats(anno);
+  const r = { anno, ranking: D.ranking.filter(p => p.w + p.l), doppioRank: D.doppioRank, players: D.players,
+    partite: D.matches.filter(m => m.status === "confirmed" && annoDi(m.played_on) === anno).length, doppi: D.doppi.filter(m => m.status === "confirmed" && annoDi(m.played_on) === anno).length,
+    tornei: D.tournaments.filter(t => t.status !== "iscrizioni" && annoDi(t.created_at) === anno).map(t => ({ t, st: tourState(t) })) };
+  computeStats(); return r;
+}
+function computeStats(anno) {
+  anno = anno || ANNO();
+  const D = S.data, P = {}; D.anno = anno;
+  // punti esperienza (livelli): contano tutte le partite di sempre, non si azzerano
+  D.xp = {}; const xp = (id, n) => D.xp[id] = (D.xp[id] || 0) + n;
+  D.matches.filter(m => m.status === "confirmed").forEach(m => [m.p1, m.p2].forEach(id => xp(id, id === m.winner ? 30 : 10)));
+  D.doppi.filter(m => m.status === "confirmed").forEach(m => m.giocatori.forEach((id, i) => xp(id, (i < 2) === (m.vince === "a") ? 15 : 5)));
   D.members.filter(m => m.status === "approved").forEach((m, i) => P[m.user_id] = { id: m.user_id, name: m.display_name, color: COLORS[i % COLORS.length], role: m.role, avatar: m.avatar,
     elo: 1200, delta: 0, w: 0, l: 0, dw: 0, dl: 0, ns: 0, sw: 0, sl: 0, pw: 0, pl: 0, form: [], best: 0, cur: 0, dec: [0, 0], h2h: {}, tw: 0, tf: 0 });
   const name = id => (P[id] || D.members.find(m => m.user_id === id) || { display_name: "?" }).name || (D.members.find(m => m.user_id === id) || {}).display_name || "?";
   D.name = name;
-  const conf = D.matches.filter(m => m.status === "confirmed");
+  const conf = D.matches.filter(m => m.status === "confirmed" && annoDi(m.played_on) === anno);
   conf.forEach(m => {
     const A = P[m.p1], B = P[m.p2]; if (!A || !B) return;
     const aw = m.winner === m.p1, W = aw ? A : B, L = aw ? B : A;
@@ -315,10 +333,10 @@ function computeStats() {
     if (nSet >= 3) { const a = m.sets.filter(([x, y]) => x > y).length, b = nSet - a; if (Math.abs(a - b) === 1) { W.dec[0]++; W.dec[1]++; L.dec[1]++; } }
     const h = (p, o) => p.h2h[o.id] = p.h2h[o.id] || [0, 0]; h(W, L)[0]++; h(L, W)[1]++;
   });
-  D.tournaments.filter(t => t.status !== "iscrizioni").forEach(t => { const st = tourState(t); if (st.champion && P[st.champion]) P[st.champion].tw++; if (st.finalists) st.finalists.forEach(f => { if (f !== st.champion && P[f]) P[f].tf++; }); });
+  D.tournaments.filter(t => t.status !== "iscrizioni" && annoDi(t.created_at) === anno).forEach(t => { const st = tourState(t); if (st.champion && P[st.champion]) P[st.champion].tw++; if (st.finalists) st.finalists.forEach(f => { if (f !== st.champion && P[f]) P[f].tf++; }); });
   // classifica del doppio: ogni coppia vale la media dei due, e i compagni guadagnano o perdono gli stessi punti
   const Dp = {}; Object.values(P).forEach(p => Dp[p.id] = { id: p.id, name: p.name, color: p.color, avatar: p.avatar, elo: 1200, delta: 0, w: 0, l: 0 });
-  D.doppi.filter(m => m.status === "confirmed").forEach(m => {
+  D.doppi.filter(m => m.status === "confirmed" && annoDi(m.played_on) === anno).forEach(m => {
     const A = [Dp[m.a1], Dp[m.a2]], B = [Dp[m.b1], Dp[m.b2]]; if (A.concat(B).some(x => !x)) return;
     const ra = (A[0].elo + A[1].elo) / 2, rb = (B[0].elo + B[1].elo) / 2, aw = m.vince === "a";
     const d = Math.round(24 * ((aw ? 1 : 0) - 1 / (1 + Math.pow(10, (rb - ra) / 400))));
@@ -412,7 +430,7 @@ const LIVELLI = [[0, "Garzone della Taverna", "🍺"], [50, "Scudiero del Bastio
   [220, "Cacciatore di Troll", "👹"], [360, "Evocatore di Spettri", "💀"], [540, "Arcimago delle Tempeste", "🔮"],
   [780, "Cavaliere Nero della Rocca", "🏰"], [1100, "Domatore di Draghi", "🐉"], [1500, "Re dei Mille Regni", "👑"]];
 function livello(id) {
-  const p = S.data.players[id] || { w: 0, l: 0, dw: 0, dl: 0 }, xp = p.w * 30 + p.l * 10 + (p.dw || 0) * 15 + (p.dl || 0) * 5;
+  const p = S.data.players[id] || { w: 0, l: 0, dw: 0, dl: 0 }, xp = (S.data.xp || {})[id] || 0;
   let n = 0; while (n + 1 < LIVELLI.length && xp >= LIVELLI[n + 1][0]) n++;
   const da = LIVELLI[n][0], a = LIVELLI[n + 1] ? LIVELLI[n + 1][0] : null;
   return { n: n + 1, nome: LIVELLI[n][1], ico: LIVELLI[n][2], xp, prossimo: LIVELLI[n + 1] ? LIVELLI[n + 1][1] : null, manca: a ? a - xp : 0, perc: a ? Math.round((xp - da) / (a - da) * 100) : 100 };
@@ -425,11 +443,27 @@ function draw() {
   const top = (t, small, back) => `<div class="top">${back ? `<button class="back" id="back">‹ ${esc(back)}</button>` : `<small>${esc(small || "")}</small>`}<h1>${esc(t)}</h1></div>`;
   let h = "";
   const daGruppo = S.tab === "gruppo" && String(S.sub || "").startsWith("g:");
-  if ((S.tab === "classifica" && S.sub) || daGruppo) {   // scheda giocatore (dalla Classifica o da Gruppo › Statistiche giocatori)
+  const arch = S.tab === "classifica" && String(S.sub || "").startsWith("arch");
+  const riga = (p, i) => `<div class="row"><span class="pos">${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>${av(P[p.id] || p)}<span class="n"><b>${esc(p.name)}</b><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span><span class="pts">${p.elo}</span></div>`;
+  if (arch && S.sub === "arch") {   // archivio: elenco delle stagioni passate
+    const anni = stagioniPassate(D);
+    h = top("Archivio", "", "Classifica") + `<p class="hint" style="margin:0 18px 8px">Le classifiche si azzerano il 31 dicembre: qui restano quelle finali di ogni anno.</p>
+      <div class="card">${anni.length ? anni.map(a => { const st = stagione(a), c = st.ranking[0];
+        return `<div class="row tap" data-arch="${a}"><span class="pos">📜</span><span class="n"><b>Stagione ${a}</b><em>${c ? `🏆 ${esc(c.name)} · ` : ""}${st.partite + st.doppi} partite</em></span><b class="chev">›</b></div>`; }).join("")
+        : `<p class="empty">Ancora nessuna stagione conclusa. La prima finisce il 31 dicembre ${ANNO()}.</p>`}</div>`;
+  } else if (arch) {   // una stagione passata
+    const st = stagione(+S.sub.slice(5)), pod = st.ranking.slice(0, 3);
+    h = top(`Stagione ${st.anno}`, "", "Archivio") +
+      (pod.length ? `<div class="card podio"><h3>Podio</h3>${pod.map((p, i) => `<div class="row"><span class="pos med">${["🥇", "🥈", "🥉"][i]}</span>${av(P[p.id] || p, 44)}<span class="n"><b>${esc(p.name)}</b><em>${p.elo} punti · ${p.w}V · ${p.l}P</em></span></div>`).join("")}</div>` : "") +
+      `<div class="card"><h3>Classifica finale</h3>${st.ranking.length ? st.ranking.map(riga).join("") : `<p class="empty">Nessuna partita in singolo.</p>`}</div>` +
+      (st.doppioRank.length ? `<div class="card"><h3>Classifica del doppio</h3>${st.doppioRank.map(riga).join("")}</div>` : "") +
+      (st.tornei.length ? `<div class="card"><h3>Tornei</h3>${st.tornei.map(({ t, st: x }) => `<div class="kv"><span>${esc(t.name)}</span><b>${x.champion ? "🏆 " + esc(D.name(x.champion)) : "non concluso"}</b></div>`).join("")}</div>` : "") +
+      `<p class="hint" style="text-align:center">${st.partite} partite in singolo${st.doppi ? ` e ${st.doppi} in doppio` : ""} nel ${st.anno}.</p>`;
+  } else if ((S.tab === "classifica" && S.sub) || daGruppo) {   // scheda giocatore (dalla Classifica o da Gruppo › Statistiche giocatori)
     const p = P[daGruppo ? S.sub.slice(2) : S.sub]; if (!p) { S.sub = daGruppo ? "giocatori" : null; return draw(); }
     const n = p.w + p.l, others = D.ranking.filter(o => o.id !== p.id && p.h2h[o.id]);
     const L = livello(p.id);
-    h = top(p.name, "", daGruppo ? "Giocatori" : "Classifica") + `<div class="card"><div class="row" style="border:0;padding:0 0 10px">${av(p, 52)}<span class="n"><b>${lvBadge(p.id)} ${L.ico} ${esc(L.nome)}</b><em>${L.xp} punti esperienza${L.prossimo ? ` · mancano ${L.manca} per «${esc(L.prossimo)}»` : " · livello massimo"}</em></span></div>
+    h = top(p.name, "", daGruppo ? "Giocatori" : "Classifica") + `<p class="hint" style="margin:-2px 18px 8px">Numeri della stagione ${D.anno}: si azzerano il 31 dicembre. Il livello invece resta.</p><div class="card"><div class="row" style="border:0;padding:0 0 10px">${av(p, 52)}<span class="n"><b>${lvBadge(p.id)} ${L.ico} ${esc(L.nome)}</b><em>${L.xp} punti esperienza${L.prossimo ? ` · mancano ${L.manca} per «${esc(L.prossimo)}»` : " · livello massimo"}</em></span></div>
       <div class="bar"><i style="width:${L.perc}%"></i></div></div><div class="card"><div class="big"><div><b>${pct(p.w, n)}%</b><span>partite vinte</span></div><div><b>${p.ns ? pct(p.sw, p.sw + p.sl) + "%" : "—"}</b><span>set vinti</span></div><div><b>${p.ns ? pct(p.pw, p.pw + p.pl) + "%" : "—"}</b><span>punti vinti</span></div></div>
       ${p.ns < n ? `<p class="hint" style="margin:8px 0 0">Set e punti contano solo ${p.ns === 1 ? "la partita" : "le " + p.ns + " partite"} con il punteggio; ${n - p.ns === 1 ? "l'altra vale" : "le altre " + (n - p.ns) + " valgono"} solo come vittoria o sconfitta.</p>` : ""}
       <div class="kv" style="margin-top:10px"><span>Punteggio</span><b>${p.elo}${p.delta ? ` <small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</b></div>
@@ -448,14 +482,17 @@ function draw() {
         <button class="btn danger wide" style="margin:0;width:100%" data-rem="${p.id}">Togli dal gruppo</button></div>`;
   } else if (S.tab === "classifica") {
     const dop = S.vista === "doppio" && D.doppi.length, mia = !dop && S.vista === "mia" && D.mine, R = dop ? D.doppioRank : mia ? D.mine.ranking : D.ranking;
-    h = top("Classifica", `${g.name} · ${D.ranking.length} giocator${D.ranking.length === 1 ? "e" : "i"}`) +
+    const passate = stagioniPassate(D), vuota = !D.ranking.some(p => p.w + p.l);
+    h = top("Classifica", `${g.name} · stagione ${D.anno}`) +
+      (vuota && passate.length ? `<p class="hint" style="margin:0 18px 8px">🎉 Nuova stagione: si riparte tutti da 1200. La classifica del ${passate[0]} è nell'Archivio.</p>` : "") +
       (D.mine || D.doppi.length ? `<div class="seg" id="c-vista" style="margin:0 14px 4px"><button data-v="generale" class="${mia || dop ? "" : "on"}">Generale</button>${D.mine ? `<button data-v="mia" class="${mia ? "on" : ""}">Dal mio ingresso</button>` : ""}${D.doppi.length ? `<button data-v="doppio" class="${dop ? "on" : ""}">Doppio</button>` : ""}</div>
         <p class="hint" style="margin:6px 18px 0">${dop ? "Solo le partite in doppio: la coppia vale la media dei due, e i compagni prendono gli stessi punti." : mia ? `Conta solo le partite in singolo dal ${dlab(D.mine.dal)}, da quando fai parte del gruppo.` : "Conta tutte le partite in singolo del gruppo."}</p>` : "") +
       `<div class="card">${dop && !R.length ? `<p class="empty">Ancora nessun doppio confermato.</p>` : ""}${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)} ${lvBadge(p.id)}</b><em class="lvn">${livello(p.id).ico} ${esc(livello(p.id).nome)}</em><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
         <span class="pts">${p.elo}${p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</span></div>`).join("")}</div>
+      <div class="card"><div class="row tap" data-arch="" style="border:0;padding:2px 0"><span class="pos">📜</span><span class="n"><b>Archivio delle stagioni</b><em>${passate.length ? `Classifiche finali: ${passate.join(", ")}` : `La stagione ${D.anno} si chiude il 31 dicembre`}</em></span><b class="chev">›</b></div></div>
       ${D.daFare ? `<button class="btn pri wide" id="go-conf">${D.daFare === 1 ? (D.toFix.length ? "1 correzione da confermare" : "1 partita da confermare") : D.daFare + " cose da confermare"}</button>` : ""}
       <div class="card"><h3>Ultime partite</h3>${matchList(D.tutte.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
-      <p class="hint" style="text-align:center">Il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te. Il livello sale con l'esperienza: 10 punti per ogni partita giocata, 30 se la vinci; in doppio vale la metà.</p>`;
+      <p class="hint" style="text-align:center">Ogni anno la classifica riparte da capo: il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te. Il livello sale con l'esperienza: 10 punti per ogni partita giocata, 30 se la vinci; in doppio vale la metà.</p>`;
   } else if (S.tab === "partite" && S.sub) {   // dettaglio di una partita, oppure la sua correzione
     const edit = S.sub.startsWith("edit:"), m = D.tutte.find(x => x.id === (edit ? S.sub.slice(5) : S.sub));
     if (!m) { S.sub = null; return draw(); }
@@ -637,7 +674,8 @@ async function act(fn, ok) {
 }
 function bind() {
   const D = S.data, g = D.group;
-  if ($("#back")) $("#back").onclick = () => { const x = String(S.sub || ""); S.sub = x.startsWith("edit:") ? x.slice(5) : x.startsWith("g:") ? "giocatori" : null; draw(); };
+  if ($("#back")) $("#back").onclick = () => { const x = String(S.sub || ""); S.sub = x.startsWith("edit:") ? x.slice(5) : x.startsWith("g:") ? "giocatori" : x.startsWith("arch:") ? "arch" : null; draw(); scrollTo(0, 0); };
+  $$("[data-arch]").forEach(r => r.onclick = () => { S.sub = r.dataset.arch ? "arch:" + r.dataset.arch : "arch"; draw(); scrollTo(0, 0); });
   $$("[data-p]").forEach(r => r.onclick = () => { S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
   $$("#c-vista button").forEach(b => b.onclick = () => { S.vista = b.dataset.v; draw(); });
   if ($("#go-conf")) $("#go-conf").onclick = () => { S.tab = "partite"; draw(); };

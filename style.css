@@ -104,3 +104,4 @@ main { padding-bottom: calc(var(--tb-h) + 34px); }
 
 .card.dev { border: 1px dashed rgba(249,199,79,.45); }
 .sets.cop b { font-size: 13px; color: var(--muted); text-align: center; font-weight: 600; }
+.podio .pos.med { font-size: 26px; width: 34px; }
