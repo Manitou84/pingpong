@@ -288,9 +288,10 @@ function computeStats() {
     });
     D.mine = { dal, ranking: Object.values(Q).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l)) };
   }
-  D.toConfirm = D.matches.filter(m => m.status === "pending" && m.created_by !== uid() && [m.p1, m.p2].includes(uid()));
+  // una partita entra in classifica quando l'hanno confermata tutti e due i giocatori: qui quelle che mancano a me
+  D.toConfirm = D.matches.filter(m => m.status === "pending" && [m.p1, m.p2].includes(uid()) && !(m.conferme || []).includes(uid()));
   // correzioni proposte da altri su partite già confermate: le confermo io se sono uno dei due giocatori
-  D.toFix = D.matches.filter(m => m.proposta && m.status === "confirmed" && m.proposta_da !== uid() && [m.p1, m.p2].includes(uid()));
+  D.toFix = D.matches.filter(m => m.proposta && m.status === "confirmed" && [m.p1, m.p2].includes(uid()) && !(m.proposta_ok || []).includes(uid()));
   D.daFare = D.toConfirm.length + D.toFix.length;
   D.isAdmin = (D.members.find(m => m.user_id === uid()) || {}).role === "admin";
 }
@@ -381,10 +382,10 @@ function draw() {
     if (!m) { S.sub = null; return draw(); }
     const gioca = [m.p1, m.p2].includes(uid()), pend = m.status === "pending";
     const puoCorr = D.isAdmin || (pend ? m.created_by === uid() : gioca), puoDel = D.isAdmin || (pend && m.created_by === uid());
-    const puoConf = pend && m.created_by !== uid() && (gioca || D.isAdmin);
+    const puoConf = D.toConfirm.includes(m);
     if (edit && puoCorr) h = top("Correggi", "", "Partita") + newMatchForm({ a: m.p1, b: m.p2, tour: m.tournament_id, edit: m });
     else h = top("Partita", "", "Partite") + `<div class="card">${matchRow(m)}
-        <p class="hint" style="margin:10px 0 0">${pend ? `In attesa di conferma${m.created_by === uid() ? " dell'avversario" : ""}.` : "Confermata: conta in classifica."} Registrata da ${esc(D.name(m.created_by))}.</p>
+        <p class="hint" style="margin:10px 0 0">${pend ? `In attesa di conferma: ${mancano(m.conferme, m)}.` : "Confermata da tutti e due: conta in classifica."} Registrata da ${esc(D.name(m.created_by))}.</p>
         ${m.proposta ? propostaBox(m, D.toFix.includes(m)) : ""}</div>
       ${puoConf ? `<div class="btns" style="margin:0 14px"><button class="btn ok" data-ok="${m.id}">Confermo</button><button class="btn no" data-ko="${m.id}">Non è andata così</button></div>` : ""}
       ${puoCorr ? `<button class="btn wide" id="m-edit">${m.proposta ? "Cambia la correzione" : "Correggi"}</button>` : ""}
@@ -394,9 +395,9 @@ function draw() {
     const mine = D.toConfirm, pend = D.matches.filter(m => m.status === "pending" && !mine.includes(m)), conf = D.matches.filter(m => m.status === "confirmed").reverse();
     h = top("Partite", g.name) + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
       ${D.toFix.map(m => matchRow(m, propostaBox(m, true))).join("")}</div>` : "") +
-      (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, "", D.isAdmin || m.created_by === uid())).join("")}</div>` : "") +
-      `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, "", D.isAdmin || [m.p1, m.p2].includes(uid()))).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>` +
-      `<p class="hint" style="text-align:center">Tocca una tua partita per correggerla: la correzione vale quando l'altro giocatore la conferma.</p>`;
+      (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, "", true)).join("")}</div>` : "") +
+      `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, "", true)).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>` +
+      `<p class="hint" style="text-align:center">Tocca una partita per correggerla: la correzione vale quando l'hanno confermata tutti e due i giocatori.</p>`;
   } else if (S.tab === "nuova") {
     h = top("Nuova partita", g.name) + newMatchForm();
   } else if (S.tab === "tornei" && S.sub === "new") {
@@ -463,12 +464,18 @@ function matchRow(m, extra, tap) {
     <div class="l2"><span>${dlab(m.played_on)}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : m.proposta ? "correzione in attesa" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${extra || ""}</div>`;
 }
 // riquadro della correzione proposta (con i pulsanti se tocca a me rispondere)
+// chi deve ancora confermare (partita o correzione)
+function mancano(ok, m, soloNomi) {
+  const D = S.data, man = [m.p1, m.p2].filter(p => !(ok || []).includes(p)).map(p => p === uid() ? "te" : D.name(p));
+  const n = man.length === 2 ? `${esc(man[0])} e ${esc(man[1])}` : esc(man[0] || "");
+  return soloNomi ? n : `manca ${n}`;
+}
 function propostaBox(m, rispondo) {
   const D = S.data, P = m.proposta, st = P.sets || [], sa = st.filter(([x, y]) => x > y).length;
   const ris = st.length ? `${sa}–${st.length - sa} (${st.map(([x, y]) => `${x}-${y}`).join(" · ")})` : `vince ${esc(D.name(P.winner))}`;
   return `<div class="prop"><b>Correzione proposta da ${esc(D.name(m.proposta_da))}</b><span>${ris}${P.played_on !== m.played_on ? " · " + dlab(P.played_on) : ""}</span>
     ${rispondo ? `<div class="btns"><button class="btn ok sm" data-cok="${m.id}">Confermo la correzione</button><button class="btn no sm" data-cko="${m.id}">Rifiuto</button></div>`
-      : `<em>${m.proposta_da === uid() ? "Aspetta la conferma dell'altro giocatore." : "Aspetta la conferma di uno dei due giocatori."}</em>`}</div>`;
+      : `<em>Manca la conferma di ${mancano(m.proposta_ok, m, true)}. Fino ad allora vale il risultato di prima.</em>`}</div>`;
 }
 const matchList = ms => ms.length ? ms.map(m => matchRow(m)).join("") : `<p class="empty">Ancora nessuna partita.</p>`;
 const setMemo = () => { let n = 3; try { n = +localStorage.getItem("pp-set") || 3; } catch (e) { } return [1, 3, 5, 7].includes(n) ? n : 3; };
@@ -482,12 +489,12 @@ function newMatchForm(pre) {
   if (ppl.length < 2) return `<div class="card"><p class="empty">Serve almeno un altro giocatore nel gruppo.</p></div>`;
   return `<div class="card">${t ? `<p class="hint" style="margin-top:0">Torneo: <b>${esc(t.name)}</b></p>` : ""}
     <div class="seg" id="m-mode" style="margin-bottom:10px"><button data-mm="set" class="${soloV ? "" : "on"}">Con i punteggi</button><button data-mm="win" class="${soloV ? "on" : ""}">Solo chi ha vinto</button></div>
-    <div class="sets"><span></span><select id="m-a" ${pre || !D.isAdmin ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${D.isAdmin || pre ? opt(b) : opt(b).split("</option>").filter(o => o && !o.includes(`value="${me}"`)).map(o => o + "</option>").join("")}</select></div>
+    <div class="sets"><span></span><select id="m-a" ${pre ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${opt(b)}</select></div>
     ${t ? "" : `<label class="f" id="m-bo-row" ${soloV ? "hidden" : ""}><span>Al meglio dei</span><div class="seg" id="m-bo">${[1, 3, 5, 7].map(n => `<button type="button" data-bo="${n}" class="${n === bo ? "on" : ""}">${n} set</button>`).join("")}</div></label>`}
     <div id="m-sets" ${soloV ? "hidden" : ""}>${setRows(bo, sv)}</div>
     <div id="m-win" class="sets" ${soloV ? "" : "hidden"}><span>Vince</span><button type="button" class="btn ${soloV && E.winner === E.p1 ? "pri" : ""}" data-w="a">Sinistra</button><button type="button" class="btn ${soloV && E.winner === E.p2 ? "pri" : ""}" data-w="b">Destra</button></div>
     <label class="f"><span>Giorno</span><input type="date" id="m-d" value="${E ? E.played_on : todayIso()}"></label>
-    <p class="hint" id="m-hint">${E ? "Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'altro giocatore la conferma; fino ad allora resta il risultato di prima. I giocatori non si cambiano." : `Lascia vuoti i set non giocati. L'avversario riceve la richiesta di conferma.`}</p><p class="err" id="m-err"></p></div>
+    <p class="hint" id="m-hint">${E ? "Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'hanno confermata tutti e due i giocatori; fino ad allora resta il risultato di prima. I giocatori non si cambiano." : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata tutti e due i giocatori.`}</p><p class="err" id="m-err"></p></div>
     <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}">${E ? "Salva correzione" : "Salva partita"}</button>`;
 }
 
@@ -509,10 +516,13 @@ function bind() {
   $$("[data-p]").forEach(r => r.onclick = () => { S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
   $$("#c-vista button").forEach(b => b.onclick = () => { S.vista = b.dataset.v; draw(); });
   if ($("#go-conf")) $("#go-conf").onclick = () => { S.tab = "partite"; draw(); };
-  $$("[data-ok]").forEach(b => b.onclick = () => act(() => rpc("pp_confirm_match", { mid: b.dataset.ok, ok: true }), "Partita confermata"));
+  const ultimo = (ok, m) => [m.p1, m.p2].every(p => p === uid() || (ok || []).includes(p));   // dopo di me l'hanno confermata entrambi?
+  $$("[data-ok]").forEach(b => b.onclick = () => { const m = D.matches.find(x => x.id === b.dataset.ok);
+    act(() => rpc("pp_confirm_match", { mid: m.id, ok: true }), ultimo(m.conferme, m) ? "Confermata: entra in classifica" : "Conferma registrata: manca l'altro giocatore"); });
   $$("[data-ko]").forEach(b => b.onclick = () => { if (confirm("Rifiutare questo risultato? Chi l'ha inserito potrà segnarlo di nuovo.")) act(() => rpc("pp_confirm_match", { mid: b.dataset.ko, ok: false }), "Risultato rifiutato"); });
   $$("[data-del]").forEach(b => b.onclick = () => { if (confirm("Eliminare questa partita?")) { S.sub = null; act(() => rpc("pp_delete_match", { mid: b.dataset.del }), "Partita eliminata"); } });
-  $$("[data-cok]").forEach(b => b.onclick = () => act(() => rpc("pp_rispondi_correzione", { mid: b.dataset.cok, ok: true }), "Correzione confermata"));
+  $$("[data-cok]").forEach(b => b.onclick = () => { const m = D.matches.find(x => x.id === b.dataset.cok);
+    act(() => rpc("pp_rispondi_correzione", { mid: m.id, ok: true }), ultimo(m.proposta_ok, m) ? "Correzione applicata" : "Conferma registrata: manca l'altro giocatore"); });
   $$("[data-cko]").forEach(b => b.onclick = () => { if (confirm("Rifiutare la correzione? Resta il risultato di prima.")) act(() => rpc("pp_rispondi_correzione", { mid: b.dataset.cko, ok: false }), "Correzione rifiutata"); });
   $$("[data-mid]").forEach(r => r.onclick = () => { S.tab = "partite"; S.sub = r.dataset.mid; draw(); scrollTo(0, 0); });
   if ($("#m-edit")) $("#m-edit").onclick = () => { S.sub = "edit:" + S.sub; draw(); scrollTo(0, 0); };
@@ -520,7 +530,7 @@ function bind() {
     const nm = () => { const A = $("#m-a"), B = $("#m-b"); $('[data-w="a"]').textContent = A.options[A.selectedIndex].text.replace(" (tu)", ""); $('[data-w="b"]').textContent = B.options[B.selectedIndex].text.replace(" (tu)", ""); };
     nm(); $("#m-a").onchange = nm; $("#m-b").onchange = nm;
     $$("#m-mode button").forEach(x => x.onclick = () => { $$("#m-mode button").forEach(y => y.classList.toggle("on", y === x)); const w = x.dataset.mm === "win";
-      $("#m-sets").hidden = w; $("#m-win").hidden = !w; if ($("#m-bo-row")) $("#m-bo-row").hidden = w; $("#m-hint").textContent = w ? "Conta come vittoria in classifica, ma non entra nelle percentuali di set e punti. L'avversario riceve la richiesta di conferma." : "Lascia vuoti i set non giocati. L'avversario riceve la richiesta di conferma."; });
+      $("#m-sets").hidden = w; $("#m-win").hidden = !w; if ($("#m-bo-row")) $("#m-bo-row").hidden = w; $("#m-hint").textContent = w ? "Conta come vittoria in classifica, ma non entra nelle percentuali di set e punti. Entra in classifica quando l'hanno confermata tutti e due i giocatori." : "Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata tutti e due i giocatori."; });
     $$("[data-w]").forEach(x => x.onclick = () => $$("[data-w]").forEach(y => y.classList.toggle("pri", y === x)));
     $$("#m-bo button").forEach(x => x.onclick = () => {   // cambia il numero di set (e lo ricorda su questo telefono), tenendo i punteggi già scritti
       const n = +x.dataset.bo, old = {}; $$("#m-sets input").forEach(i => old[i.dataset.s] = i.value);
@@ -547,11 +557,10 @@ function bind() {
       return;
     }
     try { await rpc("pp_add_match", { g: g.id, a, b, s: sets, day: $("#m-d").value || todayIso(), tour: $("#m-go").dataset.tour || null, rkey: $("#m-go").dataset.key || null, win });
-      toast(D.isAdmin && ![a, b].includes(uid()) ? "Partita salvata" : "Salvata: aspetta la conferma dell'avversario"); await loadData(); S.tab = "partite"; S.sub = null; draw(); }
+      toast([a, b].includes(uid()) ? "Salvata: aspetta la conferma dell'avversario" : "Salvata: aspetta la conferma dei due giocatori"); await loadData(); S.tab = "partite"; S.sub = null; draw(); }
     catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
   };
   $$("[data-play]").forEach(r => r.onclick = () => { const [a, b, key] = r.dataset.play.split("|");
-    if (!D.isAdmin && ![a, b].includes(uid())) return toast("Il risultato lo segna uno dei due giocatori");
     $("#app").innerHTML = `<div class="top"><button class="back" id="back">‹ Torneo</button><h1>Risultato</h1></div>` + newMatchForm({ a, b, tour: S.sub, key }); bind(); });
   $$("[data-t]").forEach(r => r.onclick = () => { S.sub = r.dataset.t; draw(); scrollTo(0, 0); });
   if ($("#t-new")) $("#t-new").onclick = () => { S.sub = "new"; draw(); };
