@@ -171,12 +171,12 @@ function viewLogin(mode) {
   else if (mode === "primo") $("#app").innerHTML = hero("Primo accesso", "Inserisci il nome utente e il codice che ti ha mandato l'amministratore.") + `<div class="card">${uField}
       <label class="f"><span>Codice</span><input id="l-c" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH" value="${val("c")}"></label>
       <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Avanti</button></div><button class="btn wide" id="l-back">Indietro</button>`;
-  else if (mode === "scegli") $("#app").innerHTML = hero("Ciao!", "Il codice è giusto. Ora scegli la tua password: la userai per entrare.") + `<div class="card">
+  else if (mode === "scegli") $("#app").innerHTML = hero(`Ciao${S.attiva && S.attiva.nome ? " " + esc(S.attiva.nome) : ""}!`, "Il codice è giusto. Ora scegli la tua password: la userai per entrare.") + `<div class="card">
       <input type="hidden" id="l-u" value="${val("u")}" autocomplete="username">
       <label class="f"><span>Nome utente</span><input value="${val("u")}" disabled></label>
       <label class="f"><span>Password (almeno 8 caratteri)</span><input id="l-p" type="password" autocomplete="new-password"></label>
       <label class="f"><span>Ripeti la password</span><input id="l-p2" type="password" autocomplete="new-password"></label>
-      <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Entra nel gruppo</button></div>`;
+      <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Entra nel gruppo</button></div><button class="btn wide" id="l-back">Indietro</button>`;
   else $("#app").innerHTML = hero("Nuova password", "Inserisci il codice che ti ha mandato l'amministratore e scegli una password nuova.") + `<div class="card">${uField}
       <label class="f"><span>Codice</span><input id="l-c" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH" value="${val("r")}"></label>
       <label class="f"><span>Nuova password (almeno 8 caratteri)</span><input id="l-p" type="password" autocomplete="new-password"></label>
@@ -185,7 +185,7 @@ function viewLogin(mode) {
   const err = t => { $("#l-err").textContent = t; $("#l-go").disabled = false; };
   if ($("#l-primo")) $("#l-primo").onclick = () => viewLogin("primo");
   if ($("#l-pw")) $("#l-pw").onclick = () => viewLogin("pw");
-  if ($("#l-back")) $("#l-back").onclick = () => viewLogin("login");
+  if ($("#l-back")) $("#l-back").onclick = () => { S.attiva = null; viewLogin("login"); };
   if (conFid && !$("#l-u").value) $("#l-u").value = FID.utente();
   if ($("#l-fid")) $("#l-fid").onclick = async () => {    // dal tocco sul pulsante: l'iPhone chiede Face ID solo così
     $("#l-fid").disabled = true; $("#l-ferr").textContent = "";
@@ -209,11 +209,11 @@ function viewLogin(mode) {
       }
       if (mode === "primo") {
         if (!c) return err("Scrivi il codice");
-        const r = await rpc("pp_verifica_attivazione", { u, codice: c });
+        const [r, nome] = String(await rpc("pp_verifica_attivazione", { u, codice: c }) || "").split("|");   // «ok|Nome» se il codice è giusto
         const msg = { utente: "Nome utente non trovato, o account già attivato: in quel caso usa «Entra».", scaduto: "Il codice è scaduto: chiedine uno nuovo all'amministratore.",
           bloccato: "Troppi tentativi sbagliati: il codice è stato annullato. Chiedine uno nuovo.", sbagliato: "Codice sbagliato. Controlla e riprova." }[r];
         if (msg) return err(msg);
-        S.attiva = { u, c }; LINK && (LINK.u = u); return viewLoginScegli(u);
+        S.attiva = { u, c, nome: nome || "" }; LINK && (LINK.u = u); return viewLoginScegli(u);
       }
       if (mode === "scegli") {
         try { const r = await req("POST", "/auth/v1/signup", { auth: false, body: { email: toEmail(S.attiva.u), password: pw, data: { codice: S.attiva.c } } });
