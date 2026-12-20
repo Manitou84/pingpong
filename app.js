@@ -273,7 +273,7 @@ function computeStats() {
     if (nSet >= 3) { const a = m.sets.filter(([x, y]) => x > y).length, b = nSet - a; if (Math.abs(a - b) === 1) { W.dec[0]++; W.dec[1]++; L.dec[1]++; } }
     const h = (p, o) => p.h2h[o.id] = p.h2h[o.id] || [0, 0]; h(W, L)[0]++; h(L, W)[1]++;
   });
-  D.tournaments.forEach(t => { const st = tourState(t); if (st.champion && P[st.champion]) P[st.champion].tw++; if (st.finalists) st.finalists.forEach(f => { if (f !== st.champion && P[f]) P[f].tf++; }); });
+  D.tournaments.filter(t => t.status !== "iscrizioni").forEach(t => { const st = tourState(t); if (st.champion && P[st.champion]) P[st.champion].tw++; if (st.finalists) st.finalists.forEach(f => { if (f !== st.champion && P[f]) P[f].tf++; }); });
   D.players = P;
   D.ranking = Object.values(P).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l));
   // «La mia classifica»: tutti i giocatori, ma contando solo le partite giocate da quando sono entrato io nel gruppo
@@ -293,6 +293,8 @@ function computeStats() {
   // correzioni proposte da altri su partite già confermate: le confermo io se sono uno dei due giocatori
   D.toFix = D.matches.filter(m => m.proposta && m.status === "confirmed" && [m.p1, m.p2].includes(uid()) && !(m.proposta_ok || []).includes(uid()));
   D.daFare = D.toConfirm.length + D.toFix.length;
+  // tornei in cui sono invitato e non ho ancora risposto
+  D.invitiT = D.tournaments.filter(t => t.status === "iscrizioni" && t.players.includes(uid()) && !(t.iscritti || []).includes(uid()) && !(t.rifiutati || []).includes(uid()));
   D.isAdmin = (D.members.find(m => m.user_id === uid()) || {}).role === "admin";
 }
 
@@ -341,7 +343,7 @@ const ICONS = { classifica: '<path d="M8 21V10M16 21V4M4 21v-6M12 21v-8M20 21v-3
   nuova: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', tornei: '<path d="M8 4h8v4a4 4 0 0 1-8 0zM6 5H4v1a3 3 0 0 0 3 3M18 5h2v1a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/>',
   gruppo: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-4-5.6"/>' };
 function tabsBar() {
-  const D = S.data, n = { partite: D.daFare };
+  const D = S.data, n = { partite: D.daFare, tornei: D.invitiT.length };
   $("#tabs").hidden = false;
   $("#tabs").innerHTML = [["classifica", "Classifica"], ["partite", "Partite"], ["nuova", "+ Partita"], ["tornei", "Tornei"], ["gruppo", "Gruppo"]].map(([k, l]) =>
     `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
@@ -403,10 +405,20 @@ function draw() {
   } else if (S.tab === "tornei" && S.sub === "new") {
     h = top("Nuovo torneo", "", "Tornei") + `<div class="card"><label class="f"><span>Nome</span><input id="t-n" maxlength="60" placeholder="es. Torneo di Natale"></label>
       <label class="f"><span>Formula</span><div class="seg" id="t-k"><button data-k="girone" class="on">Girone all'italiana</button><button data-k="eliminazione">Eliminazione diretta</button></div></label>
-      <label class="f"><span>Partite al meglio dei</span><select id="t-bo">${[1, 3, 5, 7].map(n => `<option value="${n}" ${n === (g.best_of || 3) ? "selected" : ""}>${n} set</option>`).join("")}</select></label>
-      <h3 style="margin-top:14px">Giocatori</h3>${D.ranking.map(p => `<label class="chk"><input type="checkbox" value="${p.id}" checked>${av(p, 30)}<span>${esc(p.name)}</span></label>`).join("")}
-      <p class="hint">Nell'eliminazione diretta il tabellone si fa in base alla classifica: i più forti si incontrano il più tardi possibile.</p><p class="err" id="t-err"></p></div>
-      <button class="btn pri wide" id="t-go">Crea il torneo</button>`;
+      <label class="f"><span>Partite al meglio dei</span><div class="seg" id="t-bo">${[1, 3, 5, 7].map(n => `<button type="button" data-bo="${n}" class="${n === setMemo() ? "on" : ""}">${n} set</button>`).join("")}</div></label>
+      <h3 style="margin-top:14px">Chi inviti</h3>${D.ranking.map(p => `<label class="chk"><input type="checkbox" value="${p.id}" checked>${av(p, 30)}<span>${esc(p.name)}${p.id === uid() ? " (tu)" : ""}</span></label>`).join("")}
+      <p class="hint">Gli invitati entrano nel torneo solo se confermano (tu, se ti inviti, sei già dentro). Quando hanno risposto, avvii il torneo con chi ha detto sì. Nell'eliminazione diretta il tabellone si fa all'avvio, in base alla classifica: i più forti si incontrano il più tardi possibile.</p><p class="err" id="t-err"></p></div>
+      <button class="btn pri wide" id="t-go">Crea e manda gli inviti</button>`;
+  } else if (S.tab === "tornei" && S.sub && (D.tournaments.find(x => x.id === S.sub) || {}).status === "iscrizioni") {   // iscrizioni aperte
+    const t = D.tournaments.find(x => x.id === S.sub), isc = t.iscritti || [], rif = t.rifiutati || [], capo = D.isAdmin || t.created_by === uid();
+    const stato = p => isc.includes(p) ? `<span class="badge ok">partecipa</span>` : rif.includes(p) ? `<span class="badge no">non partecipa</span>` : `<span class="badge">in attesa</span>`;
+    h = top(t.name, "", "Tornei") + `<div class="card"><div class="kv"><span>${t.kind === "girone" ? "Girone all'italiana" : "Eliminazione diretta"} · al meglio dei ${t.best_of}</span><b>iscrizioni aperte</b></div>
+        <p class="hint" style="margin:6px 0 0">Creato da ${esc(D.name(t.created_by))}. Entra solo chi conferma.</p></div>
+      ${t.players.includes(uid()) ? `<div class="card"><h3>${isc.includes(uid()) ? "Partecipi" : rif.includes(uid()) ? "Hai detto di no" : "Sei invitato"}</h3><div class="btns">
+        ${isc.includes(uid()) ? "" : `<button class="btn ok" data-tsi="${t.id}">Partecipo</button>`}${rif.includes(uid()) ? "" : `<button class="btn no" data-tno="${t.id}">${isc.includes(uid()) ? "Non partecipo più" : "No grazie"}</button>`}</div></div>` : ""}
+      <div class="card"><h3>Invitati (${isc.length} su ${t.players.length} confermati)</h3>${t.players.map(p => `<div class="row">${av(P[p] || { name: D.name(p), color: "#888" })}<span class="n"><b>${esc(D.name(p))}${p === uid() ? " (tu)" : ""}</b></span>${stato(p)}</div>`).join("")}</div>
+      ${capo ? `<button class="btn pri wide" id="t-avvia" ${isc.length < 2 ? "disabled" : ""}>${isc.length < 2 ? "Servono almeno 2 iscritti per avviarlo" : `Avvia il torneo con ${isc.length} giocatori`}</button>
+        <button class="btn danger wide" id="t-del">Elimina torneo</button>` : `<p class="hint" style="text-align:center">Lo avvia ${esc(D.name(t.created_by))} quando hanno risposto tutti.</p>`}`;
   } else if (S.tab === "tornei" && S.sub) {
     const t = D.tournaments.find(x => x.id === S.sub); if (!t) { S.sub = null; return draw(); }
     const st = tourState(t);
@@ -424,13 +436,16 @@ function draw() {
         return `<div class="m2 ${canPlay ? "tap" : ""}" ${canPlay ? `data-play="${m.a}|${m.b}|${m.key}"` : ""}>${pl(m.a, m.win && m.win === m.a)}${pl(m.b, m.win && m.win === m.b)}${m.pend ? `<span class="pend">risultato da confermare</span>` : ""}</div>`; }).join("")}</div>`).join("")}</div>
         ${st.open.length ? `<p class="hint" style="margin-top:10px">Tocca una partita tratteggiata per segnare il risultato.</p>` : ""}</div>`;
     }
-    if (D.isAdmin) h += `<div class="card"><div class="btns">${t.status !== "concluso" ? `<button class="btn" id="t-close">Segna come concluso</button>` : `<button class="btn" id="t-open">Riapri</button>`}<button class="btn danger" id="t-del">Elimina torneo</button></div></div>`;
+    if (D.isAdmin || t.created_by === uid()) h += `<div class="card"><div class="btns">${t.status !== "concluso" ? `<button class="btn" id="t-close">Segna come concluso</button>` : `<button class="btn" id="t-open">Riapri</button>`}<button class="btn danger" id="t-del">Elimina torneo</button></div></div>`;
   } else if (S.tab === "tornei") {
-    h = top("Tornei", g.name) + (D.isAdmin ? `<button class="btn pri wide" id="t-new">+ Nuovo torneo</button>` : "") +
-      `<div class="card">${D.tournaments.length ? D.tournaments.map(t => { const st = tourState(t);
-        return `<div class="row tap" data-t="${t.id}"><span class="n"><b>${esc(t.name)}</b><em>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · ${t.players.length} giocatori · ${dlab(t.created_at.slice(0, 10))}</em></span>
-          <span class="badge">${st.champion ? "🏆 " + esc(D.name(st.champion)) : t.status === "concluso" ? "concluso" : "in corso"}</span></div>`; }).join("")
-        : `<p class="empty">Nessun torneo.${D.isAdmin ? " Creane uno con il tasto qui sopra." : " Li crea l'amministratore."}</p>`}</div>`;
+    h = top("Tornei", g.name) + (D.invitiT.length ? `<div class="card"><h3>Ti hanno invitato</h3>${D.invitiT.map(t => `<div class="match"><div class="l1 tap" data-t="${t.id}"><span><b>${esc(t.name)}</b></span><b class="chev">›</b></div>
+        <div class="l2"><span>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · invito di ${esc(D.name(t.created_by))}</span></div>
+        <div class="btns"><button class="btn ok sm" data-tsi="${t.id}">Partecipo</button><button class="btn no sm" data-tno="${t.id}">No grazie</button></div></div>`).join("")}</div>` : "") +
+      `<button class="btn pri wide" id="t-new">+ Nuovo torneo</button>` +
+      `<div class="card">${D.tournaments.length ? D.tournaments.map(t => { const isc = t.status === "iscrizioni", st = isc ? {} : tourState(t);
+        return `<div class="row tap" data-t="${t.id}"><span class="n"><b>${esc(t.name)}</b><em>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · ${isc ? `${(t.iscritti || []).length} su ${t.players.length} confermati` : t.players.length + " giocatori"} · ${dlab(t.created_at.slice(0, 10))}</em></span>
+          <span class="badge">${isc ? "iscrizioni" : st.champion ? "🏆 " + esc(D.name(st.champion)) : t.status === "concluso" ? "concluso" : "in corso"}</span></div>`; }).join("")
+        : `<p class="empty">Nessun torneo. Creane uno con il tasto qui sopra.</p>`}</div>`;
   } else if (S.tab === "gruppo") {
     const me = D.members.find(m => m.user_id === uid());
     h = top("Gruppo", D.isAdmin ? "Sei l'amministratore" : g.name);
@@ -566,15 +581,22 @@ function bind() {
   if ($("#t-new")) $("#t-new").onclick = () => { S.sub = "new"; draw(); };
   if ($("#t-k")) $$("#t-k button").forEach(b => b.onclick = () => $$("#t-k button").forEach(x => x.classList.toggle("on", x === b)));
   if ($("#t-go")) $("#t-go").onclick = async () => {
-    const name = $("#t-n").value.trim(), kind = $("#t-k .on").dataset.k, bo = +$("#t-bo").value, pl = $$(".chk input:checked").map(x => x.value);
+    const name = $("#t-n").value.trim(), kind = $("#t-k .on").dataset.k, bo = +$("#t-bo .on").dataset.bo, pl = $$(".chk input:checked").map(x => x.value);
     if (!name) return $("#t-err").textContent = "Dai un nome al torneo"; if (pl.length < 2) return $("#t-err").textContent = "Servono almeno 2 giocatori";
-    try { const id = await rpc("pp_save_tournament", { g: g.id, tid: null, tname: name, tkind: kind, bo, plist: pl, br: kind === "eliminazione" ? seedBracket(pl) : null });
-      await loadData(); S.sub = id; draw(); toast("Torneo creato"); } catch (e) { $("#t-err").textContent = e.message; }
+    $("#t-go").disabled = true;
+    try { const id = await rpc("pp_crea_torneo", { g: g.id, tname: name, tkind: kind, bo, invitati: pl });
+      await loadData(); S.sub = id; draw(); toast("Torneo creato: inviti mandati"); } catch (e) { $("#t-go").disabled = false; $("#t-err").textContent = e.message; }
   };
   const t = S.tab === "tornei" && S.sub && D.tournaments.find(x => x.id === S.sub);
   const saveT = (st, win) => rpc("pp_save_tournament", { g: g.id, tid: t.id, tname: t.name, tkind: t.kind, bo: t.best_of, plist: t.players, br: t.bracket, st, win });
   if ($("#t-close")) $("#t-close").onclick = () => act(() => saveT("concluso", tourState(t).champion), "Torneo concluso");
   if ($("#t-open")) $("#t-open").onclick = () => act(() => saveT("in_corso", null), "Torneo riaperto");
+  $$("#t-bo button").forEach(x => x.onclick = () => $$("#t-bo button").forEach(y => y.classList.toggle("on", y === x)));
+  $$("[data-tsi]").forEach(b => b.onclick = (e) => { e.stopPropagation(); act(() => rpc("pp_rispondi_torneo", { tid: b.dataset.tsi, ok: true }), "Sei iscritto"); });
+  $$("[data-tno]").forEach(b => b.onclick = (e) => { e.stopPropagation(); act(() => rpc("pp_rispondi_torneo", { tid: b.dataset.tno, ok: false }), "Risposta mandata"); });
+  if ($("#t-avvia")) $("#t-avvia").onclick = () => { const isc = t.iscritti || [];
+    if (!confirm(`Avviare «${t.name}» con ${isc.length} giocatori? Chi non ha confermato resta fuori.`)) return;
+    act(() => rpc("pp_avvia_torneo", { tid: t.id, plist: isc, br: t.kind === "eliminazione" ? seedBracket(isc) : null }), "Torneo avviato"); };
   if ($("#t-del")) $("#t-del").onclick = () => { if (confirm(`Eliminare il torneo «${t.name}»? Le partite restano nella classifica.`)) act(async () => { await rpc("pp_delete_tournament", { tid: t.id }); S.sub = null; }, "Torneo eliminato"); };
   if ($("#a-go")) $("#a-go").onclick = async () => {
     const n = $("#a-n").value.trim(), c = $("#a-c").value.trim();
