@@ -230,12 +230,14 @@ function viewLogin(mode) {
         if (msg) return err(msg);
         S.attiva = { u, c, nome: nome || "" }; LINK && (LINK.u = u); return viewLoginScegli(u);
       }
-      if (mode === "scegli") {
-        try { const r = await req("POST", "/auth/v1/signup", { auth: false, body: { email: toEmail(S.attiva.u), password: pw, data: { codice: S.attiva.c } } });
-          if (!r || !r.access_token) return err("Account creato, ma serve un'impostazione: in Supabase spegni «Confirm email». Poi entra con «Entra».");
-          FID.disattiva(); FID.sbloccato = true; setSession(r); }
-        catch (e) { return err(e.status === 500 || /database error/i.test(e.message) ? "Il codice non è più valido: rifai il primo accesso" : /already|registered/i.test(e.message) ? "Account già attivato: usa «Entra»" : e.message); }
-        await rpc("pp_collega"); S.attiva = null; try { sessionStorage.removeItem("pp-link"); } catch (e) { } LINK.u = LINK.c = LINK.r = null; return offriFid();
+      if (mode === "scegli") {   // l'account lo crea il database (pp_attiva), poi si entra con la password appena scelta
+        const r = await rpc("pp_attiva", { u: S.attiva.u, codice: S.attiva.c, pw });
+        const msg = { utente: "Account già attivato o nome utente non trovato: entra con la password.", esiste: "Account già attivato: entra con la password.",
+          scaduto: "Il codice è scaduto: chiedine uno nuovo all'amministratore.", bloccato: "Troppi tentativi sbagliati: il codice è stato annullato. Chiedine uno nuovo.",
+          sbagliato: "Il codice non è più valido: torna indietro e riscrivilo." }[r];
+        if (r !== "ok") return err(msg || "Non riuscito, riprova");
+        FID.disattiva(); await login(S.attiva.u, pw); FID.sbloccato = true;
+        S.attiva = null; try { sessionStorage.removeItem("pp-link"); } catch (e) { } LINK.u = LINK.c = LINK.r = null; return offriFid();
       }
       // nuova password
       if (!c) return err("Scrivi il codice");
