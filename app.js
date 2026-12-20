@@ -1,0 +1,455 @@
+/* =====================================================================================
+   Ping Pong — gruppo di amici: classifica, schede giocatore, partite, tornei.
+   Dati in tabelle pp_* con regole di accesso nel database (vedi supabase_pingpong.sql):
+   ognuno vede solo il proprio gruppo, dopo che l'amministratore l'ha accettato.
+   ===================================================================================== */
+"use strict";
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+const dlab = iso => { const d = new Date(iso + "T12:00:00"); return `${d.getDate()} ${MESI[d.getMonth()]}`; };
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+const COLORS = ["#F9C74F", "#9DB7F2", "#A7E3B9", "#F5B7C5", "#D9C2F5", "#FDE68A", "#BAE6FD", "#FBCFE8", "#C7D2FE", "#FECACA"];
+const initials = n => (n || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 2600); }
+
+/* ---------- stato ---------- */
+const S = { session: null, groups: [], g: null, data: null, tab: "classifica", sub: null };
+try { S.session = JSON.parse(localStorage.getItem("pp-session") || "null"); } catch (e) { }
+const saveSession = () => { try { localStorage.setItem("pp-session", JSON.stringify(S.session)); } catch (e) { } };
+
+/* ---------- rete ---------- */
+class ApiError extends Error { constructor(st, m) { super(m); this.status = st; } }
+async function req(method, path, { body, auth = true, prefer } = {}) {
+  const headers = { apikey: CONFIG.supabaseKey, "Content-Type": "application/json" };
+  headers.Authorization = "Bearer " + (auth && S.session ? await token() : CONFIG.supabaseKey);
+  if (prefer) headers.Prefer = prefer;
+  let r;
+  try { r = await fetch(CONFIG.supabaseUrl + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined }); }
+  catch (e) { throw new ApiError(0, "Serve la connessione a internet"); }
+  const text = await r.text(); let j = null; try { j = text ? JSON.parse(text) : null; } catch (e) { }
+  if (!r.ok) throw new ApiError(r.status, (j && (j.message || j.msg || j.error_description || j.error)) || "Errore " + r.status);
+  return j;
+}
+function setSession(s) { s.exp = Date.now() + (Number(s.expires_in || 3600) - 120) * 1000; S.session = s; saveSession(); }
+async function token() {
+  if (Date.now() >= S.session.exp) {
+    try {
+      const r = await fetch(CONFIG.supabaseUrl + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: CONFIG.supabaseKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: S.session.refresh_token }) });
+      if (!r.ok) throw new Error("x"); setSession(await r.json());
+    } catch (e) { S.session = null; saveSession(); render(); throw new ApiError(401, "Accedi di nuovo"); }
+  }
+  return S.session.access_token;
+}
+const rpc = (fn, args) => req("POST", "/rest/v1/rpc/" + fn, { body: args || {} });
+const uid = () => S.session && S.session.user && S.session.user.id;
+const pageUrl = () => location.origin + location.pathname;
+
+/* ---------- avvio: link con il codice mandato dall'amministratore ---------- */
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { });
+const LINK = (() => { const p = new URLSearchParams(location.search), l = { u: p.get("u"), c: p.get("c"), r: p.get("r") };
+  if (l.u) history.replaceState(null, "", location.pathname);   // il codice non resta nella barra degli indirizzi
+  return l.u ? l : null; })();
+const DOMINIO = "@utenti.pingpong.app";
+const toEmail = u => (u.includes("@") ? u : u + DOMINIO).trim().toLowerCase();
+
+/* ---------- accesso: Entra · Primo accesso (codice) · Nuova password (codice) ---------- */
+function viewLogin(mode) {
+  $("#tabs").hidden = true;
+  mode = mode || (LINK && LINK.c ? "primo" : LINK && LINK.r ? "pw" : "login");
+  const L = LINK || {}, val = (k) => esc(L[k] || "");
+  const hero = (t, sub) => `<div class="hero"><img src="icon-192.png" alt=""><h1>${t}</h1><p class="hint">${sub}</p></div>`;
+  const uField = `<label class="f"><span>Nome utente</span><input id="l-u" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="nome.cognome" value="${val("u")}"></label>`;
+  if (mode === "login") $("#app").innerHTML = hero("Ping Pong", "Classifica, partite e tornei tra amici.") + `<div class="card">${uField}
+      <label class="f"><span>Password</span><input id="l-p" type="password" autocomplete="current-password"></label>
+      <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Entra</button></div>
+    <button class="btn wide" id="l-primo">Primo accesso: ho un codice</button><button class="btn wide" id="l-pw" style="background:none;color:var(--muted)">Password dimenticata: ho un codice</button>`;
+  else if (mode === "primo") $("#app").innerHTML = hero("Primo accesso", "Inserisci il nome utente e il codice che ti ha mandato l'amministratore.") + `<div class="card">${uField}
+      <label class="f"><span>Codice</span><input id="l-c" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH" value="${val("c")}"></label>
+      <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Avanti</button></div><button class="btn wide" id="l-back">Indietro</button>`;
+  else if (mode === "scegli") $("#app").innerHTML = hero("Ciao!", "Il codice è giusto. Ora scegli la tua password: la userai per entrare.") + `<div class="card">
+      <input type="hidden" id="l-u" value="${val("u")}" autocomplete="username">
+      <label class="f"><span>Nome utente</span><input value="${val("u")}" disabled></label>
+      <label class="f"><span>Password (almeno 8 caratteri)</span><input id="l-p" type="password" autocomplete="new-password"></label>
+      <label class="f"><span>Ripeti la password</span><input id="l-p2" type="password" autocomplete="new-password"></label>
+      <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Entra nel gruppo</button></div>`;
+  else $("#app").innerHTML = hero("Nuova password", "Inserisci il codice che ti ha mandato l'amministratore e scegli una password nuova.") + `<div class="card">${uField}
+      <label class="f"><span>Codice</span><input id="l-c" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH" value="${val("r")}"></label>
+      <label class="f"><span>Nuova password (almeno 8 caratteri)</span><input id="l-p" type="password" autocomplete="new-password"></label>
+      <label class="f"><span>Ripeti la password</span><input id="l-p2" type="password" autocomplete="new-password"></label>
+      <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Salva e entra</button></div><button class="btn wide" id="l-back">Indietro</button>`;
+  const err = t => { $("#l-err").textContent = t; $("#l-go").disabled = false; };
+  if ($("#l-primo")) $("#l-primo").onclick = () => viewLogin("primo");
+  if ($("#l-pw")) $("#l-pw").onclick = () => viewLogin("pw");
+  if ($("#l-back")) $("#l-back").onclick = () => viewLogin("login");
+  const login = async (u, pw) => { setSession(await req("POST", "/auth/v1/token?grant_type=password", { auth: false, body: { email: toEmail(u), password: pw } })); };
+  const go = async () => {
+    const u = ($("#l-u").value || "").trim().toLowerCase(), pw = $("#l-p") ? $("#l-p").value : "", c = $("#l-c") ? $("#l-c").value.trim() : "";
+    if (!u) return err("Scrivi il nome utente");
+    if ((mode === "scegli" || mode === "pw") && pw.length < 8) return err("La password deve avere almeno 8 caratteri");
+    if ((mode === "scegli" || mode === "pw") && pw !== $("#l-p2").value) return err("Le due password non sono uguali");
+    $("#l-go").disabled = true; $("#l-err").textContent = "";
+    try {
+      if (mode === "login") {
+        if (!pw) return err("Scrivi la password");
+        try { await login(u, pw); } catch (e) { return err(e.status === 400 ? "Nome utente o password sbagliati" : /rate|limit/i.test(e.message) ? "Troppi tentativi: riprova tra un po'" : e.message); }
+        return render();
+      }
+      if (mode === "primo") {
+        if (!c) return err("Scrivi il codice");
+        const r = await rpc("pp_verifica_attivazione", { u, codice: c });
+        const msg = { utente: "Nome utente non trovato, o account già attivato: in quel caso usa «Entra».", scaduto: "Il codice è scaduto: chiedine uno nuovo all'amministratore.",
+          bloccato: "Troppi tentativi sbagliati: il codice è stato annullato. Chiedine uno nuovo.", sbagliato: "Codice sbagliato. Controlla e riprova." }[r];
+        if (msg) return err(msg);
+        S.attiva = { u, c }; LINK && (LINK.u = u); return viewLoginScegli(u);
+      }
+      if (mode === "scegli") {
+        try { const r = await req("POST", "/auth/v1/signup", { auth: false, body: { email: toEmail(S.attiva.u), password: pw, data: { codice: S.attiva.c } } });
+          if (!r || !r.access_token) return err("Account creato, ma serve un'impostazione: in Supabase spegni «Confirm email». Poi entra con «Entra».");
+          setSession(r); }
+        catch (e) { return err(e.status === 500 || /database error/i.test(e.message) ? "Il codice non è più valido: rifai il primo accesso" : /already|registered/i.test(e.message) ? "Account già attivato: usa «Entra»" : e.message); }
+        await rpc("pp_collega"); S.attiva = null; return render();
+      }
+      // nuova password
+      if (!c) return err("Scrivi il codice");
+      const ok = await rpc("pp_reimposta_password", { u, codice: c, nuova: pw });
+      if (!ok) return err("Nome utente o codice non validi (o codice scaduto). Dopo 5 tentativi il codice viene annullato.");
+      await login(u, pw); toast("Password cambiata"); return render();
+    } catch (e) { err(e.message || "Non riuscito"); }
+  };
+  $("#l-go").onclick = go;
+  $$("#app input").forEach(i => i.onkeydown = e => { if (e.key === "Enter") go(); });
+  if (mode === "primo" && L.u && L.c && !viewLogin.tried) { viewLogin.tried = true; go(); }   // dal link: verifica subito il codice
+}
+function viewLoginScegli(u) { const keep = LINK; window.__u = u; viewLogin("scegli"); $("#l-u").value = u; $$("#app input[disabled]")[0].value = u; }
+
+/* ---------- caricamento dati ---------- */
+async function loadGroups() {
+  S.groups = await rpc("pp_my_groups") || [];
+  let last = null; try { last = localStorage.getItem("pp-group"); } catch (e) { }
+  const ok = S.groups.filter(g => g.status === "approved");
+  S.g = ok.find(g => g.group_id === last) || ok[0] || null;
+}
+async function loadData() {
+  const g = S.g.group_id, q = s => req("GET", "/rest/v1/" + s);
+  const [grp, mem, mat, tor] = await Promise.all([q(`pp_groups?id=eq.${g}&select=*`), q(`pp_members?group_id=eq.${g}&select=*&order=requested_at`),
+    q(`pp_matches?group_id=eq.${g}&select=*&order=played_on,created_at`), q(`pp_tournaments?group_id=eq.${g}&select=*&order=created_at.desc`)]);
+  const inv = S.g.role === "admin" ? await rpc("pp_inviti", { g }).catch(() => []) : [];
+  S.data = { group: grp[0], members: mem, matches: mat, tournaments: tor, invites: inv || [] };
+  computeStats();
+}
+
+/* ---------- statistiche: Elo (1200 di partenza), percentuali, testa a testa ---------- */
+function computeStats() {
+  const D = S.data, P = {};
+  D.members.filter(m => m.status === "approved").forEach((m, i) => P[m.user_id] = { id: m.user_id, name: m.display_name, color: COLORS[i % COLORS.length], role: m.role,
+    elo: 1200, delta: 0, w: 0, l: 0, ns: 0, sw: 0, sl: 0, pw: 0, pl: 0, form: [], best: 0, cur: 0, dec: [0, 0], h2h: {}, tw: 0, tf: 0 });
+  const name = id => (P[id] || D.members.find(m => m.user_id === id) || { display_name: "?" }).name || (D.members.find(m => m.user_id === id) || {}).display_name || "?";
+  D.name = name;
+  const conf = D.matches.filter(m => m.status === "confirmed");
+  conf.forEach(m => {
+    const A = P[m.p1], B = P[m.p2]; if (!A || !B) return;
+    const aw = m.winner === m.p1, W = aw ? A : B, L = aw ? B : A;
+    const ea = 1 / (1 + Math.pow(10, (B.elo - A.elo) / 400)), sa = aw ? 1 : 0;
+    const nSet = m.sets.length, k = nSet ? 24 + 4 * Math.min(nSet, 5) : 28;
+    const d = Math.round(k * (sa - ea)); A.elo += d; B.elo -= d; A.delta = d; B.delta = -d;
+    W.w++; L.l++; if (nSet) { A.ns++; B.ns++; }
+    m.sets.forEach(([x, y]) => { A.pw += x; A.pl += y; B.pw += y; B.pl += x; if (x > y) { A.sw++; B.sl++; } else { B.sw++; A.sl++; } });
+    [W, L].forEach(p => { p.form.push(p === W ? "W" : "L"); });
+    W.cur = W.cur > 0 ? W.cur + 1 : 1; L.cur = L.cur < 0 ? L.cur - 1 : -1; W.best = Math.max(W.best, W.cur);
+    if (nSet >= 3) { const a = m.sets.filter(([x, y]) => x > y).length, b = nSet - a; if (Math.abs(a - b) === 1) { W.dec[0]++; W.dec[1]++; L.dec[1]++; } }
+    const h = (p, o) => p.h2h[o.id] = p.h2h[o.id] || [0, 0]; h(W, L)[0]++; h(L, W)[1]++;
+  });
+  D.tournaments.forEach(t => { const st = tourState(t); if (st.champion && P[st.champion]) P[st.champion].tw++; if (st.finalists) st.finalists.forEach(f => { if (f !== st.champion && P[f]) P[f].tf++; }); });
+  D.players = P;
+  D.ranking = Object.values(P).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l));
+  D.toConfirm = D.matches.filter(m => m.status === "pending" && m.created_by !== uid() && [m.p1, m.p2].includes(uid()));
+  D.isAdmin = (D.members.find(m => m.user_id === uid()) || {}).role === "admin";
+}
+
+/* ---------- tornei: girone (classifica) ed eliminazione diretta (tabellone) ---------- */
+function tourState(t) {
+  const ms = S.data.matches.filter(m => m.tournament_id === t.id && m.status === "confirmed");
+  if (t.kind === "girone") {
+    const tab = {}; t.players.forEach(p => tab[p] = { id: p, g: 0, w: 0, sd: 0, pd: 0 });
+    ms.forEach(m => { [m.p1, m.p2].forEach(p => { if (tab[p]) tab[p].g++; }); if (tab[m.winner]) tab[m.winner].w++;
+      const a = m.sets.filter(([x, y]) => x > y).length, b = m.sets.length - a, px = m.sets.reduce((s, [x]) => s + x, 0), py = m.sets.reduce((s, [, y]) => s + y, 0);
+      if (tab[m.p1]) { tab[m.p1].sd += a - b; tab[m.p1].pd += px - py; } if (tab[m.p2]) { tab[m.p2].sd += b - a; tab[m.p2].pd += py - px; } });
+    const rows = Object.values(tab).sort((a, b) => b.w - a.w || b.sd - a.sd || b.pd - a.pd);
+    const total = t.players.length * (t.players.length - 1) / 2, done = new Set(ms.map(m => [m.p1, m.p2].sort().join())).size;
+    const pairs = []; for (let i = 0; i < t.players.length; i++) for (let j = i + 1; j < t.players.length; j++) {
+      const a = t.players[i], b = t.players[j], key = [a, b].sort().join(); if (!ms.some(m => [m.p1, m.p2].sort().join() === key)) pairs.push({ a, b, key: "g:" + key }); }
+    return { rows, total, done, open: pairs, champion: done === total && total ? rows[0].id : null, finalists: null };
+  }
+  // eliminazione diretta: il turno 0 sta in bracket.r0 (coppie; null = turno libero), i turni dopo si ricavano dai risultati
+  const rounds = [];
+  let cur = (t.bracket && t.bracket.r0 || []).map(x => ({ a: x[0], b: x[1] }));
+  for (let r = 0; cur.length; r++) {
+    cur.forEach((m, i) => { m.key = `r${r}m${i}`; const mm = ms.find(x => x.round_key === m.key);
+      if (m.a && !m.b) m.win = m.a; else if (m.b && !m.a) m.win = m.b; else if (mm) { m.win = mm.winner; m.match = mm; }
+      if (!m.win && S.data.matches.some(x => x.tournament_id === t.id && x.round_key === m.key && x.status === "pending")) m.pend = true; });
+    rounds.push(cur);
+    if (cur.length === 1) break;
+    const nx = []; for (let i = 0; i < cur.length; i += 2) nx.push({ a: cur[i].win || null, b: cur[i + 1] ? cur[i + 1].win || null : null, wait: !cur[i].win || (cur[i + 1] && !cur[i + 1].win) });
+    nx.forEach(m => { if (m.wait) { m.pa = !m.a; m.pb = !m.b; } });
+    cur = nx;
+  }
+  const fin = rounds[rounds.length - 1] && rounds[rounds.length - 1][0];
+  const open = rounds.flat().filter(m => m.a && m.b && !m.win && !m.wait);
+  return { rounds, open, champion: fin && fin.win && !fin.wait ? fin.win : null, finalists: fin && fin.a && fin.b ? [fin.a, fin.b] : null };
+}
+function seedBracket(players) {
+  const P = S.data.players, ps = [...players].sort((a, b) => (P[b] ? P[b].elo : 0) - (P[a] ? P[a].elo : 0));
+  let n = 1; while (n < ps.length) n *= 2;
+  const order = n => { let o = [1]; while (o.length < n) { const m = o.length * 2 + 1; o = o.flatMap(x => [x, m - x]); } return o; };   // 1-8, 4-5, 2-7, 3-6…
+  const slots = order(n).map(s => ps[s - 1] || null), pairs = [];
+  for (let i = 0; i < n; i += 2) pairs.push([slots[i], slots[i + 1]]);
+  return { r0: pairs };
+}
+
+/* ---------- schermate ---------- */
+const ICONS = { classifica: '<path d="M8 21V10M16 21V4M4 21v-6M12 21v-8M20 21v-3"/>', partite: '<circle cx="12" cy="12" r="9"/><path d="M3.5 9h17M3.5 15h17"/>',
+  nuova: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', tornei: '<path d="M8 4h8v4a4 4 0 0 1-8 0zM6 5H4v1a3 3 0 0 0 3 3M18 5h2v1a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/>',
+  gruppo: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-4-5.6"/>' };
+function tabsBar() {
+  const D = S.data, n = { partite: D.toConfirm.length };
+  $("#tabs").hidden = false;
+  $("#tabs").innerHTML = [["classifica", "Classifica"], ["partite", "Partite"], ["nuova", "+ Partita"], ["tornei", "Tornei"], ["gruppo", "Gruppo"]].map(([k, l]) =>
+    `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
+  $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; draw(); scrollTo(0, 0); });
+}
+const av = (p, sz) => `<span class="av" style="background:${p ? p.color : "#555"}${sz ? `;width:${sz}px;height:${sz}px` : ""}">${esc(initials(p ? p.name : "?"))}</span>`;
+
+function draw() {
+  tabsBar();
+  const D = S.data, P = D.players, g = D.group;
+  const top = (t, small, back) => `<div class="top">${back ? `<button class="back" id="back">‹ ${esc(back)}</button>` : `<small>${esc(small || "")}</small>`}<h1>${esc(t)}</h1></div>`;
+  let h = "";
+  if (S.tab === "classifica" && S.sub) {   // scheda giocatore
+    const p = P[S.sub]; if (!p) { S.sub = null; return draw(); }
+    const n = p.w + p.l, others = D.ranking.filter(o => o.id !== p.id && p.h2h[o.id]);
+    h = top(p.name, "", "Classifica") + `<div class="card"><div class="big"><div><b>${pct(p.w, n)}%</b><span>partite vinte</span></div><div><b>${p.ns ? pct(p.sw, p.sw + p.sl) + "%" : "—"}</b><span>set vinti</span></div><div><b>${p.ns ? pct(p.pw, p.pw + p.pl) + "%" : "—"}</b><span>punti vinti</span></div></div>
+      ${p.ns < n ? `<p class="hint" style="margin:8px 0 0">Set e punti contano solo ${p.ns === 1 ? "la partita" : "le " + p.ns + " partite"} con il punteggio; ${n - p.ns === 1 ? "l'altra vale" : "le altre " + (n - p.ns) + " valgono"} solo come vittoria o sconfitta.</p>` : ""}
+      <div class="kv" style="margin-top:10px"><span>Punteggio</span><b>${p.elo}${p.delta ? ` <small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</b></div>
+      <div class="kv"><span>Partite</span><b>${p.w} vinte · ${p.l} perse</b></div>
+      <div class="kv"><span>Ultime ${Math.min(6, p.form.length)}</span><span class="form">${p.form.slice(-6).map(f => `<span class="${f}">${f === "W" ? "V" : "P"}</span>`).join("") || "—"}</span></div>
+      <div class="kv"><span>Serie migliore</span><b>${p.best ? p.best + (p.best === 1 ? " vittoria" : " vittorie") : "—"}</b></div>
+      <div class="kv"><span>Set decisivi</span><b>${p.dec[1] ? `${p.dec[0]} su ${p.dec[1]} vinti` : "—"}</b></div>
+      <div class="kv"><span>Tornei</span><b>${p.tw || p.tf ? [p.tw ? `${p.tw} vint${p.tw === 1 ? "o" : "i"}` : "", p.tf ? `${p.tf} final${p.tf === 1 ? "e" : "i"}` : ""].filter(Boolean).join(" · ") : "—"}</b></div></div>
+      <div class="card"><h3>Testa a testa</h3>${others.map(o => { const [a, b] = p.h2h[o.id]; return `<div class="kv"><span>vs ${esc(o.name)}</span><b>${a}–${b}</b></div><div class="bar"><i style="width:${pct(a, a + b)}%"></i></div>`; }).join("") || `<p class="empty">Ancora nessuna partita.</p>`}</div>
+      <div class="card"><h3>Ultime partite</h3>${matchList(D.matches.filter(m => m.status === "confirmed" && [m.p1, m.p2].includes(p.id)).slice(-8).reverse())}</div>`;
+  } else if (S.tab === "classifica") {
+    h = top("Classifica", `${g.name} · ${D.ranking.length} giocator${D.ranking.length === 1 ? "e" : "i"}`) +
+      `<div class="card">${D.ranking.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)}</b><em>${p.w} V · ${p.l} P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
+        <span class="pts">${p.elo}${p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</span></div>`).join("")}</div>
+      ${D.toConfirm.length ? `<button class="btn pri wide" id="go-conf">${D.toConfirm.length === 1 ? "1 partita da confermare" : D.toConfirm.length + " partite da confermare"}</button>` : ""}
+      <div class="card"><h3>Ultime partite</h3>${matchList(D.matches.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
+      <p class="hint" style="text-align:center">Il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te.</p>`;
+  } else if (S.tab === "partite") {
+    const mine = D.toConfirm, pend = D.matches.filter(m => m.status === "pending" && !mine.includes(m)), conf = D.matches.filter(m => m.status === "confirmed").reverse();
+    h = top("Partite", g.name) + (mine.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}</div>` : "") +
+      (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, (m.created_by === uid() || D.isAdmin) ? `<div class="btns">${D.isAdmin ? `<button class="btn ok sm" data-ok="${m.id}">Conferma</button>` : ""}<button class="btn danger sm" data-del="${m.id}">Elimina</button></div>` : "")).join("")}</div>` : "") +
+      `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, D.isAdmin ? `<div class="btns"><button class="btn danger sm" data-del="${m.id}">Elimina</button></div>` : "")).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>`;
+  } else if (S.tab === "nuova") {
+    h = top("Nuova partita", g.name) + newMatchForm();
+  } else if (S.tab === "tornei" && S.sub === "new") {
+    h = top("Nuovo torneo", "", "Tornei") + `<div class="card"><label class="f"><span>Nome</span><input id="t-n" maxlength="60" placeholder="es. Torneo di Natale"></label>
+      <label class="f"><span>Formula</span><div class="seg" id="t-k"><button data-k="girone" class="on">Girone all'italiana</button><button data-k="eliminazione">Eliminazione diretta</button></div></label>
+      <label class="f"><span>Partite al meglio dei</span><select id="t-bo">${[1, 3, 5, 7].map(n => `<option value="${n}" ${n === (g.best_of || 3) ? "selected" : ""}>${n} set</option>`).join("")}</select></label>
+      <h3 style="margin-top:14px">Giocatori</h3>${D.ranking.map(p => `<label class="chk"><input type="checkbox" value="${p.id}" checked>${av(p, 30)}<span>${esc(p.name)}</span></label>`).join("")}
+      <p class="hint">Nell'eliminazione diretta il tabellone si fa in base alla classifica: i più forti si incontrano il più tardi possibile.</p><p class="err" id="t-err"></p></div>
+      <button class="btn pri wide" id="t-go">Crea il torneo</button>`;
+  } else if (S.tab === "tornei" && S.sub) {
+    const t = D.tournaments.find(x => x.id === S.sub); if (!t) { S.sub = null; return draw(); }
+    const st = tourState(t);
+    h = top(t.name, "", "Tornei") + `<div class="card"><div class="kv"><span>${t.kind === "girone" ? "Girone all'italiana" : "Eliminazione diretta"} · al meglio dei ${t.best_of}</span><b>${st.champion ? "🏆 " + esc(D.name(st.champion)) : t.status === "concluso" ? "concluso" : "in corso"}</b></div></div>`;
+    if (t.kind === "girone") {
+      h += `<div class="card"><h3>Classifica del girone</h3><table class="st"><tr><th></th><th>Giocatore</th><th>G</th><th>V</th><th>Set</th><th>Punti</th></tr>${st.rows.map((r, i) =>
+        `<tr><td>${i + 1}</td><td>${esc(D.name(r.id))}</td><td>${r.g}</td><td><b>${r.w}</b></td><td>${r.sd > 0 ? "+" : ""}${r.sd}</td><td>${r.pd > 0 ? "+" : ""}${r.pd}</td></tr>`).join("")}</table>
+        <p class="hint" style="margin-top:8px">${st.done} partite giocate su ${st.total}. A pari vittorie contano la differenza set e poi quella punti.</p></div>
+        ${st.open.length ? `<div class="card"><h3>Da giocare</h3>${st.open.map(o => `<div class="row tap" data-play="${o.a}|${o.b}|${o.key}"><span class="n"><b>${esc(D.name(o.a))} – ${esc(D.name(o.b))}</b></span><span class="badge">Segna</span></div>`).join("")}</div>` : ""}`;
+    } else {
+      const names = ["Finale", "Semifinali", "Quarti", "Ottavi", "Sedicesimi"];
+      h += `<div class="card"><h3>Tabellone</h3><div class="br">${st.rounds.map((rd, r) => `<div class="rd"><b>${names[st.rounds.length - 1 - r] || "Turno " + (r + 1)}</b>${rd.map(m => {
+        const pl = (id, w) => `<div class="${w ? "w" : ""}"><span>${id ? esc(D.name(id)) : (m.wait ? "…" : "turno libero")}</span><span>${m.match && m.match.sets.length ? (id === m.match.p1 ? m.match.sets.filter(([x, y]) => x > y).length : m.match.sets.filter(([x, y]) => y > x).length) : ""}</span></div>`;
+        const canPlay = m.a && m.b && !m.win && !m.wait && !m.pend;
+        return `<div class="m2 ${canPlay ? "tap" : ""}" ${canPlay ? `data-play="${m.a}|${m.b}|${m.key}"` : ""}>${pl(m.a, m.win && m.win === m.a)}${pl(m.b, m.win && m.win === m.b)}${m.pend ? `<span class="pend">risultato da confermare</span>` : ""}</div>`; }).join("")}</div>`).join("")}</div>
+        ${st.open.length ? `<p class="hint" style="margin-top:10px">Tocca una partita tratteggiata per segnare il risultato.</p>` : ""}</div>`;
+    }
+    if (D.isAdmin) h += `<div class="card"><div class="btns">${t.status !== "concluso" ? `<button class="btn" id="t-close">Segna come concluso</button>` : `<button class="btn" id="t-open">Riapri</button>`}<button class="btn danger" id="t-del">Elimina torneo</button></div></div>`;
+  } else if (S.tab === "tornei") {
+    h = top("Tornei", g.name) + (D.isAdmin ? `<button class="btn pri wide" id="t-new">+ Nuovo torneo</button>` : "") +
+      `<div class="card">${D.tournaments.length ? D.tournaments.map(t => { const st = tourState(t);
+        return `<div class="row tap" data-t="${t.id}"><span class="n"><b>${esc(t.name)}</b><em>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · ${t.players.length} giocatori · ${dlab(t.created_at.slice(0, 10))}</em></span>
+          <span class="badge">${st.champion ? "🏆 " + esc(D.name(st.champion)) : t.status === "concluso" ? "concluso" : "in corso"}</span></div>`; }).join("")
+        : `<p class="empty">Nessun torneo.${D.isAdmin ? " Creane uno con il tasto qui sopra." : " Li crea l'amministratore."}</p>`}</div>`;
+  } else if (S.tab === "gruppo") {
+    const me = D.members.find(m => m.user_id === uid());
+    h = top("Gruppo", D.isAdmin ? "Sei l'amministratore" : g.name);
+    if (D.isAdmin) h += S.newCred ? `<div class="card"><h3>${S.newCred.tipo === "password" ? "Codice per la nuova password" : "Invito pronto"}</h3>
+        <p class="hint">Manda il messaggio a ${esc(S.newCred.nome)} con «Condividi» (WhatsApp, Messaggi…). Il codice vale 7 giorni e non si potrà rileggere.</p>
+        <div class="code" style="white-space:pre-wrap">${esc(credMsg(S.newCred, g))}</div>
+        <div class="btns"><button class="btn pri" id="g-share">Condividi</button><button class="btn" id="g-copy">Copia</button><button class="btn" id="g-done">Fatto</button></div></div>`
+      : `<div class="card"><h3>Invita un giocatore</h3><p class="hint">Nessuno può registrarsi da solo: gli mandi tu un link con il codice e lui sceglie la sua password.</p>
+        <div class="two"><input id="a-n" maxlength="30" placeholder="Nome" autocapitalize="words"><input id="a-c" maxlength="30" placeholder="Cognome" autocapitalize="words"></div>
+        <button class="btn pri" style="width:100%;margin-top:6px" id="a-go">Crea l'invito</button><p class="err" id="a-err"></p></div>
+      ${D.invites.length ? `<div class="card"><h3>Inviti in attesa</h3>${D.invites.map(i => `<div class="row wrap"><span class="n"><b>${esc(i.display_name)}</b><em>${esc(i.username)} · ${new Date(i.scade) < new Date() ? "scaduto" : "vale fino al " + dlab(i.scade.slice(0, 10))}</em></span>
+        <span class="acts" style="padding-left:0"><button class="btn sm" data-reinv="${esc(i.username)}">Nuovo codice</button><button class="btn danger sm" data-delinv="${esc(i.username)}">Annulla</button></span></div>`).join("")}</div>` : ""}`;
+    h += `<div class="card"><h3>Giocatori (${D.ranking.length})</h3>${D.members.filter(m => m.status === "approved").map(m => `<div class="row wrap">${av(P[m.user_id])}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "amministratore" : "giocatore"}</em></span>
+        ${D.isAdmin && m.user_id !== uid() ? `<span class="acts"><button class="btn sm" data-pw="${m.user_id}">Codice password</button><button class="btn sm" data-adm="${m.user_id}|${m.role === "admin" ? "player" : "admin"}">${m.role === "admin" ? "– admin" : "+ admin"}</button><button class="btn danger sm" data-rem="${m.user_id}">Togli</button></span>` : ""}</div>`).join("")}</div>
+      <div class="card"><h3>Il tuo nome</h3><label class="f"><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva</button></div>
+      ${D.isAdmin ? `<div class="card"><h3>Impostazioni del gruppo</h3><label class="f"><span>Nome del gruppo</span><input id="g-n" value="${esc(g.name)}" maxlength="60"></label>
+        <label class="f"><span>Partite al meglio dei</span><select id="g-bo">${[1, 3, 5, 7].map(n => `<option value="${n}" ${n === g.best_of ? "selected" : ""}>${n} set</option>`).join("")}</select></label><button class="btn" id="g-save">Salva</button></div>` : ""}
+      ${S.groups.length > 1 ? `<div class="card"><h3>I tuoi gruppi</h3>${S.groups.map(x => `<div class="row tap" data-grp="${x.group_id}"><span class="n"><b>${esc(x.name)}</b><em>${x.role === "admin" ? "amministratore" : "giocatore"}</em></span>${x.group_id === g.id ? `<span class="badge">aperto</span>` : ""}</div>`).join("")}</div>` : ""}
+      ${D.isAdmin ? `<button class="btn wide" id="g-newgrp">Crea un altro gruppo</button>` : ""}<button class="btn danger wide" id="g-out">Esci da questo telefono</button>`;
+  }
+  $("#app").innerHTML = h;
+  bind();
+}
+function matchRow(m, extra) {
+  const D = S.data, a = D.name(m.p1), b = D.name(m.p2), sa = m.sets.filter(([x, y]) => x > y).length, sb = m.sets.length - sa;
+  const t = m.tournament_id && D.tournaments.find(x => x.id === m.tournament_id);
+  return `<div class="match"><div class="l1"><span><span class="${m.winner === m.p1 ? "w" : ""}">${esc(a)}</span> ${m.sets.length ? `${sa}–${sb}` : "–"} <span class="${m.winner === m.p2 ? "w" : ""}">${esc(b)}</span></span><span style="color:var(--muted);font-size:13px">${m.sets.length ? m.sets.map(([x, y]) => `${x}-${y}`).join(" · ") : "senza punteggio"}</span></div>
+    <div class="l2"><span>${dlab(m.played_on)}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : ""}</span></div>${extra || ""}</div>`;
+}
+const matchList = ms => ms.length ? ms.map(m => matchRow(m)).join("") : `<p class="empty">Ancora nessuna partita.</p>`;
+function newMatchForm(pre) {
+  const D = S.data, me = uid(), ppl = D.ranking, t = pre && pre.tour && D.tournaments.find(x => x.id === pre.tour), bo = t ? t.best_of : (D.group.best_of || 3);
+  const opt = sel => ppl.map(p => `<option value="${p.id}" ${p.id === sel ? "selected" : ""}>${esc(p.name)}${p.id === me ? " (tu)" : ""}</option>`).join("");
+  const a = pre ? pre.a : me, b = pre ? pre.b : (ppl.find(p => p.id !== me) || {}).id;
+  if (ppl.length < 2) return `<div class="card"><p class="empty">Serve almeno un altro giocatore nel gruppo.</p></div>`;
+  return `<div class="card">${t ? `<p class="hint" style="margin-top:0">Torneo: <b>${esc(t.name)}</b></p>` : ""}
+    <div class="seg" id="m-mode" style="margin-bottom:10px"><button data-mm="set" class="on">Con i punteggi</button><button data-mm="win">Solo chi ha vinto</button></div>
+    <div class="sets"><span></span><select id="m-a" ${pre ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${opt(b)}</select></div>
+    <div id="m-sets">${Array.from({ length: bo }, (_, i) => `<div class="sets"><span>Set ${i + 1}</span><input inputmode="numeric" pattern="[0-9]*" data-s="${i}a"><input inputmode="numeric" pattern="[0-9]*" data-s="${i}b"></div>`).join("")}</div>
+    <div id="m-win" class="sets" hidden><span>Vince</span><button type="button" class="btn" data-w="a">Sinistra</button><button type="button" class="btn" data-w="b">Destra</button></div>
+    <label class="f"><span>Giorno</span><input type="date" id="m-d" value="${todayIso()}"></label>
+    <p class="hint" id="m-hint">Al meglio dei ${bo}: lascia vuoti i set non giocati. L'avversario riceve la richiesta di conferma.</p><p class="err" id="m-err"></p></div>
+    <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}">Salva partita</button>`;
+}
+
+function credMsg(c, g) {
+  const link = pageUrl() + "?u=" + encodeURIComponent(c.utente) + (c.tipo === "password" ? "&r=" : "&c=") + encodeURIComponent(c.codice);
+  return c.tipo === "password"
+    ? `Ciao ${c.nome}! Ecco il codice per scegliere una nuova password del ping pong:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)`
+    : `Ciao ${c.nome}! Ti ho aggiunto al gruppo di ping pong «${g.name}» 🏓\nApri questo link e scegli la tua password:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)\n\nSu iPhone, dopo il primo accesso: Condividi › Aggiungi alla schermata Home, così la trovi come un'app.`;
+}
+
+/* ---------- azioni ---------- */
+async function act(fn, ok) {
+  try { await fn(); if (ok) toast(ok); await loadData(); draw(); }
+  catch (e) { toast(e.message || "Non riuscito"); }
+}
+function bind() {
+  const D = S.data, g = D.group;
+  if ($("#back")) $("#back").onclick = () => { S.sub = null; draw(); };
+  $$("[data-p]").forEach(r => r.onclick = () => { S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
+  if ($("#go-conf")) $("#go-conf").onclick = () => { S.tab = "partite"; draw(); };
+  $$("[data-ok]").forEach(b => b.onclick = () => act(() => rpc("pp_confirm_match", { mid: b.dataset.ok, ok: true }), "Partita confermata"));
+  $$("[data-ko]").forEach(b => b.onclick = () => { if (confirm("Rifiutare questo risultato? Chi l'ha inserito potrà segnarlo di nuovo.")) act(() => rpc("pp_confirm_match", { mid: b.dataset.ko, ok: false }), "Risultato rifiutato"); });
+  $$("[data-del]").forEach(b => b.onclick = () => { if (confirm("Eliminare questa partita?")) act(() => rpc("pp_delete_match", { mid: b.dataset.del }), "Partita eliminata"); });
+  if ($("#m-mode")) {
+    const nm = () => { const A = $("#m-a"), B = $("#m-b"); $('[data-w="a"]').textContent = A.options[A.selectedIndex].text.replace(" (tu)", ""); $('[data-w="b"]').textContent = B.options[B.selectedIndex].text.replace(" (tu)", ""); };
+    nm(); $("#m-a").onchange = nm; $("#m-b").onchange = nm;
+    $$("#m-mode button").forEach(x => x.onclick = () => { $$("#m-mode button").forEach(y => y.classList.toggle("on", y === x)); const w = x.dataset.mm === "win";
+      $("#m-sets").hidden = w; $("#m-win").hidden = !w; $("#m-hint").textContent = w ? "Conta come vittoria in classifica, ma non entra nelle percentuali di set e punti. L'avversario riceve la richiesta di conferma." : "Lascia vuoti i set non giocati. L'avversario riceve la richiesta di conferma."; });
+    $$("[data-w]").forEach(x => x.onclick = () => $$("[data-w]").forEach(y => y.classList.toggle("pri", y === x)));
+  }
+  if ($("#m-go")) $("#m-go").onclick = async () => {
+    const a = $("#m-a").value, b = $("#m-b").value, sets = [], onlyWin = $("#m-mode .on").dataset.mm === "win";
+    if (a === b) return $("#m-err").textContent = "Scegli due giocatori diversi";
+    let win = null;
+    if (onlyWin) { const w = $("#m-win .btn.pri"); if (!w) return $("#m-err").textContent = "Tocca chi ha vinto"; win = w.dataset.w === "a" ? a : b; }
+    else for (let i = 0; i < 7; i++) { const x = $(`[data-s="${i}a"]`), y = $(`[data-s="${i}b"]`); if (!x) break;
+      if (x.value === "" && y.value === "") continue; const sx = +x.value, sy = +y.value;
+      if (x.value === "" || y.value === "" || sx === sy) return $("#m-err").textContent = `Controlla il set ${i + 1}`; sets.push([sx, sy]); }
+    if (!onlyWin && !sets.length) return $("#m-err").textContent = "Inserisci almeno un set, oppure scegli «Solo chi ha vinto»";
+    const wa = sets.filter(([x, y]) => x > y).length; if (!onlyWin && wa * 2 === sets.length) return $("#m-err").textContent = "La partita deve avere un vincitore";
+    $("#m-go").disabled = true;
+    try { await rpc("pp_add_match", { g: g.id, a, b, s: sets, day: $("#m-d").value || todayIso(), tour: $("#m-go").dataset.tour || null, rkey: $("#m-go").dataset.key || null, win });
+      toast(D.isAdmin && ![a, b].includes(uid()) ? "Partita salvata" : "Salvata: aspetta la conferma dell'avversario"); await loadData(); S.tab = "partite"; S.sub = null; draw(); }
+    catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
+  };
+  $$("[data-play]").forEach(r => r.onclick = () => { const [a, b, key] = r.dataset.play.split("|");
+    if (!D.isAdmin && ![a, b].includes(uid())) return toast("Il risultato lo segna uno dei due giocatori");
+    $("#app").innerHTML = `<div class="top"><button class="back" id="back">‹ Torneo</button><h1>Risultato</h1></div>` + newMatchForm({ a, b, tour: S.sub, key }); bind(); });
+  $$("[data-t]").forEach(r => r.onclick = () => { S.sub = r.dataset.t; draw(); scrollTo(0, 0); });
+  if ($("#t-new")) $("#t-new").onclick = () => { S.sub = "new"; draw(); };
+  if ($("#t-k")) $$("#t-k button").forEach(b => b.onclick = () => $$("#t-k button").forEach(x => x.classList.toggle("on", x === b)));
+  if ($("#t-go")) $("#t-go").onclick = async () => {
+    const name = $("#t-n").value.trim(), kind = $("#t-k .on").dataset.k, bo = +$("#t-bo").value, pl = $$(".chk input:checked").map(x => x.value);
+    if (!name) return $("#t-err").textContent = "Dai un nome al torneo"; if (pl.length < 2) return $("#t-err").textContent = "Servono almeno 2 giocatori";
+    try { const id = await rpc("pp_save_tournament", { g: g.id, tid: null, tname: name, tkind: kind, bo, plist: pl, br: kind === "eliminazione" ? seedBracket(pl) : null });
+      await loadData(); S.sub = id; draw(); toast("Torneo creato"); } catch (e) { $("#t-err").textContent = e.message; }
+  };
+  const t = S.tab === "tornei" && S.sub && D.tournaments.find(x => x.id === S.sub);
+  const saveT = (st, win) => rpc("pp_save_tournament", { g: g.id, tid: t.id, tname: t.name, tkind: t.kind, bo: t.best_of, plist: t.players, br: t.bracket, st, win });
+  if ($("#t-close")) $("#t-close").onclick = () => act(() => saveT("concluso", tourState(t).champion), "Torneo concluso");
+  if ($("#t-open")) $("#t-open").onclick = () => act(() => saveT("in_corso", null), "Torneo riaperto");
+  if ($("#t-del")) $("#t-del").onclick = () => { if (confirm(`Eliminare il torneo «${t.name}»? Le partite restano nella classifica.`)) act(async () => { await rpc("pp_delete_tournament", { tid: t.id }); S.sub = null; }, "Torneo eliminato"); };
+  if ($("#a-go")) $("#a-go").onclick = async () => {
+    const n = $("#a-n").value.trim(), c = $("#a-c").value.trim();
+    if (!n || !c) return $("#a-err").textContent = "Scrivi nome e cognome";
+    $("#a-go").disabled = true;
+    try { S.newCred = { ...(await rpc("pp_invita", { g: g.id, nome: n, cognome: c })), tipo: "invito" }; await loadData(); draw(); scrollTo(0, 0); }
+    catch (e) { $("#a-go").disabled = false; $("#a-err").textContent = e.message; }
+  };
+  const share = () => { const txt = credMsg(S.newCred, g); if (navigator.share) navigator.share({ text: txt }).catch(() => { }); else { navigator.clipboard.writeText(txt); toast("Messaggio copiato"); } };
+  if ($("#g-share")) $("#g-share").onclick = share;
+  if ($("#g-copy")) $("#g-copy").onclick = () => { navigator.clipboard.writeText(credMsg(S.newCred, g)); toast("Messaggio copiato"); };
+  if ($("#g-done")) $("#g-done").onclick = () => { S.newCred = null; draw(); };
+  const codice = async args => { try { S.newCred = await rpc("pp_genera_codice", { g: g.id, ...args }); await loadData(); draw(); scrollTo(0, 0); } catch (e) { toast(e.message); } };
+  $$("[data-reinv]").forEach(b => b.onclick = () => codice({ u: b.dataset.reinv, member: null }));
+  $$("[data-delinv]").forEach(b => b.onclick = () => { if (confirm("Annullare l'invito? Il codice smette di funzionare.")) act(() => rpc("pp_annulla_invito", { g: g.id, u: b.dataset.delinv }), "Invito annullato"); });
+  $$("[data-pw]").forEach(b => b.onclick = () => { const m = D.members.find(x => x.user_id === b.dataset.pw);
+    if (confirm(`Creare per ${m.display_name} un codice per scegliere una nuova password? La password attuale funziona finché non la cambia.`)) codice({ u: null, member: m.user_id }); });
+  $$("[data-rem]").forEach(b => b.onclick = () => { if (confirm("Togliere questo giocatore? Le sue partite restano in classifica, ma con il suo account non si entra più.")) act(() => rpc("pp_admin_elimina", { g: g.id, member: b.dataset.rem }), "Giocatore tolto"); });
+  $$("[data-adm]").forEach(b => b.onclick = () => { const [m, r] = b.dataset.adm.split("|"); act(() => rpc("pp_set_member", { g: g.id, member: m, new_status: "approved", new_role: r }), "Fatto"); });
+  if ($("#g-me-s")) $("#g-me-s").onclick = () => act(() => rpc("pp_rename_me", { g: g.id, my_name: $("#g-me").value }), "Nome salvato");
+  if ($("#g-save")) $("#g-save").onclick = () => act(() => rpc("pp_group_settings", { g: g.id, gname: $("#g-n").value, bo: +$("#g-bo").value}), "Salvato");
+  $$("[data-grp]").forEach(r => r.onclick = async () => { const x = S.groups.find(y => y.group_id === r.dataset.grp); if (!x || x.status !== "approved") return toast("Non sei ancora stato accettato");
+    S.g = x; try { localStorage.setItem("pp-group", x.group_id); } catch (e) { } S.tab = "classifica"; S.sub = null; await loadData(); draw(); });
+  if ($("#g-newgrp")) $("#g-newgrp").onclick = () => viewCreate(true);
+  if ($("#g-out")) $("#g-out").onclick = () => { if (!confirm("Uscire da questo telefono?")) return; S.session = null; saveSession(); render(); };
+}
+
+/* ---------- nessun gruppo: crea, oppure attesa dell'approvazione ---------- */
+function viewCreate(back) {
+  $("#tabs").hidden = true;
+  $("#app").innerHTML = `<div class="hero"><img src="icon-192.png" alt=""><h1>Ping Pong</h1>${back ? "" : `<p class="hint">Non sei ancora in nessun gruppo.</p>`}</div>
+    <div class="card"><h3>Crea un gruppo</h3><p class="hint">Ne diventi l'amministratore: crei tu gli account degli amici.</p>
+      <label class="f"><span>Nome del gruppo</span><input id="c-g" maxlength="60" placeholder="es. Ping Pong del giovedì"></label>
+      <label class="f"><span>Il tuo nome</span><input id="c-n" maxlength="40"></label>
+      <p class="err" id="c-err"></p><button class="btn pri" style="width:100%" id="c-go">Crea il gruppo</button></div>
+    ${back ? `<button class="btn wide" id="c-back">Annulla</button>` : `<button class="btn danger wide" id="c-out">Esci</button>`}`;
+  if ($("#c-back")) $("#c-back").onclick = () => draw();
+  if ($("#c-out")) $("#c-out").onclick = () => { S.session = null; saveSession(); render(); };
+  $("#c-go").onclick = async () => {
+    const gn = $("#c-g").value.trim(), n = $("#c-n").value.trim();
+    if (!gn || !n) return $("#c-err").textContent = "Scrivi il nome del gruppo e il tuo";
+    try { const id = await rpc("pp_create_group", { gname: gn, my_name: n }); try { localStorage.setItem("pp-group", id); } catch (e) { } S.tab = "gruppo"; render(); }
+    catch (e) { $("#c-err").textContent = /Solo l'amministratore/.test(e.message) ? "Chiedi a chi gestisce il gruppo di aggiungerti." : e.message; }
+  };
+}
+
+/* ---------- giro principale ---------- */
+async function render() {
+  if (!S.session) return viewLogin();
+  if (LINK && LINK.u && !viewLogin.tried && S.session.user && S.session.user.email !== toEmail(LINK.u)) { S.session = null; saveSession(); return viewLogin(); }
+  $("#app").innerHTML = `<p class="empty" style="padding-top:40vh">Un attimo…</p>`;
+  try {
+    if (!S.session.user) { const u = await req("GET", "/auth/v1/user"); S.session.user = u; saveSession(); }
+    await loadGroups();
+    if (!S.g) return viewCreate(false);
+    try { localStorage.setItem("pp-group", S.g.group_id); } catch (e) { }
+    await loadData(); draw();
+  } catch (e) {
+    if (e.status === 401) return;
+    $("#app").innerHTML = `<div class="hero"><img src="icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">${esc(e.message)}</p></div><button class="btn pri wide" id="retry">Riprova</button>`;
+    $("#retry").onclick = render;
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.data && S.session) loadData().then(draw).catch(() => { }); });
+render();
