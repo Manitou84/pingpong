@@ -346,8 +346,8 @@ const ICONS = { classifica: '<path d="M8 21V10M16 21V4M4 21v-6M12 21v-8M20 21v-3
 function tabsBar() {
   const D = S.data, n = { partite: D.daFare, tornei: D.invitiT.length };
   $("#tabs").hidden = false;
-  $("#tabs").innerHTML = [["classifica", "Classifica"], ["partite", "Partite"], ["nuova", "+ Partita"], ["tornei", "Tornei"], ["gruppo", "Gruppo"]].map(([k, l]) =>
-    `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
+  $("#tabs").innerHTML = [["classifica", "Classifica"], ["partite", "Storico partite"], ["nuova", "Nuova partita"], ["tornei", "Tornei"], ["gruppo", "Gruppo"]].map(([k, l]) =>
+    `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="tl">${l}</span>${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
   $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.profilo = false; draw(); scrollTo(0, 0); });
 }
 // avatar: il disegno scelto (avatars.js) oppure l'iniziale su un colore
@@ -409,7 +409,7 @@ function draw() {
     const puoCorr = D.isAdmin || (pend ? m.created_by === uid() : gioca), puoDel = D.isAdmin || (pend && m.created_by === uid());
     const puoConf = D.toConfirm.includes(m);
     if (edit && puoCorr) h = top("Correggi", "", "Partita") + newMatchForm({ a: m.p1, b: m.p2, tour: m.tournament_id, edit: m });
-    else h = top("Partita", "", "Partite") + `<div class="card">${matchRow(m)}
+    else h = top("Partita", "", "Storico partite") + `<div class="card">${matchRow(m)}
         <p class="hint" style="margin:10px 0 0">${pend ? `In attesa di conferma: ${mancano(m.conferme, m)}.` : "Confermata da tutti e due: conta in classifica."} Registrata da ${esc(D.name(m.created_by))}.</p>
         ${m.proposta ? propostaBox(m, D.toFix.includes(m)) : ""}</div>
       ${puoConf ? `<div class="btns" style="margin:0 14px"><button class="btn ok" data-ok="${m.id}">Confermo</button><button class="btn no" data-ko="${m.id}">Non è andata così</button></div>` : ""}
@@ -418,7 +418,7 @@ function draw() {
       ${!puoCorr && !puoDel ? `<p class="hint" style="text-align:center">La possono correggere solo i due giocatori o l'amministratore.</p>` : ""}`;
   } else if (S.tab === "partite") {
     const mine = D.toConfirm, pend = D.matches.filter(m => m.status === "pending" && !mine.includes(m)), conf = D.matches.filter(m => m.status === "confirmed").reverse();
-    h = top("Partite", g.name) + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
+    h = top("Storico partite", g.name) + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
       ${D.toFix.map(m => matchRow(m, propostaBox(m, true))).join("")}</div>` : "") +
       (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, "", true)).join("")}</div>` : "") +
       `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, "", true)).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>` +
