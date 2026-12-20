@@ -471,19 +471,23 @@ function propostaBox(m, rispondo) {
       : `<em>${m.proposta_da === uid() ? "Aspetta la conferma dell'altro giocatore." : "Aspetta la conferma di uno dei due giocatori."}</em>`}</div>`;
 }
 const matchList = ms => ms.length ? ms.map(m => matchRow(m)).join("") : `<p class="empty">Ancora nessuna partita.</p>`;
+const setMemo = () => { let n = 3; try { n = +localStorage.getItem("pp-set") || 3; } catch (e) { } return [1, 3, 5, 7].includes(n) ? n : 3; };
+const setRows = (n, sv) => Array.from({ length: n }, (_, i) => `<div class="sets"><span>Set ${i + 1}</span><input inputmode="numeric" pattern="[0-9]*" data-s="${i}a" value="${sv(i, 0)}"><input inputmode="numeric" pattern="[0-9]*" data-s="${i}b" value="${sv(i, 1)}"></div>`).join("");
 function newMatchForm(pre) {
   const D = S.data, me = uid(), ppl = D.ranking, t = pre && pre.tour && D.tournaments.find(x => x.id === pre.tour), E = pre && pre.edit;
-  const bo = Math.max(t ? t.best_of : (D.group.best_of || 3), E ? E.sets.length : 0), soloV = E && !E.sets.length, sv = (i, j) => E && E.sets[i] ? E.sets[i][j] : "";
+  // numero di set: nei tornei lo decide il torneo; altrimenti 3, oppure l'ultima scelta fatta su questo telefono
+  const bo = t ? t.best_of : Math.max(setMemo(), E ? E.sets.length : 0), soloV = E && !E.sets.length, sv = (i, j) => E && E.sets[i] ? E.sets[i][j] : "";
   const opt = sel => ppl.map(p => `<option value="${p.id}" ${p.id === sel ? "selected" : ""}>${esc(p.name)}${p.id === me ? " (tu)" : ""}</option>`).join("");
   const a = pre ? pre.a : me, b = pre ? pre.b : (ppl.find(p => p.id !== me) || {}).id;
   if (ppl.length < 2) return `<div class="card"><p class="empty">Serve almeno un altro giocatore nel gruppo.</p></div>`;
   return `<div class="card">${t ? `<p class="hint" style="margin-top:0">Torneo: <b>${esc(t.name)}</b></p>` : ""}
     <div class="seg" id="m-mode" style="margin-bottom:10px"><button data-mm="set" class="${soloV ? "" : "on"}">Con i punteggi</button><button data-mm="win" class="${soloV ? "on" : ""}">Solo chi ha vinto</button></div>
-    <div class="sets"><span></span><select id="m-a" ${pre ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${opt(b)}</select></div>
-    <div id="m-sets" ${soloV ? "hidden" : ""}>${Array.from({ length: bo }, (_, i) => `<div class="sets"><span>Set ${i + 1}</span><input inputmode="numeric" pattern="[0-9]*" data-s="${i}a" value="${sv(i, 0)}"><input inputmode="numeric" pattern="[0-9]*" data-s="${i}b" value="${sv(i, 1)}"></div>`).join("")}</div>
+    <div class="sets"><span></span><select id="m-a" ${pre || !D.isAdmin ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${D.isAdmin || pre ? opt(b) : opt(b).split("</option>").filter(o => o && !o.includes(`value="${me}"`)).map(o => o + "</option>").join("")}</select></div>
+    ${t ? "" : `<label class="f" id="m-bo-row" ${soloV ? "hidden" : ""}><span>Al meglio dei</span><div class="seg" id="m-bo">${[1, 3, 5, 7].map(n => `<button type="button" data-bo="${n}" class="${n === bo ? "on" : ""}">${n} set</button>`).join("")}</div></label>`}
+    <div id="m-sets" ${soloV ? "hidden" : ""}>${setRows(bo, sv)}</div>
     <div id="m-win" class="sets" ${soloV ? "" : "hidden"}><span>Vince</span><button type="button" class="btn ${soloV && E.winner === E.p1 ? "pri" : ""}" data-w="a">Sinistra</button><button type="button" class="btn ${soloV && E.winner === E.p2 ? "pri" : ""}" data-w="b">Destra</button></div>
     <label class="f"><span>Giorno</span><input type="date" id="m-d" value="${E ? E.played_on : todayIso()}"></label>
-    <p class="hint" id="m-hint">${E ? "Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'altro giocatore la conferma; fino ad allora resta il risultato di prima. I giocatori non si cambiano." : `Al meglio dei ${bo}: lascia vuoti i set non giocati. L'avversario riceve la richiesta di conferma.`}</p><p class="err" id="m-err"></p></div>
+    <p class="hint" id="m-hint">${E ? "Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'altro giocatore la conferma; fino ad allora resta il risultato di prima. I giocatori non si cambiano." : `Lascia vuoti i set non giocati. L'avversario riceve la richiesta di conferma.`}</p><p class="err" id="m-err"></p></div>
     <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}">${E ? "Salva correzione" : "Salva partita"}</button>`;
 }
 
@@ -516,8 +520,13 @@ function bind() {
     const nm = () => { const A = $("#m-a"), B = $("#m-b"); $('[data-w="a"]').textContent = A.options[A.selectedIndex].text.replace(" (tu)", ""); $('[data-w="b"]').textContent = B.options[B.selectedIndex].text.replace(" (tu)", ""); };
     nm(); $("#m-a").onchange = nm; $("#m-b").onchange = nm;
     $$("#m-mode button").forEach(x => x.onclick = () => { $$("#m-mode button").forEach(y => y.classList.toggle("on", y === x)); const w = x.dataset.mm === "win";
-      $("#m-sets").hidden = w; $("#m-win").hidden = !w; $("#m-hint").textContent = w ? "Conta come vittoria in classifica, ma non entra nelle percentuali di set e punti. L'avversario riceve la richiesta di conferma." : "Lascia vuoti i set non giocati. L'avversario riceve la richiesta di conferma."; });
+      $("#m-sets").hidden = w; $("#m-win").hidden = !w; if ($("#m-bo-row")) $("#m-bo-row").hidden = w; $("#m-hint").textContent = w ? "Conta come vittoria in classifica, ma non entra nelle percentuali di set e punti. L'avversario riceve la richiesta di conferma." : "Lascia vuoti i set non giocati. L'avversario riceve la richiesta di conferma."; });
     $$("[data-w]").forEach(x => x.onclick = () => $$("[data-w]").forEach(y => y.classList.toggle("pri", y === x)));
+    $$("#m-bo button").forEach(x => x.onclick = () => {   // cambia il numero di set (e lo ricorda su questo telefono), tenendo i punteggi già scritti
+      const n = +x.dataset.bo, old = {}; $$("#m-sets input").forEach(i => old[i.dataset.s] = i.value);
+      $$("#m-bo button").forEach(y => y.classList.toggle("on", y === x)); try { localStorage.setItem("pp-set", n); } catch (e) { }
+      $("#m-sets").innerHTML = setRows(n, (i, j) => old[i + (j ? "b" : "a")] || "");
+    });
   }
   if ($("#m-go")) $("#m-go").onclick = async () => {
     const a = $("#m-a").value, b = $("#m-b").value, sets = [], onlyWin = $("#m-mode .on").dataset.mm === "win";
