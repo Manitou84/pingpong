@@ -506,7 +506,7 @@ function draw() {
         <button class="btn pri" style="width:100%;margin-top:6px" id="a-go">Crea l'invito</button><p class="err" id="a-err"></p></div>`}
       <div class="card"><h3>Nome del gruppo</h3><label class="f"><input id="g-n" value="${esc(g.name)}" maxlength="60"></label><button class="btn" id="g-save">Salva</button></div>`;
     h += `${S.groups.length > 1 ? `<div class="card"><h3>I tuoi gruppi</h3>${S.groups.map(x => `<div class="row tap" data-grp="${x.group_id}"><span class="n"><b>${esc(x.name)}</b><em>${x.role === "admin" ? "amministratore" : "giocatore"}</em></span>${x.group_id === g.id ? `<span class="badge">aperto</span>` : ""}</div>`).join("")}</div>` : ""}
-      ${D.isAdmin ? `<button class="btn wide" id="g-newgrp">Crea un altro gruppo</button>` : ""}<button class="btn danger wide" id="g-out">Esci da questo telefono</button>`;
+      <button class="btn danger wide" id="g-out">Esci da questo telefono</button>`;
   }
   $("#app").innerHTML = h;
   bind();
@@ -668,7 +668,6 @@ function bind() {
   $$("[data-gsub]").forEach(r => r.onclick = () => { S.sub = r.dataset.gsub; draw(); scrollTo(0, 0); });
   $$("[data-gp]").forEach(r => r.onclick = () => { S.sub = "g:" + r.dataset.gp; draw(); scrollTo(0, 0); });
   if ($("#g-stat")) $("#g-stat").onclick = () => { S.tab = "classifica"; S.sub = $("#g-stat").dataset.stat; draw(); scrollTo(0, 0); };
-  if ($("#g-newgrp")) $("#g-newgrp").onclick = () => viewCreate(true);
   if ($("#g-out")) $("#g-out").onclick = () => { if (!confirm("Uscire da questo telefono?")) return; FID.disattiva(); S.session = null; saveSession(); render(); };
 }
 
