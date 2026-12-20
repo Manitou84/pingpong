@@ -355,9 +355,9 @@ const av = (p, sz) => { const A = p && p.avatar && window.AVATARS && AVATARS[p.a
   return A ? `<span class="av img" style="${dim}">${A.svg}</span>` : `<span class="av" style="background:${p ? p.color : "#555"};${dim}">${esc(initials(p ? p.name : "?"))}</span>`; };
 
 /* ---------- livelli: esperienza = 10 punti per ogni partita giocata, 30 se vinta (solo partite confermate) ---------- */
-const LIVELLI = [[0, "Recluta dell'Avamposto", "🛡️"], [50, "Apprendista della Forza", "✨"], [120, "Scudiero della Spada di Luce", "⚔️"],
-  [220, "Cacciatore di Troll", "👹"], [360, "Custode delle Streghe", "🔮"], [540, "Mago dei Fulmini Stellari", "⚡"],
-  [780, "Cavaliere dell'Ordine", "🏰"], [1100, "Domatore di Draghi", "🐉"], [1500, "Leggenda della Galassia", "🌌"]];
+const LIVELLI = [[0, "Garzone della Taverna", "🍺"], [50, "Scudiero del Bastione", "🗡️"], [120, "Mercenario Senza Pietà", "🪓"],
+  [220, "Cacciatore di Troll", "👹"], [360, "Evocatore di Spettri", "💀"], [540, "Arcimago delle Tempeste", "🔮"],
+  [780, "Cavaliere Nero della Rocca", "🏰"], [1100, "Domatore di Draghi", "🐉"], [1500, "Re dei Mille Regni", "👑"]];
 function livello(id) {
   const p = S.data.players[id] || { w: 0, l: 0 }, xp = p.w * 30 + p.l * 10;
   let n = 0; while (n + 1 < LIVELLI.length && xp >= LIVELLI[n + 1][0]) n++;

@@ -35,9 +35,10 @@
     `<circle cx="32" cy="32" r="12" fill="url(#${k}ball)" stroke="#BDEFFF" stroke-width="2"/><path d="M26 28l4 2-3 3 4 1" fill="none" stroke="#8ECFEA" stroke-width="1.4"/>`));
   add("a06", "Tornado di rovescio", k => svg(k, "#6C7A89", "#1E2630",
     `<g fill="none" stroke="#E9EEF5" stroke-linecap="round"><path d="M12 14h40" stroke-width="4"/><path d="M16 24h32" stroke-width="3.6" opacity=".9"/><path d="M20 33h24" stroke-width="3.2" opacity=".8"/><path d="M24 42h16" stroke-width="2.8" opacity=".7"/><path d="M28 50h8" stroke-width="2.4" opacity=".6"/></g>` + ball(k, 46, 46, 7)));
-  add("a07", "Cometa d'attacco", k => svg(k, "#3A1C71", "#08051A",
-    stars([[12, 12, 1], [50, 10, 1.2], [56, 30, .8], [8, 36, .9], [20, 54, 1]]) +
-    `<path d="M10 54L38 24" stroke="#FFB3FF" stroke-width="10" stroke-linecap="round" opacity=".35" filter="url(#${k}glow)"/><path d="M14 52L38 26" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".7"/>` + ball(k, 42, 22, 9)));
+  add("a07", "Pozione esplosiva", k => svg(k, "#2D6A4F", "#071A12",
+    `<path d="M27 10h10v9c8 3 13 10 13 19a18 18 0 0 1-36 0c0-9 5-16 13-19z" fill="#D8F3DC" opacity=".25" stroke="#B7E4C7" stroke-width="2"/><rect x="25" y="7" width="14" height="5" rx="2" fill="#8B5A2B"/>` +
+    `<path d="M16 38a16 16 0 0 0 32 0c0-3-1-6-2-8H18c-1 2-2 5-2 8z" fill="#52FF8F" opacity=".85"/><circle cx="32" cy="38" r="16" fill="#52FF8F" opacity=".35" filter="url(#${k}glow)"/>` +
+    ball(k, 32, 41, 6) + `<circle cx="24" cy="34" r="2" fill="#FFFFFF" opacity=".8"/><circle cx="40" cy="44" r="1.6" fill="#FFFFFF" opacity=".8"/><circle cx="36" cy="30" r="1.3" fill="#FFFFFF" opacity=".8"/>`));
   add("a08", "Racchetta dell'ombra", k => svg(k, "#4B1D6B", "#0B0514",
     `<circle cx="32" cy="28" r="20" fill="#B266FF" opacity=".45" filter="url(#${k}glow)"/>` + paddle("#140A1F", 0, 32, 26) +
     `<path d="M24 24l5 2M40 24l-5 2" stroke="#D9A6FF" stroke-width="2" stroke-linecap="round"/><ellipse cx="26.5" cy="28" rx="2.6" ry="1.6" fill="#E9C8FF"/><ellipse cx="37.5" cy="28" rx="2.6" ry="1.6" fill="#E9C8FF"/>`));
@@ -48,10 +49,10 @@
     `<path d="M32 8l20 7v15c0 13-9 21-20 26-11-5-20-13-20-26V15z" fill="#D6DCE4" stroke="#FFFFFF" stroke-width="2"/><path d="M32 12l16 6v12c0 10-7 17-16 21z" fill="#AAB4C0"/>` + ball(k, 32, 30, 8)));
   add("a11", "Re del tavolo", k => svg(k, "#F9C74F", "#9C5A00",
     `<path d="M14 26l8 9 10-15 10 15 8-9-3 18H17z" fill="#FFE08A" stroke="#7A4A00" stroke-width="1.6" stroke-linejoin="round"/>${stars([[14, 25, 2.6], [32, 19, 2.6], [50, 25, 2.6]], "#FFFFFF")}<rect x="17" y="44" width="30" height="6" rx="2" fill="#E0A82E"/>` + ball(k, 32, 36, 5.5)));
-  add("a12", "Effetto galassia", k => svg(k, "#5B2A86", "#0A0A23",
-    stars([[10, 18, 1], [54, 14, 1.2], [48, 52, .9], [14, 48, 1.1], [30, 8, .8]]) +
-    `<ellipse cx="32" cy="34" rx="25" ry="8" fill="none" stroke="#FFB86B" stroke-width="2.4" transform="rotate(-18 32 34)" opacity=".9"/>` + ball(k, 32, 32, 13) +
-    `<path d="M20 38a25 8 -18 0 0 24-8" fill="none" stroke="#FFB86B" stroke-width="2.4" transform="rotate(-18 32 34)"/>`));
+  add("a12", "Sfera della strega", k => svg(k, "#6A0572", "#12001A",
+    `<path d="M18 52h28l-4-6H22z" fill="#3B2314"/><path d="M14 56h36" stroke="#5C3A21" stroke-width="4" stroke-linecap="round"/>` +
+    `<circle cx="32" cy="30" r="18" fill="#C77DFF" opacity=".5" filter="url(#${k}glow)"/><circle cx="32" cy="30" r="16" fill="#7B2CBF" opacity=".6" stroke="#E0AAFF" stroke-width="2"/>` +
+    `<path d="M22 26q10-8 20 0q-10 8-20 0z" fill="#E0AAFF" opacity=".5"/>` + ball(k, 32, 30, 6) + `<ellipse cx="25" cy="22" rx="4" ry="2.4" fill="#FFFFFF" opacity=".35" transform="rotate(-30 25 22)"/>`));
   add("a13", "Taglio del samurai", k => svg(k, "#F4F1E8", "#BFB49A",
     `<circle cx="32" cy="32" r="17" fill="#D62828"/><path d="M8 52L56 12" stroke="#1F2430" stroke-width="3" stroke-linecap="round"/><path d="M10 50L54 14" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>` +
     `<path d="M8 52l-3 3M12 49l-4 2" stroke="#1F2430" stroke-width="3" stroke-linecap="round"/>` + ball(k, 44, 44, 6) + ball(k, 20, 22, 6)));
@@ -64,18 +65,19 @@
   add("a16", "Pallina fantasma", k => svg(k, "#6A5ACD", "#1B1440",
     `<path d="M16 34a16 16 0 0 1 32 0v18l-5-4-5 4-6-4-5 4-6-4-5 4z" fill="#FFFFFF" opacity=".95"/><ellipse cx="26" cy="33" rx="2.6" ry="3.6" fill="#1B1440"/><ellipse cx="38" cy="33" rx="2.6" ry="3.6" fill="#1B1440"/><ellipse cx="32" cy="41" rx="3" ry="2.4" fill="#1B1440"/>` +
     `<circle cx="32" cy="34" r="20" fill="#B7A8FF" opacity=".25" filter="url(#${k}glow)"/>`));
-  add("a17", "Smash atomico", k => svg(k, "#00C2A8", "#003B36",
-    `<g fill="none" stroke="#BFFFF4" stroke-width="2"><ellipse cx="32" cy="32" rx="25" ry="9"/><ellipse cx="32" cy="32" rx="25" ry="9" transform="rotate(60 32 32)"/><ellipse cx="32" cy="32" rx="25" ry="9" transform="rotate(-60 32 32)"/></g>` +
-    stars([[57, 32, 2.6], [19.5, 10.4, 2.6], [19.5, 53.6, 2.6]], "#FFF07A") + ball(k, 32, 32, 8)));
-  add("a18", "Racchetta laser", k => svg(k, "#1B1B3A", "#05050F",
-    `<g filter="url(#${k}glow)"><circle cx="32" cy="27" r="15" fill="none" stroke="#00F5FF" stroke-width="4"/><path d="M32 42v16" stroke="#FF2BD6" stroke-width="5" stroke-linecap="round"/></g>` +
-    `<circle cx="32" cy="27" r="15" fill="#0B0B2A" stroke="#9FFCFF" stroke-width="2"/><path d="M32 42v16" stroke="#FFB3F3" stroke-width="2.6" stroke-linecap="round"/>` + ball(k, 32, 27, 5)));
+  add("a17", "Rune del negromante", k => svg(k, "#1B4332", "#020A06",
+    `<circle cx="32" cy="32" r="24" fill="none" stroke="#74F2A8" stroke-width="2" opacity=".9"/><circle cx="32" cy="32" r="18" fill="none" stroke="#74F2A8" stroke-width="1.2" stroke-dasharray="3 3"/>` +
+    `<g stroke="#B7FFD3" stroke-width="2" stroke-linecap="round" fill="none">${[0, 72, 144, 216, 288].map(a => `<path d="M32 4l3 5-3 3-3-3z" transform="rotate(${a} 32 32)"/>`).join("")}</g>` +
+    `<path d="M32 10L45 50 12 25h40L19 50z" fill="none" stroke="#74F2A8" stroke-width="1.4" opacity=".7"/><circle cx="32" cy="32" r="12" fill="#74F2A8" opacity=".3" filter="url(#${k}glow)"/>` + ball(k, 32, 32, 7)));
+  add("a18", "Racchetta runica", k => svg(k, "#3A2A1A", "#0E0805",
+    `<circle cx="32" cy="27" r="18" fill="#4CC9F0" opacity=".35" filter="url(#${k}glow)"/>` + paddle("#2B2D42", 0, 32, 27) +
+    `<g fill="none" stroke="#8EE6FF" stroke-width="1.8" stroke-linecap="round"><path d="M26 15v9l4-4M34 17l4 6h-6M24 30h6l-3 5M36 29v7M33 33h6"/></g>`));
   add("a19", "Rovescio del vento", k => svg(k, "#A8E6CF", "#2E7D6B",
     `<g fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"><path d="M8 22h30a6 6 0 1 0-6-6"/><path d="M8 32h40a6 6 0 1 1-6 6"/><path d="M8 42h22a5 5 0 1 1-5 5"/></g>` + ball(k, 50, 22, 7)));
   add("a20", "Servizio del vampiro", k => svg(k, "#7B0828", "#14010A",
     `<path d="M6 30c6-8 12-8 14-2 2-6 6-6 8-2M58 30c-6-8-12-8-14-2-2-6-6-6-8-2" fill="#1A0008" stroke="#1A0008" stroke-width="2"/><path d="M4 32q8-14 18-4q-6-2-8 6q-4-4-10-2zM60 32q-8-14-18-4q6-2 8 6q4-4 10-2z" fill="#2A0010"/>` +
     `<circle cx="32" cy="32" r="14" fill="url(#${k}ball)"/><circle cx="27" cy="30" r="2.2" fill="#B00020"/><circle cx="37" cy="30" r="2.2" fill="#B00020"/><path d="M26 37q6 3 12 0" fill="none" stroke="#3A0010" stroke-width="2"/><path d="M28 37.6l1.4 3.6 1.4-3.2M33.2 37.8l1.4 3.2 1.4-3.6" fill="#FFFFFF"/>`));
-  add("a21", "Morso dello squalo", k => svg(k, "#0077B6", "#012A4A",
+  add("a21", "Pinna del mostro marino", k => svg(k, "#0077B6", "#012A4A",
     `<path d="M4 44q7-5 14 0t14 0 14 0 14 0v20H4z" fill="#00B4D8" opacity=".7"/><path d="M22 44c4-14 12-22 22-26-4 10-4 18 2 26z" fill="#3D5A80"/><path d="M26 44c3-9 9-16 16-20" fill="none" stroke="#98C1D9" stroke-width="1.6"/>` +
     `<path d="M4 50q7-5 14 0t14 0 14 0 14 0" fill="none" stroke="#CAF0F8" stroke-width="2"/>` + ball(k, 14, 22, 6)));
   add("a22", "Pallina bomba", k => svg(k, "#FCA311", "#7A3E00",
