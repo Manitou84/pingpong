@@ -355,13 +355,14 @@ const av = (p, sz) => { const A = p && p.avatar && window.AVATARS && AVATARS[p.a
   return A ? `<span class="av img" style="${dim}">${A.svg}</span>` : `<span class="av" style="background:${p ? p.color : "#555"};${dim}">${esc(initials(p ? p.name : "?"))}</span>`; };
 
 /* ---------- livelli: esperienza = 10 punti per ogni partita giocata, 30 se vinta (solo partite confermate) ---------- */
-const LIVELLI = [[0, "Principiante Coraggioso"], [50, "Palleggiatore Instancabile"], [120, "Battitore d'Acciaio"], [220, "Attaccante Fulminante"],
-  [360, "Topspinner del Ciclone"], [540, "Smasher Infuocato"], [780, "Maestro del Tavolo Proibito"], [1100, "Campione Immortale"], [1500, "Leggenda Eterna"]];
+const LIVELLI = [[0, "Recluta dell'Avamposto", "🛡️"], [50, "Apprendista della Forza", "✨"], [120, "Scudiero della Spada di Luce", "⚔️"],
+  [220, "Cacciatore di Troll", "👹"], [360, "Custode delle Streghe", "🔮"], [540, "Mago dei Fulmini Stellari", "⚡"],
+  [780, "Cavaliere dell'Ordine", "🏰"], [1100, "Domatore di Draghi", "🐉"], [1500, "Leggenda della Galassia", "🌌"]];
 function livello(id) {
   const p = S.data.players[id] || { w: 0, l: 0 }, xp = p.w * 30 + p.l * 10;
   let n = 0; while (n + 1 < LIVELLI.length && xp >= LIVELLI[n + 1][0]) n++;
   const da = LIVELLI[n][0], a = LIVELLI[n + 1] ? LIVELLI[n + 1][0] : null;
-  return { n: n + 1, nome: LIVELLI[n][1], xp, prossimo: LIVELLI[n + 1] ? LIVELLI[n + 1][1] : null, manca: a ? a - xp : 0, perc: a ? Math.round((xp - da) / (a - da) * 100) : 100 };
+  return { n: n + 1, nome: LIVELLI[n][1], ico: LIVELLI[n][2], xp, prossimo: LIVELLI[n + 1] ? LIVELLI[n + 1][1] : null, manca: a ? a - xp : 0, perc: a ? Math.round((xp - da) / (a - da) * 100) : 100 };
 }
 const lvBadge = id => { const L = livello(id); return `<span class="lv t${L.n <= 3 ? 1 : L.n <= 6 ? 2 : 3}">Lv ${L.n}</span>`; };
 
@@ -374,7 +375,7 @@ function draw() {
     const p = P[S.sub]; if (!p) { S.sub = null; return draw(); }
     const n = p.w + p.l, others = D.ranking.filter(o => o.id !== p.id && p.h2h[o.id]);
     const L = livello(p.id);
-    h = top(p.name, "", "Classifica") + `<div class="card"><div class="row" style="border:0;padding:0 0 10px">${av(p, 52)}<span class="n"><b>${lvBadge(p.id)} ${esc(L.nome)}</b><em>${L.xp} punti esperienza${L.prossimo ? ` · mancano ${L.manca} per «${esc(L.prossimo)}»` : " · livello massimo"}</em></span></div>
+    h = top(p.name, "", "Classifica") + `<div class="card"><div class="row" style="border:0;padding:0 0 10px">${av(p, 52)}<span class="n"><b>${lvBadge(p.id)} ${L.ico} ${esc(L.nome)}</b><em>${L.xp} punti esperienza${L.prossimo ? ` · mancano ${L.manca} per «${esc(L.prossimo)}»` : " · livello massimo"}</em></span></div>
       <div class="bar"><i style="width:${L.perc}%"></i></div></div><div class="card"><div class="big"><div><b>${pct(p.w, n)}%</b><span>partite vinte</span></div><div><b>${p.ns ? pct(p.sw, p.sw + p.sl) + "%" : "—"}</b><span>set vinti</span></div><div><b>${p.ns ? pct(p.pw, p.pw + p.pl) + "%" : "—"}</b><span>punti vinti</span></div></div>
       ${p.ns < n ? `<p class="hint" style="margin:8px 0 0">Set e punti contano solo ${p.ns === 1 ? "la partita" : "le " + p.ns + " partite"} con il punteggio; ${n - p.ns === 1 ? "l'altra vale" : "le altre " + (n - p.ns) + " valgono"} solo come vittoria o sconfitta.</p>` : ""}
       <div class="kv" style="margin-top:10px"><span>Punteggio</span><b>${p.elo}${p.delta ? ` <small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</b></div>
@@ -390,7 +391,7 @@ function draw() {
     h = top("Classifica", `${g.name} · ${D.ranking.length} giocator${D.ranking.length === 1 ? "e" : "i"}`) +
       (D.mine ? `<div class="seg" id="c-vista" style="margin:0 14px 4px"><button data-v="generale" class="${mia ? "" : "on"}">Generale</button><button data-v="mia" class="${mia ? "on" : ""}">Dal mio ingresso</button></div>
         <p class="hint" style="margin:6px 18px 0">${mia ? `Conta solo le partite dal ${dlab(D.mine.dal)}, da quando fai parte del gruppo.` : "Conta tutte le partite del gruppo."}</p>` : "") +
-      `<div class="card">${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)} ${lvBadge(p.id)}</b><em class="lvn">${esc(livello(p.id).nome)}</em><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
+      `<div class="card">${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)} ${lvBadge(p.id)}</b><em class="lvn">${livello(p.id).ico} ${esc(livello(p.id).nome)}</em><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
         <span class="pts">${p.elo}${p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</span></div>`).join("")}</div>
       ${D.daFare ? `<button class="btn pri wide" id="go-conf">${D.daFare === 1 ? (D.toFix.length ? "1 correzione da confermare" : "1 partita da confermare") : D.daFare + " cose da confermare"}</button>` : ""}
       <div class="card"><h3>Ultime partite</h3>${matchList(D.matches.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
