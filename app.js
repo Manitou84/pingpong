@@ -406,7 +406,7 @@ function draw() {
     const edit = S.sub.startsWith("edit:"), m = D.matches.find(x => x.id === (edit ? S.sub.slice(5) : S.sub));
     if (!m) { S.sub = null; return draw(); }
     const gioca = [m.p1, m.p2].includes(uid()), pend = m.status === "pending";
-    const puoCorr = D.isAdmin || (pend ? m.created_by === uid() : gioca), puoDel = D.isAdmin || (pend && m.created_by === uid());
+    const puoCorr = gioca, puoDel = gioca && pend;
     const puoConf = D.toConfirm.includes(m);
     if (edit && puoCorr) h = top("Correggi", "", "Partita") + newMatchForm({ a: m.p1, b: m.p2, tour: m.tournament_id, edit: m });
     else h = top("Partita", "", "Storico partite") + `<div class="card">${matchRow(m)}
@@ -415,7 +415,7 @@ function draw() {
       ${puoConf ? `<div class="btns" style="margin:0 14px"><button class="btn ok" data-ok="${m.id}">Confermo</button><button class="btn no" data-ko="${m.id}">Non è andata così</button></div>` : ""}
       ${puoCorr ? `<button class="btn wide" id="m-edit">${m.proposta ? "Cambia la correzione" : "Correggi"}</button>` : ""}
       ${puoDel ? `<button class="btn danger wide" data-del="${m.id}">Elimina</button>` : ""}
-      ${!puoCorr && !puoDel ? `<p class="hint" style="text-align:center">La possono correggere solo i due giocatori o l'amministratore.</p>` : ""}`;
+      ${!puoCorr && !puoDel ? `<p class="hint" style="text-align:center">La possono correggere solo i giocatori che l'hanno giocata.</p>` : ""}`;
   } else if (S.tab === "partite") {
     const mine = D.toConfirm, pend = D.matches.filter(m => m.status === "pending" && !mine.includes(m)), conf = D.matches.filter(m => m.status === "confirmed").reverse();
     h = top("Storico partite", g.name) + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
