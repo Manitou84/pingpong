@@ -371,11 +371,12 @@ function draw() {
   const D = S.data, P = D.players, g = D.group;
   const top = (t, small, back) => `<div class="top">${back ? `<button class="back" id="back">‹ ${esc(back)}</button>` : `<small>${esc(small || "")}</small>`}<h1>${esc(t)}</h1></div>`;
   let h = "";
-  if (S.tab === "classifica" && S.sub) {   // scheda giocatore
-    const p = P[S.sub]; if (!p) { S.sub = null; return draw(); }
+  const daGruppo = S.tab === "gruppo" && String(S.sub || "").startsWith("g:");
+  if ((S.tab === "classifica" && S.sub) || daGruppo) {   // scheda giocatore (dalla Classifica o da Gruppo › Statistiche giocatori)
+    const p = P[daGruppo ? S.sub.slice(2) : S.sub]; if (!p) { S.sub = daGruppo ? "giocatori" : null; return draw(); }
     const n = p.w + p.l, others = D.ranking.filter(o => o.id !== p.id && p.h2h[o.id]);
     const L = livello(p.id);
-    h = top(p.name, "", "Classifica") + `<div class="card"><div class="row" style="border:0;padding:0 0 10px">${av(p, 52)}<span class="n"><b>${lvBadge(p.id)} ${L.ico} ${esc(L.nome)}</b><em>${L.xp} punti esperienza${L.prossimo ? ` · mancano ${L.manca} per «${esc(L.prossimo)}»` : " · livello massimo"}</em></span></div>
+    h = top(p.name, "", daGruppo ? "Giocatori" : "Classifica") + `<div class="card"><div class="row" style="border:0;padding:0 0 10px">${av(p, 52)}<span class="n"><b>${lvBadge(p.id)} ${L.ico} ${esc(L.nome)}</b><em>${L.xp} punti esperienza${L.prossimo ? ` · mancano ${L.manca} per «${esc(L.prossimo)}»` : " · livello massimo"}</em></span></div>
       <div class="bar"><i style="width:${L.perc}%"></i></div></div><div class="card"><div class="big"><div><b>${pct(p.w, n)}%</b><span>partite vinte</span></div><div><b>${p.ns ? pct(p.sw, p.sw + p.sl) + "%" : "—"}</b><span>set vinti</span></div><div><b>${p.ns ? pct(p.pw, p.pw + p.pl) + "%" : "—"}</b><span>punti vinti</span></div></div>
       ${p.ns < n ? `<p class="hint" style="margin:8px 0 0">Set e punti contano solo ${p.ns === 1 ? "la partita" : "le " + p.ns + " partite"} con il punteggio; ${n - p.ns === 1 ? "l'altra vale" : "le altre " + (n - p.ns) + " valgono"} solo come vittoria o sconfitta.</p>` : ""}
       <div class="kv" style="margin-top:10px"><span>Punteggio</span><b>${p.elo}${p.delta ? ` <small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</b></div>
@@ -386,6 +387,11 @@ function draw() {
       <div class="kv"><span>Tornei</span><b>${p.tw || p.tf ? [p.tw ? `${p.tw} vint${p.tw === 1 ? "o" : "i"}` : "", p.tf ? `${p.tf} final${p.tf === 1 ? "e" : "i"}` : ""].filter(Boolean).join(" · ") : "—"}</b></div></div>
       <div class="card"><h3>Testa a testa</h3>${others.map(o => { const [a, b] = p.h2h[o.id]; return `<div class="kv"><span>vs ${esc(o.name)}</span><b>${a}–${b}</b></div><div class="bar"><i style="width:${pct(a, a + b)}%"></i></div>`; }).join("") || `<p class="empty">Ancora nessuna partita.</p>`}</div>
       <div class="card"><h3>Ultime partite</h3>${matchList(D.matches.filter(m => m.status === "confirmed" && [m.p1, m.p2].includes(p.id)).slice(-8).reverse())}</div>`;
+    const mm = D.members.find(x => x.user_id === p.id);
+    if (daGruppo && D.isAdmin && p.id !== uid() && mm) h += `<div class="card"><h3>Amministrazione</h3>
+        <button class="btn wide" style="margin:0 0 10px;width:100%" data-pw="${p.id}">Codice per una nuova password</button>
+        <button class="btn wide" style="margin:0 0 10px;width:100%" data-adm="${p.id}|${mm.role === "admin" ? "player" : "admin"}">${mm.role === "admin" ? "Togli da amministratore" : "Rendi amministratore"}</button>
+        <button class="btn danger wide" style="margin:0;width:100%" data-rem="${p.id}">Togli dal gruppo</button></div>`;
   } else if (S.tab === "classifica") {
     const mia = S.vista === "mia" && D.mine, R = mia ? D.mine.ranking : D.ranking;
     h = top("Classifica", `${g.name} · ${D.ranking.length} giocator${D.ranking.length === 1 ? "e" : "i"}`) +
@@ -470,20 +476,12 @@ function draw() {
         : `<p class="empty">Nessun torneo. Creane uno con il tasto qui sopra.</p>`}</div>`;
   } else if (S.tab === "gruppo" && S.sub === "giocatori") {   // sottopagina: tutti i giocatori
     const mem = D.members.filter(m => m.status === "approved").sort((a, b) => (b.user_id === uid()) - (a.user_id === uid()) || a.display_name.localeCompare(b.display_name));
-    h = top(`Giocatori (${mem.length})`, "", "Gruppo") + `<div class="card">${mem.map(m => `<div class="row tap" data-gp="${m.user_id}">${av(P[m.user_id])}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "amministratore" : "giocatore"}</em></span><b class="chev">›</b></div>`).join("")}</div>
-      <p class="hint" style="text-align:center">${D.isAdmin ? "Tocca un giocatore per le sue statistiche, il codice password, l'amministrazione o per toglierlo." : "Tocca un giocatore per le sue statistiche."}</p>`;
+    h = top(`Statistiche giocatori`, `${mem.length} nel gruppo`, "Gruppo") + `<div class="card">${mem.map(m => `<div class="row tap" data-gp="${m.user_id}">${av(P[m.user_id])}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "amministratore" : "giocatore"}</em></span><b class="chev">›</b></div>`).join("")}</div>
+      <p class="hint" style="text-align:center">Tocca un giocatore per vedere le sue statistiche.</p>`;
   } else if (S.tab === "gruppo" && S.sub === "inviti") {   // sottopagina: inviti in attesa
     h = top("Inviti in attesa", "", "Gruppo") + `<div class="card">${D.invites.length ? D.invites.map(i => `<div class="match"><div class="l1"><b>${esc(i.display_name)}</b></div>
         <div class="l2"><span>${esc(i.username)} · ${new Date(i.scade) < new Date() ? "scaduto" : "vale fino al " + dlab(i.scade.slice(0, 10))}</span></div>
         <div class="btns"><button class="btn sm" data-reinv="${esc(i.username)}">Nuovo codice</button><button class="btn danger sm" data-delinv="${esc(i.username)}">Annulla</button></div></div>`).join("") : `<p class="empty">Nessun invito in attesa.</p>`}</div>`;
-  } else if (S.tab === "gruppo" && S.sub && S.sub.startsWith("g:")) {   // scheda di un giocatore (azioni dell'amministratore)
-    const m = D.members.find(x => x.user_id === S.sub.slice(2) && x.status === "approved"); if (!m) { S.sub = "giocatori"; return draw(); }
-    const p = P[m.user_id] || { w: 0, l: 0, elo: 1200 };
-    h = top(m.display_name, "", "Giocatori") + `<div class="card"><div class="row">${av(P[m.user_id])}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "amministratore" : "giocatore"} · ${p.elo} punti · ${p.w} V · ${p.l} P</em></span></div></div>
-      <button class="btn wide" id="g-stat" data-stat="${m.user_id}">Vedi le statistiche</button>
-      ${D.isAdmin && m.user_id !== uid() ? `<button class="btn wide" data-pw="${m.user_id}">Codice per una nuova password</button>
-        <button class="btn wide" data-adm="${m.user_id}|${m.role === "admin" ? "player" : "admin"}">${m.role === "admin" ? "Togli da amministratore" : "Rendi amministratore"}</button>
-        <button class="btn danger wide" data-rem="${m.user_id}">Togli dal gruppo</button>` : ""}`;
   } else if (S.tab === "gruppo") {
     const me = D.members.find(m => m.user_id === uid()), nG = D.members.filter(m => m.status === "approved").length;
     h = top("Gruppo", D.isAdmin ? "Sei l'amministratore" : g.name);
@@ -492,7 +490,7 @@ function draw() {
         <div class="code" style="white-space:pre-wrap">${esc(credMsg(S.newCred, g))}</div>
         <div class="btns"><button class="btn pri" id="g-share">Condividi</button><button class="btn" id="g-copy">Copia</button><button class="btn" id="g-done">Fatto</button></div></div>`;
     // per tutti: giocatori (sottomenu), il tuo nome, Face ID
-    h += `<div class="card menu"><div class="row tap" data-gsub="giocatori"><span class="n"><b>Giocatori</b><em>${nG} nel gruppo</em></span><b class="chev">›</b></div>
+    h += `<div class="card menu"><div class="row tap" data-gsub="giocatori"><span class="n"><b>Statistiche giocatori</b><em>${nG} nel gruppo</em></span><b class="chev">›</b></div>
         ${D.isAdmin ? `<div class="row tap" data-gsub="inviti"><span class="n"><b>Inviti in attesa</b><em>${D.invites.length ? D.invites.length + (D.invites.length === 1 ? " invito" : " inviti") : "nessuno"}</em></span><b class="chev">›</b></div>` : ""}</div>
       <div class="card"><h3>Il tuo profilo</h3><div class="row" style="border:0;padding-top:0">${av(P[uid()], 56)}<span class="n"><b>${esc(me ? me.display_name : "")}</b><em>${me && me.avatar && window.AVATARS && AVATARS[me.avatar] ? `La tua mossa: <b style="display:inline;color:var(--acc)">${esc(AVATARS[me.avatar].n)}</b>` : "Nessuna immagine scelta"}</em></span>
           <button class="btn sm" id="g-prof">${S.profilo ? "Fatto" : "Modifica"}</button></div>
@@ -668,7 +666,7 @@ function bind() {
   $$("[data-grp]").forEach(r => r.onclick = async () => { const x = S.groups.find(y => y.group_id === r.dataset.grp); if (!x || x.status !== "approved") return toast("Non sei ancora stato accettato");
     S.g = x; try { localStorage.setItem("pp-group", x.group_id); } catch (e) { } S.tab = "classifica"; S.sub = null; await loadData(); draw(); });
   $$("[data-gsub]").forEach(r => r.onclick = () => { S.sub = r.dataset.gsub; draw(); scrollTo(0, 0); });
-  $$("[data-gp]").forEach(r => r.onclick = () => { if (!D.isAdmin) { S.tab = "classifica"; S.sub = r.dataset.gp; } else S.sub = "g:" + r.dataset.gp; draw(); scrollTo(0, 0); });
+  $$("[data-gp]").forEach(r => r.onclick = () => { S.sub = "g:" + r.dataset.gp; draw(); scrollTo(0, 0); });
   if ($("#g-stat")) $("#g-stat").onclick = () => { S.tab = "classifica"; S.sub = $("#g-stat").dataset.stat; draw(); scrollTo(0, 0); };
   if ($("#g-newgrp")) $("#g-newgrp").onclick = () => viewCreate(true);
   if ($("#g-out")) $("#g-out").onclick = () => { if (!confirm("Uscire da questo telefono?")) return; FID.disattiva(); S.session = null; saveSession(); render(); };
