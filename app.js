@@ -255,7 +255,7 @@ async function loadData() {
 /* ---------- statistiche: Elo (1200 di partenza), percentuali, testa a testa ---------- */
 function computeStats() {
   const D = S.data, P = {};
-  D.members.filter(m => m.status === "approved").forEach((m, i) => P[m.user_id] = { id: m.user_id, name: m.display_name, color: COLORS[i % COLORS.length], role: m.role,
+  D.members.filter(m => m.status === "approved").forEach((m, i) => P[m.user_id] = { id: m.user_id, name: m.display_name, color: COLORS[i % COLORS.length], role: m.role, avatar: m.avatar,
     elo: 1200, delta: 0, w: 0, l: 0, ns: 0, sw: 0, sl: 0, pw: 0, pl: 0, form: [], best: 0, cur: 0, dec: [0, 0], h2h: {}, tw: 0, tf: 0 });
   const name = id => (P[id] || D.members.find(m => m.user_id === id) || { display_name: "?" }).name || (D.members.find(m => m.user_id === id) || {}).display_name || "?";
   D.name = name;
@@ -350,7 +350,9 @@ function tabsBar() {
     `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
   $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; draw(); scrollTo(0, 0); });
 }
-const av = (p, sz) => `<span class="av" style="background:${p ? p.color : "#555"}${sz ? `;width:${sz}px;height:${sz}px` : ""}">${esc(initials(p ? p.name : "?"))}</span>`;
+// avatar: il disegno scelto (avatars.js) oppure l'iniziale su un colore
+const av = (p, sz) => { const A = p && p.avatar && window.AVATARS && AVATARS[p.avatar], dim = sz ? `width:${sz}px;height:${sz}px;` : "";
+  return A ? `<span class="av img" style="${dim}">${A.svg}</span>` : `<span class="av" style="background:${p ? p.color : "#555"};${dim}">${esc(initials(p ? p.name : "?"))}</span>`; };
 
 function draw() {
   tabsBar();
@@ -478,7 +480,10 @@ function draw() {
     // per tutti: giocatori (sottomenu), il tuo nome, Face ID
     h += `<div class="card menu"><div class="row tap" data-gsub="giocatori"><span class="n"><b>Giocatori</b><em>${nG} nel gruppo</em></span><b class="chev">›</b></div>
         ${D.isAdmin ? `<div class="row tap" data-gsub="inviti"><span class="n"><b>Inviti in attesa</b><em>${D.invites.length ? D.invites.length + (D.invites.length === 1 ? " invito" : " inviti") : "nessuno"}</em></span><b class="chev">›</b></div>` : ""}</div>
-      <div class="card"><h3>Il tuo nome</h3><label class="f"><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva</button></div>
+      <div class="card"><h3>Il tuo profilo</h3><div class="row" style="border:0;padding-top:0">${av(P[uid()], 56)}<span class="n"><b>${esc(me ? me.display_name : "")}</b><em>Scegli l'immagine che vedono gli altri</em></span></div>
+        <div class="avs">${Object.entries(window.AVATARS || {}).map(([k, a]) => `<button type="button" class="${me && me.avatar === k ? "on" : ""}" data-avatar="${k}" title="${esc(a.n)}" aria-label="${esc(a.n)}">${a.svg}</button>`).join("")}
+          <button type="button" class="ini ${me && !me.avatar ? "on" : ""}" data-avatar="" aria-label="Iniziale"><span style="background:${(P[uid()] || {}).color || "#555"}">${esc(initials(me ? me.display_name : "?"))}</span></button></div>
+        <label class="f" style="margin-top:12px"><span>Il tuo nome</span><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva il nome</button></div>
       ${FID.ok ? `<div class="card" id="g-fid"><h3>${FID.nome()}</h3>${FID.attivo()
         ? `<p class="hint">Attivo su questo iPhone.${FID.forte() ? " La sessione è cifrata e si apre solo con il tuo volto." : " Face ID fa da serratura dell'app."} Se lasci l'app in sottofondo per più di un minuto, al ritorno chiede di nuovo ${FID.nome()}.</p><button class="btn" id="g-fid-off">Togli ${FID.nome()} da questo iPhone</button>`
         : `<p class="hint">Entra guardando l'iPhone, senza scrivere la password. Vale solo per questo telefono.</p><button class="btn pri" id="g-fid-on">Attiva ${FID.nome()}</button>`}<p class="err" id="g-fid-err"></p></div>` : ""}`;
@@ -641,6 +646,7 @@ function bind() {
     try { await FID.attiva(S.session, utenteDi(S.session)); toast(FID.nome() + " attivato"); draw(); } catch (e) { $("#g-fid-err").textContent = FID.errore(e); $("#g-fid-on").disabled = false; } };
   if ($("#g-fid-off")) $("#g-fid-off").onclick = () => { if (!confirm("Togliere " + FID.nome() + " da questo iPhone? Per entrare userai la password.")) return;
     FID.disattiva(); FID.sbloccato = true; toast(FID.nome() + " tolto"); draw(); };
+  $$("[data-avatar]").forEach(b => b.onclick = () => act(() => rpc("pp_set_avatar", { a: b.dataset.avatar || null }), "Immagine salvata"));
   if ($("#g-me-s")) $("#g-me-s").onclick = () => act(() => rpc("pp_rename_me", { g: g.id, my_name: $("#g-me").value }), "Nome salvato");
   if ($("#g-save")) $("#g-save").onclick = () => act(() => rpc("pp_group_settings", { g: g.id, gname: $("#g-n").value, bo: null }), "Nome salvato");
   $$("[data-grp]").forEach(r => r.onclick = async () => { const x = S.groups.find(y => y.group_id === r.dataset.grp); if (!x || x.status !== "approved") return toast("Non sei ancora stato accettato");

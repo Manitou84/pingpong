@@ -86,3 +86,11 @@ html, body { max-width: 100%; overflow-x: hidden; } .card { min-width: 0; overfl
 #tabs button:active { transform: scale(.94); }
 main { padding-bottom: calc(var(--tb-h) + 34px); }
 #toast { border-radius: 999px; }
+/* avatar a disegno */
+.av.img { background: none; overflow: hidden; } .av.img svg { width: 100%; height: 100%; display: block; }
+.avs { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 10px; margin-top: 4px; }
+.avs button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; overflow: hidden; box-shadow: 0 0 0 2px transparent; transition: box-shadow .15s, transform .15s; }
+.avs button svg { width: 100%; height: 100%; display: block; } .avs button:active { transform: scale(.92); }
+.avs button.on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--acc); }
+.avs .ini span { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 50%; font-weight: 750; color: var(--accText); font-size: 15px; }
+.av.img, .avs button { box-shadow: 0 0 0 1.5px rgba(255,255,255,.14); } .avs button.on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--acc); }
