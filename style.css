@@ -1,6 +1,6 @@
 [hidden] { display: none !important; }
 :root { --bg: #0E1424; --card: #182038; --card2: #222B47; --line: rgba(255,255,255,.08); --text: #EEF2FA; --muted: #8C97B0; --acc: #F9C74F; --accText: #0E1424;
-  --win: #4ADE80; --lose: #F87171; --wBg: #1E8E5A; --lBg: #9B2C2C; --tb-h: calc(76px + env(safe-area-inset-bottom)); }
+  --win: #4ADE80; --lose: #F87171; --wBg: #1E8E5A; --lBg: #9B2C2C; --tb-h: calc(64px + env(safe-area-inset-bottom)); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; }
 main { padding: calc(env(safe-area-inset-top) + 14px) 0 calc(var(--tb-h) + 20px); max-width: 640px; margin: 0 auto; }
@@ -102,5 +102,3 @@ main { padding-bottom: calc(var(--tb-h) + 34px); }
 .n em.lvn { color: #E9C46A; font-weight: 650; }
 .n em { white-space: normal; overflow: visible; }
 
-#tabs button .tl { line-height: 1.15; text-align: center; min-height: 2.3em; display: flex; align-items: center; padding: 0 2px; }
-#tabs button { align-content: start; }

@@ -346,7 +346,7 @@ const ICONS = { classifica: '<path d="M8 21V10M16 21V4M4 21v-6M12 21v-8M20 21v-3
 function tabsBar() {
   const D = S.data, n = { partite: D.daFare, tornei: D.invitiT.length };
   $("#tabs").hidden = false;
-  $("#tabs").innerHTML = [["classifica", "Classifica"], ["partite", "Storico partite"], ["nuova", "Nuova partita"], ["tornei", "Tornei"], ["gruppo", "Gruppo"]].map(([k, l]) =>
+  $("#tabs").innerHTML = [["classifica", "Classifica"], ["partite", "Storico"], ["nuova", "Nuova"], ["tornei", "Tornei"], ["gruppo", "Gruppo"]].map(([k, l]) =>
     `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="tl">${l}</span>${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
   $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.profilo = false; draw(); scrollTo(0, 0); });
 }
