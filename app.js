@@ -54,9 +54,11 @@ const pageUrl = () => location.origin + location.pathname;
 
 /* ---------- avvio: link con il codice mandato dall'amministratore ---------- */
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { });
-const LINK = (() => { const p = new URLSearchParams(location.search), l = { u: p.get("u"), c: p.get("c"), r: p.get("r") };
-  if (l.u) history.replaceState(null, "", location.pathname);   // il codice non resta nella barra degli indirizzi
-  return l.u ? l : null; })();
+const LINK = (() => { const p = new URLSearchParams(location.search); let l = { u: p.get("u"), c: p.get("c"), r: p.get("r") };
+  if (l.u) {   // il codice non resta nella barra degli indirizzi, ma se la pagina si ricarica non va perso
+    history.replaceState(null, "", location.pathname); try { sessionStorage.setItem("pp-link", JSON.stringify(l)); } catch (e) { }
+  } else { try { l = JSON.parse(sessionStorage.getItem("pp-link")) || l; } catch (e) { } }
+  return l; })();
 const DOMINIO = "@utenti.pingpong.app";
 const toEmail = u => (u.includes("@") ? u : u + DOMINIO).trim().toLowerCase();
 
@@ -169,9 +171,10 @@ function viewLogin(mode) {
   if (mode === "login") $("#app").innerHTML = hero("Ping Pong", conFid ? "Bentornato!" : "Classifica, partite e tornei tra amici.")
     + (conFid ? `<button class="btn wide fid pri" id="l-fid">${ICO_FID}<span>Entra con ${FID.nome()}</span></button><p class="err" id="l-ferr" style="text-align:center;margin:0 14px"></p><p class="hint" style="text-align:center">oppure con la password</p>` : "")
     + `<div class="card">${uField}
-      <label class="f"><span>Password</span><input id="l-p" type="password" autocomplete="current-password"></label>
+      <label class="f"><span>Password, o codice di 6 cifre</span><input id="l-p" type="password" autocomplete="current-password"></label>
+      <p class="hint" style="margin:-4px 0 8px">Prima volta? Scrivi il codice che ti ha mandato l'amministratore: poi scegli la tua password.</p>
       <p class="err" id="l-err"></p><button class="btn ${conFid ? "" : "pri"}" style="width:100%" id="l-go">Entra</button></div>
-    <button class="btn wide" id="l-primo">Primo accesso: ho un codice</button><button class="btn wide" id="l-pw" style="background:none;color:var(--muted)">Password dimenticata: ho un codice</button>`;
+    <button class="btn wide" id="l-pw" style="background:none;color:var(--muted)">Password dimenticata: ho un codice</button>`;
   else if (mode === "primo") $("#app").innerHTML = hero("Primo accesso", "Inserisci il nome utente e il codice che ti ha mandato l'amministratore.") + `<div class="card">${uField}
       <label class="f"><span>Codice</span><input id="l-c" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="6 cifre" value="${val("c")}"></label>
       <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Avanti</button></div><button class="btn wide" id="l-back">Indietro</button>`;
@@ -207,7 +210,15 @@ function viewLogin(mode) {
     $("#l-go").disabled = true; $("#l-err").textContent = "";
     try {
       if (mode === "login") {
-        if (!pw) return err("Scrivi la password");
+        if (!pw) return err("Scrivi la password o il codice");
+        const cod = pw.replace(/[\s-]/g, "");
+        if (/^\d{6}$/.test(cod)) {   // 6 cifre: non può essere una password (minimo 8 caratteri), è un codice dell'amministratore
+          const [r, nome] = String(await rpc("pp_verifica_attivazione", { u, codice: cod }) || "").split("|");
+          if (r === "ok") { S.attiva = { u, c: cod, nome: nome || "" }; return viewLoginScegli(u); }
+          if (r === "utente") { LINK.u = u; LINK.r = cod; return viewLogin("pw"); }   // non è un primo accesso: forse è un codice per una nuova password
+          return err({ scaduto: "Il codice è scaduto: chiedine uno nuovo all'amministratore.", bloccato: "Troppi tentativi sbagliati: il codice è stato annullato. Chiedine uno nuovo.",
+            sbagliato: "Codice sbagliato. Controlla e riprova." }[r] || "Codice non valido");
+        }
         try { await login(u, pw); } catch (e) { return err(e.status === 400 ? "Nome utente o password sbagliati" : /rate|limit/i.test(e.message) ? "Troppi tentativi: riprova tra un po'" : e.message); }
         return offriFid();
       }
@@ -224,13 +235,13 @@ function viewLogin(mode) {
           if (!r || !r.access_token) return err("Account creato, ma serve un'impostazione: in Supabase spegni «Confirm email». Poi entra con «Entra».");
           FID.disattiva(); FID.sbloccato = true; setSession(r); }
         catch (e) { return err(e.status === 500 || /database error/i.test(e.message) ? "Il codice non è più valido: rifai il primo accesso" : /already|registered/i.test(e.message) ? "Account già attivato: usa «Entra»" : e.message); }
-        await rpc("pp_collega"); S.attiva = null; return offriFid();
+        await rpc("pp_collega"); S.attiva = null; try { sessionStorage.removeItem("pp-link"); } catch (e) { } LINK.u = LINK.c = LINK.r = null; return offriFid();
       }
       // nuova password
       if (!c) return err("Scrivi il codice");
       const ok = await rpc("pp_reimposta_password", { u, codice: c, nuova: pw });
       if (!ok) return err("Nome utente o codice non validi (o codice scaduto). Dopo 5 tentativi il codice viene annullato.");
-      await login(u, pw); toast("Password cambiata"); return render();
+      await login(u, pw); try { sessionStorage.removeItem("pp-link"); } catch (e) { } LINK.u = LINK.c = LINK.r = null; toast("Password cambiata"); return render();
     } catch (e) { err(e.message || "Non riuscito"); }
   };
   $("#l-go").onclick = go;
@@ -616,7 +627,7 @@ function credMsg(c, g) {
   const link = pageUrl() + "?u=" + encodeURIComponent(c.utente) + (c.tipo === "password" ? "&r=" : "&c=") + encodeURIComponent(c.codice);
   return c.tipo === "password"
     ? `Ciao ${c.nome}! Ecco il codice per scegliere una nuova password del ping pong:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)`
-    : `Ciao ${c.nome}! Ti ho aggiunto al gruppo di ping pong «${g.name}» 🏓\nApri questo link e scegli la tua password:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)\n\nSu iPhone, dopo il primo accesso: Condividi › Aggiungi alla schermata Home, così la trovi come un'app.`;
+    : `Ciao ${c.nome}! Ti ho aggiunto al gruppo di ping pong «${g.name}» 🏓\nApri questo link e scegli la tua password:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)\n\nPuoi entrare anche direttamente dall'app (${pageUrl()}): scrivi il nome utente e, al posto della password, il codice.\nSu iPhone: Condividi › Aggiungi alla schermata Home, così la trovi come un'app.`;
 }
 
 /* ---------- azioni ---------- */
