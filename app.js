@@ -373,11 +373,21 @@ function draw() {
       ${D.toConfirm.length ? `<button class="btn pri wide" id="go-conf">${D.toConfirm.length === 1 ? "1 partita da confermare" : D.toConfirm.length + " partite da confermare"}</button>` : ""}
       <div class="card"><h3>Ultime partite</h3>${matchList(D.matches.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
       <p class="hint" style="text-align:center">Il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te.</p>`;
+  } else if (S.tab === "partite" && S.sub) {   // dettaglio di una partita, oppure la sua correzione
+    const edit = S.sub.startsWith("edit:"), m = D.matches.find(x => x.id === (edit ? S.sub.slice(5) : S.sub));
+    if (!m) { S.sub = null; return draw(); }
+    const own = m.created_by === uid() && m.status !== "confirmed", puo = D.isAdmin || own;
+    if (edit && puo) h = top("Correggi", "", "Partita") + newMatchForm({ a: m.p1, b: m.p2, tour: m.tournament_id, edit: m });
+    else h = top("Partita", "", "Partite") + `<div class="card">${matchRow(m)}
+        <p class="hint" style="margin:10px 0 0">${m.status === "pending" ? "In attesa di conferma." : "Confermata: conta in classifica."} Registrata da ${esc(D.name(m.created_by))}.</p></div>
+      ${D.isAdmin && m.status === "pending" ? `<button class="btn ok wide" data-ok="${m.id}">Conferma</button>` : ""}
+      ${puo ? `<button class="btn wide" id="m-edit">Correggi</button><button class="btn danger wide" data-del="${m.id}">Elimina</button>` : `<p class="hint" style="text-align:center">Solo l'amministratore può correggerla o eliminarla.</p>`}`;
   } else if (S.tab === "partite") {
     const mine = D.toConfirm, pend = D.matches.filter(m => m.status === "pending" && !mine.includes(m)), conf = D.matches.filter(m => m.status === "confirmed").reverse();
     h = top("Partite", g.name) + (mine.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}</div>` : "") +
-      (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, (m.created_by === uid() || D.isAdmin) ? `<div class="btns">${D.isAdmin ? `<button class="btn ok sm" data-ok="${m.id}">Conferma</button>` : ""}<button class="btn danger sm" data-del="${m.id}">Elimina</button></div>` : "")).join("")}</div>` : "") +
-      `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, D.isAdmin ? `<div class="btns"><button class="btn danger sm" data-del="${m.id}">Elimina</button></div>` : "")).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>`;
+      (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, "", D.isAdmin || m.created_by === uid())).join("")}</div>` : "") +
+      `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, "", D.isAdmin)).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>` +
+      (D.isAdmin || pend.some(m => m.created_by === uid()) ? `<p class="hint" style="text-align:center">Tocca una partita per correggerla o eliminarla.</p>` : "");
   } else if (S.tab === "nuova") {
     h = top("Nuova partita", g.name) + newMatchForm();
   } else if (S.tab === "tornei" && S.sub === "new") {
@@ -437,26 +447,27 @@ function draw() {
   $("#app").innerHTML = h;
   bind();
 }
-function matchRow(m, extra) {
+function matchRow(m, extra, tap) {
   const D = S.data, a = D.name(m.p1), b = D.name(m.p2), sa = m.sets.filter(([x, y]) => x > y).length, sb = m.sets.length - sa;
   const t = m.tournament_id && D.tournaments.find(x => x.id === m.tournament_id);
-  return `<div class="match"><div class="l1"><span><span class="${m.winner === m.p1 ? "w" : ""}">${esc(a)}</span> ${m.sets.length ? `${sa}–${sb}` : "–"} <span class="${m.winner === m.p2 ? "w" : ""}">${esc(b)}</span></span><span style="color:var(--muted);font-size:13px">${m.sets.length ? m.sets.map(([x, y]) => `${x}-${y}`).join(" · ") : "senza punteggio"}</span></div>
-    <div class="l2"><span>${dlab(m.played_on)}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : ""}</span></div>${extra || ""}</div>`;
+  return `<div class="match${tap ? " tap" : ""}"${tap ? ` data-mid="${m.id}"` : ""}><div class="l1"><span><span class="${m.winner === m.p1 ? "w" : ""}">${esc(a)}</span> ${m.sets.length ? `${sa}–${sb}` : "–"} <span class="${m.winner === m.p2 ? "w" : ""}">${esc(b)}</span></span><span style="color:var(--muted);font-size:13px">${m.sets.length ? m.sets.map(([x, y]) => `${x}-${y}`).join(" · ") : "senza punteggio"}</span></div>
+    <div class="l2"><span>${dlab(m.played_on)}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${extra || ""}</div>`;
 }
 const matchList = ms => ms.length ? ms.map(m => matchRow(m)).join("") : `<p class="empty">Ancora nessuna partita.</p>`;
 function newMatchForm(pre) {
-  const D = S.data, me = uid(), ppl = D.ranking, t = pre && pre.tour && D.tournaments.find(x => x.id === pre.tour), bo = t ? t.best_of : (D.group.best_of || 3);
+  const D = S.data, me = uid(), ppl = D.ranking, t = pre && pre.tour && D.tournaments.find(x => x.id === pre.tour), E = pre && pre.edit;
+  const bo = Math.max(t ? t.best_of : (D.group.best_of || 3), E ? E.sets.length : 0), soloV = E && !E.sets.length, sv = (i, j) => E && E.sets[i] ? E.sets[i][j] : "";
   const opt = sel => ppl.map(p => `<option value="${p.id}" ${p.id === sel ? "selected" : ""}>${esc(p.name)}${p.id === me ? " (tu)" : ""}</option>`).join("");
   const a = pre ? pre.a : me, b = pre ? pre.b : (ppl.find(p => p.id !== me) || {}).id;
   if (ppl.length < 2) return `<div class="card"><p class="empty">Serve almeno un altro giocatore nel gruppo.</p></div>`;
   return `<div class="card">${t ? `<p class="hint" style="margin-top:0">Torneo: <b>${esc(t.name)}</b></p>` : ""}
-    <div class="seg" id="m-mode" style="margin-bottom:10px"><button data-mm="set" class="on">Con i punteggi</button><button data-mm="win">Solo chi ha vinto</button></div>
+    <div class="seg" id="m-mode" style="margin-bottom:10px"><button data-mm="set" class="${soloV ? "" : "on"}">Con i punteggi</button><button data-mm="win" class="${soloV ? "on" : ""}">Solo chi ha vinto</button></div>
     <div class="sets"><span></span><select id="m-a" ${pre ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${opt(b)}</select></div>
-    <div id="m-sets">${Array.from({ length: bo }, (_, i) => `<div class="sets"><span>Set ${i + 1}</span><input inputmode="numeric" pattern="[0-9]*" data-s="${i}a"><input inputmode="numeric" pattern="[0-9]*" data-s="${i}b"></div>`).join("")}</div>
-    <div id="m-win" class="sets" hidden><span>Vince</span><button type="button" class="btn" data-w="a">Sinistra</button><button type="button" class="btn" data-w="b">Destra</button></div>
-    <label class="f"><span>Giorno</span><input type="date" id="m-d" value="${todayIso()}"></label>
-    <p class="hint" id="m-hint">Al meglio dei ${bo}: lascia vuoti i set non giocati. L'avversario riceve la richiesta di conferma.</p><p class="err" id="m-err"></p></div>
-    <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}">Salva partita</button>`;
+    <div id="m-sets" ${soloV ? "hidden" : ""}>${Array.from({ length: bo }, (_, i) => `<div class="sets"><span>Set ${i + 1}</span><input inputmode="numeric" pattern="[0-9]*" data-s="${i}a" value="${sv(i, 0)}"><input inputmode="numeric" pattern="[0-9]*" data-s="${i}b" value="${sv(i, 1)}"></div>`).join("")}</div>
+    <div id="m-win" class="sets" ${soloV ? "" : "hidden"}><span>Vince</span><button type="button" class="btn ${soloV && E.winner === E.p1 ? "pri" : ""}" data-w="a">Sinistra</button><button type="button" class="btn ${soloV && E.winner === E.p2 ? "pri" : ""}" data-w="b">Destra</button></div>
+    <label class="f"><span>Giorno</span><input type="date" id="m-d" value="${E ? E.played_on : todayIso()}"></label>
+    <p class="hint" id="m-hint">${E ? "Correggi i set, chi ha vinto o il giorno. I giocatori non si cambiano: se sono sbagliati, elimina la partita e registrala di nuovo." : `Al meglio dei ${bo}: lascia vuoti i set non giocati. L'avversario riceve la richiesta di conferma.`}</p><p class="err" id="m-err"></p></div>
+    <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}">${E ? "Salva correzione" : "Salva partita"}</button>`;
 }
 
 function credMsg(c, g) {
@@ -473,13 +484,15 @@ async function act(fn, ok) {
 }
 function bind() {
   const D = S.data, g = D.group;
-  if ($("#back")) $("#back").onclick = () => { S.sub = null; draw(); };
+  if ($("#back")) $("#back").onclick = () => { S.sub = S.sub && String(S.sub).startsWith("edit:") ? S.sub.slice(5) : null; draw(); };
   $$("[data-p]").forEach(r => r.onclick = () => { S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
   $$("#c-vista button").forEach(b => b.onclick = () => { S.vista = b.dataset.v; draw(); });
   if ($("#go-conf")) $("#go-conf").onclick = () => { S.tab = "partite"; draw(); };
   $$("[data-ok]").forEach(b => b.onclick = () => act(() => rpc("pp_confirm_match", { mid: b.dataset.ok, ok: true }), "Partita confermata"));
   $$("[data-ko]").forEach(b => b.onclick = () => { if (confirm("Rifiutare questo risultato? Chi l'ha inserito potrà segnarlo di nuovo.")) act(() => rpc("pp_confirm_match", { mid: b.dataset.ko, ok: false }), "Risultato rifiutato"); });
-  $$("[data-del]").forEach(b => b.onclick = () => { if (confirm("Eliminare questa partita?")) act(() => rpc("pp_delete_match", { mid: b.dataset.del }), "Partita eliminata"); });
+  $$("[data-del]").forEach(b => b.onclick = () => { if (confirm("Eliminare questa partita?")) { S.sub = null; act(() => rpc("pp_delete_match", { mid: b.dataset.del }), "Partita eliminata"); } });
+  $$("[data-mid]").forEach(r => r.onclick = () => { S.tab = "partite"; S.sub = r.dataset.mid; draw(); scrollTo(0, 0); });
+  if ($("#m-edit")) $("#m-edit").onclick = () => { S.sub = "edit:" + S.sub; draw(); scrollTo(0, 0); };
   if ($("#m-mode")) {
     const nm = () => { const A = $("#m-a"), B = $("#m-b"); $('[data-w="a"]').textContent = A.options[A.selectedIndex].text.replace(" (tu)", ""); $('[data-w="b"]').textContent = B.options[B.selectedIndex].text.replace(" (tu)", ""); };
     nm(); $("#m-a").onchange = nm; $("#m-b").onchange = nm;
@@ -498,6 +511,12 @@ function bind() {
     if (!onlyWin && !sets.length) return $("#m-err").textContent = "Inserisci almeno un set, oppure scegli «Solo chi ha vinto»";
     const wa = sets.filter(([x, y]) => x > y).length; if (!onlyWin && wa * 2 === sets.length) return $("#m-err").textContent = "La partita deve avere un vincitore";
     $("#m-go").disabled = true;
+    if ($("#m-go").dataset.edit) {
+      const mid = $("#m-go").dataset.edit;
+      try { await rpc("pp_update_match", { mid, s: sets, day: $("#m-d").value || todayIso(), win }); toast("Partita corretta"); await loadData(); S.sub = mid; draw(); }
+      catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
+      return;
+    }
     try { await rpc("pp_add_match", { g: g.id, a, b, s: sets, day: $("#m-d").value || todayIso(), tour: $("#m-go").dataset.tour || null, rkey: $("#m-go").dataset.key || null, win });
       toast(D.isAdmin && ![a, b].includes(uid()) ? "Partita salvata" : "Salvata: aspetta la conferma dell'avversario"); await loadData(); S.tab = "partite"; S.sub = null; draw(); }
     catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }

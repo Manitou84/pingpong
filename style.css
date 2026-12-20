@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root { --bg: #0E1424; --card: #182038; --card2: #222B47; --line: rgba(255,255,255,.08); --text: #EEF2FA; --muted: #8C97B0; --acc: #F9C74F; --accText: #0E1424;
   --win: #4ADE80; --lose: #F87171; --wBg: #1E8E5A; --lBg: #9B2C2C; --tb-h: calc(64px + env(safe-area-inset-bottom)); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -66,3 +67,4 @@ table.st td { padding: 7px 4px; border-top: 1px solid var(--line); text-align: r
 .fid-big { width: 96px; height: 96px; margin: 0 auto; border-radius: 26px; background: var(--card); color: var(--acc); display: grid; place-items: center; }
 .fid-big svg { width: 54px; height: 54px; }
 .btn.fid.pri { background: var(--acc); color: var(--accText); box-shadow: none; }
+.match.tap { cursor: pointer; } .match .chev { color: var(--muted); font-weight: 700; margin-left: 6px; }
