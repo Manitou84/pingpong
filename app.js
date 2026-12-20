@@ -6,7 +6,7 @@
 "use strict";
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
-const VERSIONE = 1;
+const VERSIONE = 2;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -246,7 +246,8 @@ function viewLoginScegli(u) { const keep = LINK; window.__u = u; viewLogin("sceg
 async function sviluppo() {
   let d; try { d = await rpc("pp_sviluppo"); } catch (e) { return false; }
   if (!d) return false;
-  S.dev = d; let f = null; try { f = localStorage.getItem("pp-dev"); } catch (e) { }
+  S.dev = d; if (window.DEMO_HANDLER) return false;   // versione di prova in chat: niente cambi di versione
+  let f = null; try { f = localStorage.getItem("pp-dev"); } catch (e) { }
   const base = window.PP_BASE || "./";
   try {
     if (d.sviluppatore && f === null) { localStorage.setItem("pp-dev", "1"); if (base !== "./") { location.reload(); return true; } }
@@ -265,15 +266,28 @@ async function loadData() {
   const [grp, mem, mat, tor] = await Promise.all([q(`pp_groups?id=eq.${g}&select=*`), q(`pp_members?group_id=eq.${g}&select=*&order=requested_at`),
     q(`pp_matches?group_id=eq.${g}&select=*&order=played_on,created_at`), q(`pp_tournaments?group_id=eq.${g}&select=*&order=created_at.desc`)]);
   const inv = S.g.role === "admin" ? await rpc("pp_inviti", { g }).catch(() => []) : [];
-  S.data = { group: grp[0], members: mem, matches: mat, tournaments: tor, invites: inv || [] };
+  const dop = await q(`pp_doppi?group_id=eq.${g}&select=*&order=played_on,created_at`).catch(() => []);
+  S.data = { group: grp[0], members: mem, matches: mat, tournaments: tor, invites: inv || [], doppi: (dop || []).map(doppio) };
   computeStats();
 }
+
+/* ---------- doppio: la partita 2 contro 2 si presenta come una partita normale
+   (p1/p2 = primo giocatore di ogni coppia, a2/b2 = i compagni, giocatori = tutti e quattro) ---------- */
+function doppio(d) {
+  const w = v => v === "a" ? d.a1 : d.b1;
+  return Object.assign({}, d, { doppio: true, p1: d.a1, p2: d.b1, tournament_id: null, winner: w(d.vince), giocatori: [d.a1, d.a2, d.b1, d.b2],
+    proposta: d.proposta ? Object.assign({}, d.proposta, { winner: w(d.proposta.vince) }) : null });
+}
+const gioc = m => m.giocatori || [m.p1, m.p2];
+const lato = (m, i) => { const D = S.data; return i === 1 ? (m.doppio ? `${D.name(m.p1)} e ${D.name(m.a2)}` : D.name(m.p1)) : (m.doppio ? `${D.name(m.p2)} e ${D.name(m.b2)}` : D.name(m.p2)); };
+const tutte = D => D.matches.concat(D.doppi).sort((x, y) => x.played_on < y.played_on ? -1 : x.played_on > y.played_on ? 1 : (x.created_at < y.created_at ? -1 : 1));
+const fn = (m, singolo, dop) => m.doppio ? dop : singolo;   // nome della funzione del database giusta
 
 /* ---------- statistiche: Elo (1200 di partenza), percentuali, testa a testa ---------- */
 function computeStats() {
   const D = S.data, P = {};
   D.members.filter(m => m.status === "approved").forEach((m, i) => P[m.user_id] = { id: m.user_id, name: m.display_name, color: COLORS[i % COLORS.length], role: m.role, avatar: m.avatar,
-    elo: 1200, delta: 0, w: 0, l: 0, ns: 0, sw: 0, sl: 0, pw: 0, pl: 0, form: [], best: 0, cur: 0, dec: [0, 0], h2h: {}, tw: 0, tf: 0 });
+    elo: 1200, delta: 0, w: 0, l: 0, dw: 0, dl: 0, ns: 0, sw: 0, sl: 0, pw: 0, pl: 0, form: [], best: 0, cur: 0, dec: [0, 0], h2h: {}, tw: 0, tf: 0 });
   const name = id => (P[id] || D.members.find(m => m.user_id === id) || { display_name: "?" }).name || (D.members.find(m => m.user_id === id) || {}).display_name || "?";
   D.name = name;
   const conf = D.matches.filter(m => m.status === "confirmed");
@@ -291,6 +305,16 @@ function computeStats() {
     const h = (p, o) => p.h2h[o.id] = p.h2h[o.id] || [0, 0]; h(W, L)[0]++; h(L, W)[1]++;
   });
   D.tournaments.filter(t => t.status !== "iscrizioni").forEach(t => { const st = tourState(t); if (st.champion && P[st.champion]) P[st.champion].tw++; if (st.finalists) st.finalists.forEach(f => { if (f !== st.champion && P[f]) P[f].tf++; }); });
+  // classifica del doppio: ogni coppia vale la media dei due, e i compagni guadagnano o perdono gli stessi punti
+  const Dp = {}; Object.values(P).forEach(p => Dp[p.id] = { id: p.id, name: p.name, color: p.color, avatar: p.avatar, elo: 1200, delta: 0, w: 0, l: 0 });
+  D.doppi.filter(m => m.status === "confirmed").forEach(m => {
+    const A = [Dp[m.a1], Dp[m.a2]], B = [Dp[m.b1], Dp[m.b2]]; if (A.concat(B).some(x => !x)) return;
+    const ra = (A[0].elo + A[1].elo) / 2, rb = (B[0].elo + B[1].elo) / 2, aw = m.vince === "a";
+    const d = Math.round(24 * ((aw ? 1 : 0) - 1 / (1 + Math.pow(10, (rb - ra) / 400))));
+    A.forEach(x => { x.elo += d; x.delta = d; aw ? x.w++ : x.l++; }); B.forEach(x => { x.elo -= d; x.delta = -d; aw ? x.l++ : x.w++; });
+    [m.a1, m.a2].forEach(id => aw ? P[id].dw++ : P[id].dl++); [m.b1, m.b2].forEach(id => aw ? P[id].dl++ : P[id].dw++);
+  });
+  D.doppioRank = Object.values(Dp).filter(p => p.w + p.l).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l));
   D.players = P;
   D.ranking = Object.values(P).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l));
   // «La mia classifica»: tutti i giocatori, ma contando solo le partite giocate da quando sono entrato io nel gruppo
@@ -306,9 +330,10 @@ function computeStats() {
     D.mine = { dal, ranking: Object.values(Q).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l)) };
   }
   // una partita entra in classifica quando l'hanno confermata tutti e due i giocatori: qui quelle che mancano a me
-  D.toConfirm = D.matches.filter(m => m.status === "pending" && [m.p1, m.p2].includes(uid()) && !(m.conferme || []).includes(uid()));
+  D.tutte = tutte(D);
+  D.toConfirm = D.tutte.filter(m => m.status === "pending" && gioc(m).includes(uid()) && !(m.conferme || []).includes(uid()));
   // correzioni proposte da altri su partite già confermate: le confermo io se sono uno dei due giocatori
-  D.toFix = D.matches.filter(m => m.proposta && m.status === "confirmed" && [m.p1, m.p2].includes(uid()) && !(m.proposta_ok || []).includes(uid()));
+  D.toFix = D.tutte.filter(m => m.proposta && m.status === "confirmed" && gioc(m).includes(uid()) && !(m.proposta_ok || []).includes(uid()));
   D.daFare = D.toConfirm.length + D.toFix.length;
   // tornei in cui sono invitato e non ho ancora risposto
   D.invitiT = D.tournaments.filter(t => t.status === "iscrizioni" && t.players.includes(uid()) && !(t.iscritti || []).includes(uid()) && !(t.rifiutati || []).includes(uid()));
@@ -376,7 +401,7 @@ const LIVELLI = [[0, "Garzone della Taverna", "🍺"], [50, "Scudiero del Bastio
   [220, "Cacciatore di Troll", "👹"], [360, "Evocatore di Spettri", "💀"], [540, "Arcimago delle Tempeste", "🔮"],
   [780, "Cavaliere Nero della Rocca", "🏰"], [1100, "Domatore di Draghi", "🐉"], [1500, "Re dei Mille Regni", "👑"]];
 function livello(id) {
-  const p = S.data.players[id] || { w: 0, l: 0 }, xp = p.w * 30 + p.l * 10;
+  const p = S.data.players[id] || { w: 0, l: 0, dw: 0, dl: 0 }, xp = p.w * 30 + p.l * 10 + (p.dw || 0) * 15 + (p.dl || 0) * 5;
   let n = 0; while (n + 1 < LIVELLI.length && xp >= LIVELLI[n + 1][0]) n++;
   const da = LIVELLI[n][0], a = LIVELLI[n + 1] ? LIVELLI[n + 1][0] : null;
   return { n: n + 1, nome: LIVELLI[n][1], ico: LIVELLI[n][2], xp, prossimo: LIVELLI[n + 1] ? LIVELLI[n + 1][1] : null, manca: a ? a - xp : 0, perc: a ? Math.round((xp - da) / (a - da) * 100) : 100 };
@@ -398,48 +423,49 @@ function draw() {
       ${p.ns < n ? `<p class="hint" style="margin:8px 0 0">Set e punti contano solo ${p.ns === 1 ? "la partita" : "le " + p.ns + " partite"} con il punteggio; ${n - p.ns === 1 ? "l'altra vale" : "le altre " + (n - p.ns) + " valgono"} solo come vittoria o sconfitta.</p>` : ""}
       <div class="kv" style="margin-top:10px"><span>Punteggio</span><b>${p.elo}${p.delta ? ` <small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</b></div>
       <div class="kv"><span>Partite</span><b>${p.w} vinte · ${p.l} perse</b></div>
+      ${p.dw + p.dl ? `<div class="kv"><span>In doppio</span><b>${p.dw} vinte · ${p.dl} perse</b></div>` : ""}
       <div class="kv"><span>Ultime ${Math.min(6, p.form.length)}</span><span class="form">${p.form.slice(-6).map(f => `<span class="${f}">${f === "W" ? "V" : "P"}</span>`).join("") || "—"}</span></div>
       <div class="kv"><span>Serie migliore</span><b>${p.best ? p.best + (p.best === 1 ? " vittoria" : " vittorie") : "—"}</b></div>
       <div class="kv"><span>Set decisivi</span><b>${p.dec[1] ? `${p.dec[0]} su ${p.dec[1]} vinti` : "—"}</b></div>
       <div class="kv"><span>Tornei</span><b>${p.tw || p.tf ? [p.tw ? `${p.tw} vint${p.tw === 1 ? "o" : "i"}` : "", p.tf ? `${p.tf} final${p.tf === 1 ? "e" : "i"}` : ""].filter(Boolean).join(" · ") : "—"}</b></div></div>
       <div class="card"><h3>Testa a testa</h3>${others.map(o => { const [a, b] = p.h2h[o.id]; return `<div class="kv"><span>vs ${esc(o.name)}</span><b>${a}–${b}</b></div><div class="bar"><i style="width:${pct(a, a + b)}%"></i></div>`; }).join("") || `<p class="empty">Ancora nessuna partita.</p>`}</div>
-      <div class="card"><h3>Ultime partite</h3>${matchList(D.matches.filter(m => m.status === "confirmed" && [m.p1, m.p2].includes(p.id)).slice(-8).reverse())}</div>`;
+      <div class="card"><h3>Ultime partite</h3>${matchList(D.tutte.filter(m => m.status === "confirmed" && gioc(m).includes(p.id)).slice(-8).reverse())}</div>`;
     const mm = D.members.find(x => x.user_id === p.id);
     if (daGruppo && D.isAdmin && p.id !== uid() && mm) h += `<div class="card"><h3>Amministrazione</h3>
         <button class="btn wide" style="margin:0 0 10px;width:100%" data-pw="${p.id}">Codice per una nuova password</button>
         <button class="btn wide" style="margin:0 0 10px;width:100%" data-adm="${p.id}|${mm.role === "admin" ? "player" : "admin"}">${mm.role === "admin" ? "Togli da amministratore" : "Rendi amministratore"}</button>
         <button class="btn danger wide" style="margin:0;width:100%" data-rem="${p.id}">Togli dal gruppo</button></div>`;
   } else if (S.tab === "classifica") {
-    const mia = S.vista === "mia" && D.mine, R = mia ? D.mine.ranking : D.ranking;
+    const dop = S.vista === "doppio" && D.doppi.length, mia = !dop && S.vista === "mia" && D.mine, R = dop ? D.doppioRank : mia ? D.mine.ranking : D.ranking;
     h = top("Classifica", `${g.name} · ${D.ranking.length} giocator${D.ranking.length === 1 ? "e" : "i"}`) +
-      (D.mine ? `<div class="seg" id="c-vista" style="margin:0 14px 4px"><button data-v="generale" class="${mia ? "" : "on"}">Generale</button><button data-v="mia" class="${mia ? "on" : ""}">Dal mio ingresso</button></div>
-        <p class="hint" style="margin:6px 18px 0">${mia ? `Conta solo le partite dal ${dlab(D.mine.dal)}, da quando fai parte del gruppo.` : "Conta tutte le partite del gruppo."}</p>` : "") +
-      `<div class="card">${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)} ${lvBadge(p.id)}</b><em class="lvn">${livello(p.id).ico} ${esc(livello(p.id).nome)}</em><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
+      (D.mine || D.doppi.length ? `<div class="seg" id="c-vista" style="margin:0 14px 4px"><button data-v="generale" class="${mia || dop ? "" : "on"}">Generale</button>${D.mine ? `<button data-v="mia" class="${mia ? "on" : ""}">Dal mio ingresso</button>` : ""}${D.doppi.length ? `<button data-v="doppio" class="${dop ? "on" : ""}">Doppio</button>` : ""}</div>
+        <p class="hint" style="margin:6px 18px 0">${dop ? "Solo le partite in doppio: la coppia vale la media dei due, e i compagni prendono gli stessi punti." : mia ? `Conta solo le partite in singolo dal ${dlab(D.mine.dal)}, da quando fai parte del gruppo.` : "Conta tutte le partite in singolo del gruppo."}</p>` : "") +
+      `<div class="card">${dop && !R.length ? `<p class="empty">Ancora nessun doppio confermato.</p>` : ""}${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)} ${lvBadge(p.id)}</b><em class="lvn">${livello(p.id).ico} ${esc(livello(p.id).nome)}</em><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
         <span class="pts">${p.elo}${p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</span></div>`).join("")}</div>
       ${D.daFare ? `<button class="btn pri wide" id="go-conf">${D.daFare === 1 ? (D.toFix.length ? "1 correzione da confermare" : "1 partita da confermare") : D.daFare + " cose da confermare"}</button>` : ""}
-      <div class="card"><h3>Ultime partite</h3>${matchList(D.matches.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
-      <p class="hint" style="text-align:center">Il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te. Il livello sale con l'esperienza: 10 punti per ogni partita giocata, 30 se la vinci.</p>`;
+      <div class="card"><h3>Ultime partite</h3>${matchList(D.tutte.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
+      <p class="hint" style="text-align:center">Il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te. Il livello sale con l'esperienza: 10 punti per ogni partita giocata, 30 se la vinci; in doppio vale la metà.</p>`;
   } else if (S.tab === "partite" && S.sub) {   // dettaglio di una partita, oppure la sua correzione
-    const edit = S.sub.startsWith("edit:"), m = D.matches.find(x => x.id === (edit ? S.sub.slice(5) : S.sub));
+    const edit = S.sub.startsWith("edit:"), m = D.tutte.find(x => x.id === (edit ? S.sub.slice(5) : S.sub));
     if (!m) { S.sub = null; return draw(); }
-    const gioca = [m.p1, m.p2].includes(uid()), pend = m.status === "pending";
+    const gioca = gioc(m).includes(uid()), pend = m.status === "pending";
     const puoCorr = gioca, puoDel = gioca && pend;
     const puoConf = D.toConfirm.includes(m);
-    if (edit && puoCorr) h = top("Correggi", "", "Partita") + newMatchForm({ a: m.p1, b: m.p2, tour: m.tournament_id, edit: m });
+    if (edit && puoCorr) h = top("Correggi", "", "Partita") + newMatchForm({ a: m.p1, b: m.p2, a2: m.a2, b2: m.b2, tour: m.tournament_id, edit: m });
     else h = top("Partita", "", "Storico partite") + `<div class="card">${matchRow(m)}
-        <p class="hint" style="margin:10px 0 0">${pend ? `In attesa di conferma: ${mancano(m.conferme, m)}.` : "Confermata da tutti e due: conta in classifica."} Registrata da ${esc(D.name(m.created_by))}.</p>
+        <p class="hint" style="margin:10px 0 0">${pend ? `In attesa di conferma: ${mancano(m.conferme, m)}.` : (m.doppio ? "Confermata da tutti e quattro: conta nella classifica del doppio." : "Confermata da tutti e due: conta in classifica.")} Registrata da ${esc(D.name(m.created_by))}.</p>
         ${m.proposta ? propostaBox(m, D.toFix.includes(m)) : ""}</div>
       ${puoConf ? `<div class="btns" style="margin:0 14px"><button class="btn ok" data-ok="${m.id}">Confermo</button><button class="btn no" data-ko="${m.id}">Non è andata così</button></div>` : ""}
       ${puoCorr ? `<button class="btn wide" id="m-edit">${m.proposta ? "Cambia la correzione" : "Correggi"}</button>` : ""}
       ${puoDel ? `<button class="btn danger wide" data-del="${m.id}">Elimina</button>` : ""}
       ${!puoCorr && !puoDel ? `<p class="hint" style="text-align:center">La possono correggere solo i giocatori che l'hanno giocata.</p>` : ""}`;
   } else if (S.tab === "partite") {
-    const mine = D.toConfirm, pend = D.matches.filter(m => m.status === "pending" && !mine.includes(m)), conf = D.matches.filter(m => m.status === "confirmed").reverse();
+    const mine = D.toConfirm, pend = D.tutte.filter(m => m.status === "pending" && !mine.includes(m)), conf = D.tutte.filter(m => m.status === "confirmed").reverse();
     h = top("Storico partite", g.name) + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
       ${D.toFix.map(m => matchRow(m, propostaBox(m, true))).join("")}</div>` : "") +
       (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, "", true)).join("")}</div>` : "") +
       `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, "", true)).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>` +
-      `<p class="hint" style="text-align:center">Tocca una partita per correggerla: la correzione vale quando l'hanno confermata tutti e due i giocatori.</p>`;
+      `<p class="hint" style="text-align:center">Tocca una partita per correggerla: la correzione vale quando l'hanno confermata tutti i giocatori.</p>`;
   } else if (S.tab === "nuova") {
     h = top("Nuova partita", g.name) + newMatchForm();
   } else if (S.tab === "tornei" && S.sub === "new") {
@@ -530,7 +556,7 @@ function draw() {
         ${inDev ? (VERSIONE > ril ? `<p class="hint" style="margin:10px 0 8px">Gli aggiornamenti arrivano prima solo a te. Quando la versione ${VERSIONE} ti va bene, rilasciala: gli altri la ricevono alla prossima apertura dell'app.</p>
             <button class="btn pri" style="width:100%" id="dev-ril">Rilascia la versione ${VERSIONE} a tutti</button>`
           : `<p class="hint" style="margin:10px 0 0">Gli altri hanno già l'ultima versione.</p>`) : ""}
-        <button class="btn" style="width:100%;margin-top:10px" id="dev-vista">${inDev ? "Prova la versione degli altri" : "Torna alla versione in sviluppo"}</button>
+        ${window.DEMO_HANDLER ? "" : `<button class="btn" style="width:100%;margin-top:10px" id="dev-vista">${inDev ? "Prova la versione degli altri" : "Torna alla versione in sviluppo"}</button>`}
         <p class="err" id="dev-err"></p></div>`;
     }
     h += `${S.groups.length > 1 ? `<div class="card"><h3>I tuoi gruppi</h3>${S.groups.map(x => `<div class="row tap" data-grp="${x.group_id}"><span class="n"><b>${esc(x.name)}</b><em>${x.role === "admin" ? "amministratore" : "giocatore"}</em></span>${x.group_id === g.id ? `<span class="badge">aperto</span>` : ""}</div>`).join("")}</div>` : ""}
@@ -540,21 +566,21 @@ function draw() {
   bind();
 }
 function matchRow(m, extra, tap) {
-  const D = S.data, a = D.name(m.p1), b = D.name(m.p2), sa = m.sets.filter(([x, y]) => x > y).length, sb = m.sets.length - sa;
+  const D = S.data, a = lato(m, 1), b = lato(m, 2), sa = m.sets.filter(([x, y]) => x > y).length, sb = m.sets.length - sa;
   const t = m.tournament_id && D.tournaments.find(x => x.id === m.tournament_id);
   return `<div class="match${tap ? " tap" : ""}"${tap ? ` data-mid="${m.id}"` : ""}><div class="l1"><span><span class="${m.winner === m.p1 ? "w" : ""}">${esc(a)}</span> ${m.sets.length ? `${sa}–${sb}` : "–"} <span class="${m.winner === m.p2 ? "w" : ""}">${esc(b)}</span></span><span style="color:var(--muted);font-size:13px">${m.sets.length ? m.sets.map(([x, y]) => `${x}-${y}`).join(" · ") : "senza punteggio"}</span></div>
-    <div class="l2"><span>${dlab(m.played_on)}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : m.proposta ? "correzione in attesa" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${extra || ""}</div>`;
+    <div class="l2"><span>${dlab(m.played_on)}${m.doppio ? " · doppio" : ""}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : m.proposta ? "correzione in attesa" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${extra || ""}</div>`;
 }
 // riquadro della correzione proposta (con i pulsanti se tocca a me rispondere)
 // chi deve ancora confermare (partita o correzione)
 function mancano(ok, m, soloNomi) {
-  const D = S.data, man = [m.p1, m.p2].filter(p => !(ok || []).includes(p)).map(p => p === uid() ? "te" : D.name(p));
-  const n = man.length === 2 ? `${esc(man[0])} e ${esc(man[1])}` : esc(man[0] || "");
-  return soloNomi ? n : `manca ${n}`;
+  const D = S.data, man = gioc(m).filter(p => !(ok || []).includes(p)).map(p => p === uid() ? "te" : D.name(p));
+  const n = man.length > 1 ? `${man.slice(0, -1).map(esc).join(", ")} e ${esc(man[man.length - 1])}` : esc(man[0] || "");
+  return soloNomi ? n : `${man.length > 1 ? "mancano" : "manca"} ${n}`;
 }
 function propostaBox(m, rispondo) {
   const D = S.data, P = m.proposta, st = P.sets || [], sa = st.filter(([x, y]) => x > y).length;
-  const ris = st.length ? `${sa}–${st.length - sa} (${st.map(([x, y]) => `${x}-${y}`).join(" · ")})` : `vince ${esc(D.name(P.winner))}`;
+  const ris = st.length ? `${sa}–${st.length - sa} (${st.map(([x, y]) => `${x}-${y}`).join(" · ")})` : `vince ${esc(P.winner === m.p1 ? lato(m, 1) : lato(m, 2))}`;
   return `<div class="prop"><b>Correzione proposta da ${esc(D.name(m.proposta_da))}</b><span>${ris}${P.played_on !== m.played_on ? " · " + dlab(P.played_on) : ""}</span>
     ${rispondo ? `<div class="btns"><button class="btn ok sm" data-cok="${m.id}">Confermo la correzione</button><button class="btn no sm" data-cko="${m.id}">Rifiuto</button></div>`
       : `<em>Manca la conferma di ${mancano(m.proposta_ok, m, true)}. Fino ad allora vale il risultato di prima.</em>`}</div>`;
@@ -567,16 +593,22 @@ function newMatchForm(pre) {
   // numero di set: nei tornei lo decide il torneo; altrimenti 3, oppure l'ultima scelta fatta su questo telefono
   const bo = t ? t.best_of : Math.max(setMemo(), E ? E.sets.length : 0), soloV = E && !E.sets.length, sv = (i, j) => E && E.sets[i] ? E.sets[i][j] : "";
   const opt = sel => ppl.map(p => `<option value="${p.id}" ${p.id === sel ? "selected" : ""}>${esc(p.name)}${p.id === me ? " (tu)" : ""}</option>`).join("");
-  const a = pre ? pre.a : me, b = pre ? pre.b : (ppl.find(p => p.id !== me) || {}).id;
+  const dop = E ? !!E.doppio : !pre && S.doppio && ppl.length >= 4, altri = ppl.filter(p => p.id !== me).map(p => p.id);
+  const a = pre ? pre.a : me, b = pre ? pre.b : altri[dop ? 1 : 0], a2 = pre ? pre.a2 : altri[0], b2 = pre ? pre.b2 : altri[2];
   if (ppl.length < 2) return `<div class="card"><p class="empty">Serve almeno un altro giocatore nel gruppo.</p></div>`;
-  return `<div class="card">${t ? `<p class="hint" style="margin-top:0">Torneo: <b>${esc(t.name)}</b></p>` : ""}
+  const chi = dop ? "tutti e quattro i giocatori" : "tutti e due i giocatori";
+  return `${!pre ? `<div class="seg" id="m-tipo" style="margin:0 14px 10px"><button data-tipo="s" class="${dop ? "" : "on"}">Singolo</button><button data-tipo="d" class="${dop ? "on" : ""}">Doppio</button></div>` : ""}
+    <div class="card">${t ? `<p class="hint" style="margin-top:0">Torneo: <b>${esc(t.name)}</b></p>` : ""}${!pre && S.doppio && ppl.length < 4 ? `<p class="hint" style="margin-top:0">Per il doppio servono almeno 4 giocatori nel gruppo.</p>` : ""}
     <div class="seg" id="m-mode" style="margin-bottom:10px"><button data-mm="set" class="${soloV ? "" : "on"}">Con i punteggi</button><button data-mm="win" class="${soloV ? "on" : ""}">Solo chi ha vinto</button></div>
-    <div class="sets"><span></span><select id="m-a" ${pre ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${opt(b)}</select></div>
+    ${dop ? `<div class="sets cop"><span></span><b>Coppia 1</b><b>Coppia 2</b></div>
+      <div class="sets"><span></span><select id="m-a" ${pre ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${opt(b)}</select></div>
+      <div class="sets"><span></span><select id="m-a2" ${pre ? "disabled" : ""}>${opt(a2)}</select><select id="m-b2" ${pre ? "disabled" : ""}>${opt(b2)}</select></div>`
+      : `<div class="sets"><span></span><select id="m-a" ${pre ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${opt(b)}</select></div>`}
     ${t ? "" : `<label class="f" id="m-bo-row" ${soloV ? "hidden" : ""}><span>Al meglio dei</span><div class="seg" id="m-bo">${[1, 3, 5, 7].map(n => `<button type="button" data-bo="${n}" class="${n === bo ? "on" : ""}">${n} set</button>`).join("")}</div></label>`}
     <div id="m-sets" ${soloV ? "hidden" : ""}>${setRows(bo, sv)}</div>
     <div id="m-win" class="sets" ${soloV ? "" : "hidden"}><span>Vince</span><button type="button" class="btn ${soloV && E.winner === E.p1 ? "pri" : ""}" data-w="a">Sinistra</button><button type="button" class="btn ${soloV && E.winner === E.p2 ? "pri" : ""}" data-w="b">Destra</button></div>
     <label class="f"><span>Giorno</span><input type="date" id="m-d" value="${E ? E.played_on : todayIso()}"></label>
-    <p class="hint" id="m-hint">${E ? "Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'hanno confermata tutti e due i giocatori; fino ad allora resta il risultato di prima. I giocatori non si cambiano." : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata tutti e due i giocatori.`}</p><p class="err" id="m-err"></p></div>
+    <p class="hint" id="m-hint" data-chi="${chi}">${E ? `Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'hanno confermata ${chi}; fino ad allora resta il risultato di prima. I giocatori non si cambiano.` : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata ${chi}.`}</p><p class="err" id="m-err"></p></div>
     <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}">${E ? "Salva correzione" : "Salva partita"}</button>`;
 }
 
@@ -598,21 +630,24 @@ function bind() {
   $$("[data-p]").forEach(r => r.onclick = () => { S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
   $$("#c-vista button").forEach(b => b.onclick = () => { S.vista = b.dataset.v; draw(); });
   if ($("#go-conf")) $("#go-conf").onclick = () => { S.tab = "partite"; draw(); };
-  const ultimo = (ok, m) => [m.p1, m.p2].every(p => p === uid() || (ok || []).includes(p));   // dopo di me l'hanno confermata entrambi?
-  $$("[data-ok]").forEach(b => b.onclick = () => { const m = D.matches.find(x => x.id === b.dataset.ok);
-    act(() => rpc("pp_confirm_match", { mid: m.id, ok: true }), ultimo(m.conferme, m) ? "Confermata: entra in classifica" : "Conferma registrata: manca l'altro giocatore"); });
-  $$("[data-ko]").forEach(b => b.onclick = () => { if (confirm("Rifiutare questo risultato? Chi l'ha inserito potrà segnarlo di nuovo.")) act(() => rpc("pp_confirm_match", { mid: b.dataset.ko, ok: false }), "Risultato rifiutato"); });
-  $$("[data-del]").forEach(b => b.onclick = () => { if (confirm("Eliminare questa partita?")) { S.sub = null; act(() => rpc("pp_delete_match", { mid: b.dataset.del }), "Partita eliminata"); } });
-  $$("[data-cok]").forEach(b => b.onclick = () => { const m = D.matches.find(x => x.id === b.dataset.cok);
-    act(() => rpc("pp_rispondi_correzione", { mid: m.id, ok: true }), ultimo(m.proposta_ok, m) ? "Correzione applicata" : "Conferma registrata: manca l'altro giocatore"); });
-  $$("[data-cko]").forEach(b => b.onclick = () => { if (confirm("Rifiutare la correzione? Resta il risultato di prima.")) act(() => rpc("pp_rispondi_correzione", { mid: b.dataset.cko, ok: false }), "Correzione rifiutata"); });
+  const ultimo = (ok, m) => gioc(m).every(p => p === uid() || (ok || []).includes(p));   // dopo di me l'hanno confermata tutti?
+  const manca = m => m.doppio ? "mancano gli altri giocatori" : "manca l'altro giocatore";
+  const trova = id => D.tutte.find(x => x.id === id);
+  $$("[data-ok]").forEach(b => b.onclick = () => { const m = trova(b.dataset.ok);
+    act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: true }), ultimo(m.conferme, m) ? "Confermata: entra in classifica" : "Conferma registrata: " + manca(m)); });
+  $$("[data-ko]").forEach(b => b.onclick = () => { const m = trova(b.dataset.ko); if (confirm("Rifiutare questo risultato? Chi l'ha inserito potrà segnarlo di nuovo.")) act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: false }), "Risultato rifiutato"); });
+  $$("[data-del]").forEach(b => b.onclick = () => { const m = trova(b.dataset.del); if (confirm("Eliminare questa partita?")) { S.sub = null; act(() => rpc(fn(m, "pp_delete_match", "pp_delete_doppio"), { mid: m.id }), "Partita eliminata"); } });
+  $$("[data-cok]").forEach(b => b.onclick = () => { const m = trova(b.dataset.cok);
+    act(() => rpc(fn(m, "pp_rispondi_correzione", "pp_rispondi_correzione_doppio"), { mid: m.id, ok: true }), ultimo(m.proposta_ok, m) ? "Correzione applicata" : "Conferma registrata: " + manca(m)); });
+  $$("[data-cko]").forEach(b => b.onclick = () => { const m = trova(b.dataset.cko); if (confirm("Rifiutare la correzione? Resta il risultato di prima.")) act(() => rpc(fn(m, "pp_rispondi_correzione", "pp_rispondi_correzione_doppio"), { mid: m.id, ok: false }), "Correzione rifiutata"); });
   $$("[data-mid]").forEach(r => r.onclick = () => { S.tab = "partite"; S.sub = r.dataset.mid; draw(); scrollTo(0, 0); });
   if ($("#m-edit")) $("#m-edit").onclick = () => { S.sub = "edit:" + S.sub; draw(); scrollTo(0, 0); };
   if ($("#m-mode")) {
-    const nm = () => { const A = $("#m-a"), B = $("#m-b"); $('[data-w="a"]').textContent = A.options[A.selectedIndex].text.replace(" (tu)", ""); $('[data-w="b"]').textContent = B.options[B.selectedIndex].text.replace(" (tu)", ""); };
-    nm(); $("#m-a").onchange = nm; $("#m-b").onchange = nm;
+    const tx = id => { const x = $(id); return x ? x.options[x.selectedIndex].text.replace(" (tu)", "") : ""; };
+    const nm = () => { $('[data-w="a"]').textContent = tx("#m-a") + ($("#m-a2") ? " e " + tx("#m-a2") : ""); $('[data-w="b"]').textContent = tx("#m-b") + ($("#m-b2") ? " e " + tx("#m-b2") : ""); };
+    nm(); ["#m-a", "#m-b", "#m-a2", "#m-b2"].forEach(i => { if ($(i)) $(i).onchange = nm; });
     $$("#m-mode button").forEach(x => x.onclick = () => { $$("#m-mode button").forEach(y => y.classList.toggle("on", y === x)); const w = x.dataset.mm === "win";
-      $("#m-sets").hidden = w; $("#m-win").hidden = !w; if ($("#m-bo-row")) $("#m-bo-row").hidden = w; $("#m-hint").textContent = w ? "Conta come vittoria in classifica, ma non entra nelle percentuali di set e punti. Entra in classifica quando l'hanno confermata tutti e due i giocatori." : "Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata tutti e due i giocatori."; });
+      $("#m-sets").hidden = w; $("#m-win").hidden = !w; if ($("#m-bo-row")) $("#m-bo-row").hidden = w; const chi = $("#m-hint").dataset.chi; $("#m-hint").textContent = w ? `Conta come vittoria in classifica, ma non entra nelle percentuali di set e punti. Entra in classifica quando l'hanno confermata ${chi}.` : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata ${chi}.`; });
     $$("[data-w]").forEach(x => x.onclick = () => $$("[data-w]").forEach(y => y.classList.toggle("pri", y === x)));
     $$("#m-bo button").forEach(x => x.onclick = () => {   // cambia il numero di set (e lo ricorda su questo telefono), tenendo i punteggi già scritti
       const n = +x.dataset.bo, old = {}; $$("#m-sets input").forEach(i => old[i.dataset.s] = i.value);
@@ -620,11 +655,13 @@ function bind() {
       $("#m-sets").innerHTML = setRows(n, (i, j) => old[i + (j ? "b" : "a")] || "");
     });
   }
+  $$("#m-tipo button").forEach(x => x.onclick = () => { S.doppio = x.dataset.tipo === "d"; draw(); });
   if ($("#m-go")) $("#m-go").onclick = async () => {
     const a = $("#m-a").value, b = $("#m-b").value, sets = [], onlyWin = $("#m-mode .on").dataset.mm === "win";
-    if (a === b) return $("#m-err").textContent = "Scegli due giocatori diversi";
+    const dop = !!$("#m-a2"), a2 = dop ? $("#m-a2").value : null, b2 = dop ? $("#m-b2").value : null;
+    if (dop ? new Set([a, a2, b, b2]).size < 4 : a === b) return $("#m-err").textContent = dop ? "Scegli quattro giocatori diversi" : "Scegli due giocatori diversi";
     let win = null;
-    if (onlyWin) { const w = $("#m-win .btn.pri"); if (!w) return $("#m-err").textContent = "Tocca chi ha vinto"; win = w.dataset.w === "a" ? a : b; }
+    if (onlyWin) { const w = $("#m-win .btn.pri"); if (!w) return $("#m-err").textContent = "Tocca chi ha vinto"; win = dop ? w.dataset.w : w.dataset.w === "a" ? a : b; }
     else for (let i = 0; i < 7; i++) { const x = $(`[data-s="${i}a"]`), y = $(`[data-s="${i}b"]`); if (!x) break;
       if (x.value === "" && y.value === "") continue; const sx = +x.value, sy = +y.value;
       if (x.value === "" || y.value === "" || sx === sy) return $("#m-err").textContent = `Controlla il set ${i + 1}`; sets.push([sx, sy]); }
@@ -633,8 +670,14 @@ function bind() {
     $("#m-go").disabled = true;
     if ($("#m-go").dataset.edit) {
       const mid = $("#m-go").dataset.edit;
-      try { const r = await rpc("pp_update_match", { mid, s: sets, day: $("#m-d").value || todayIso(), win });
+      try { const r = await rpc(dop ? "pp_update_doppio" : "pp_update_match", { mid, s: sets, day: $("#m-d").value || todayIso(), win });
         toast(r === "proposta" ? "Correzione inviata: aspetta la conferma" : "Partita corretta: aspetta la conferma"); await loadData(); S.sub = mid; draw(); }
+      catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
+      return;
+    }
+    if (dop) {
+      try { await rpc("pp_add_doppio", { g: g.id, a1: a, a2, b1: b, b2, s: sets, day: $("#m-d").value || todayIso(), win });
+        toast("Salvata: aspetta la conferma degli altri giocatori"); await loadData(); S.tab = "partite"; S.sub = null; draw(); }
       catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
       return;
     }
@@ -690,7 +733,7 @@ function bind() {
   if ($("#dev-ril")) $("#dev-ril").onclick = async () => {
     if (!confirm(`Rilasciare la versione ${VERSIONE} a tutti? Gli altri la ricevono alla prossima apertura dell'app.`)) return;
     try {
-      const c = await fetch(`v/${VERSIONE}/app.js`, { method: "HEAD", cache: "no-store" }).catch(() => null);
+      const c = window.DEMO_HANDLER ? { ok: true } : await fetch(`v/${VERSIONE}/app.js`, { method: "HEAD", cache: "no-store" }).catch(() => null);
       if (!c || !c.ok) throw new Error(`La copia della versione ${VERSIONE} non è ancora online: riprova tra qualche minuto.`);
       await rpc("pp_rilascia", { v: VERSIONE }); S.dev.rilasciata = VERSIONE; toast(`Versione ${VERSIONE} rilasciata`); draw(); }
     catch (e) { $("#dev-err").textContent = e.message; }

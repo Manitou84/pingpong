@@ -103,3 +103,4 @@ main { padding-bottom: calc(var(--tb-h) + 34px); }
 .n em { white-space: normal; overflow: visible; }
 
 .card.dev { border: 1px dashed rgba(249,199,79,.45); }
+.sets.cop b { font-size: 13px; color: var(--muted); text-align: center; font-weight: 600; }
