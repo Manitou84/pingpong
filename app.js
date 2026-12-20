@@ -355,8 +355,8 @@ const av = (p, sz) => { const A = p && p.avatar && window.AVATARS && AVATARS[p.a
   return A ? `<span class="av img" style="${dim}">${A.svg}</span>` : `<span class="av" style="background:${p ? p.color : "#555"};${dim}">${esc(initials(p ? p.name : "?"))}</span>`; };
 
 /* ---------- livelli: esperienza = 10 punti per ogni partita giocata, 30 se vinta (solo partite confermate) ---------- */
-const LIVELLI = [[0, "Principiante"], [50, "Palleggiatore"], [120, "Battitore"], [220, "Attaccante"], [360, "Topspinner"],
-  [540, "Smasher"], [780, "Maestro del tavolo"], [1100, "Campione"], [1500, "Leggenda"]];
+const LIVELLI = [[0, "Principiante Coraggioso"], [50, "Palleggiatore Instancabile"], [120, "Battitore d'Acciaio"], [220, "Attaccante Fulminante"],
+  [360, "Topspinner del Ciclone"], [540, "Smasher Infuocato"], [780, "Maestro del Tavolo Proibito"], [1100, "Campione Immortale"], [1500, "Leggenda Eterna"]];
 function livello(id) {
   const p = S.data.players[id] || { w: 0, l: 0 }, xp = p.w * 30 + p.l * 10;
   let n = 0; while (n + 1 < LIVELLI.length && xp >= LIVELLI[n + 1][0]) n++;
@@ -390,7 +390,7 @@ function draw() {
     h = top("Classifica", `${g.name} · ${D.ranking.length} giocator${D.ranking.length === 1 ? "e" : "i"}`) +
       (D.mine ? `<div class="seg" id="c-vista" style="margin:0 14px 4px"><button data-v="generale" class="${mia ? "" : "on"}">Generale</button><button data-v="mia" class="${mia ? "on" : ""}">Dal mio ingresso</button></div>
         <p class="hint" style="margin:6px 18px 0">${mia ? `Conta solo le partite dal ${dlab(D.mine.dal)}, da quando fai parte del gruppo.` : "Conta tutte le partite del gruppo."}</p>` : "") +
-      `<div class="card">${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)} ${lvBadge(p.id)}</b><em>${esc(livello(p.id).nome)} · ${p.w}V ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
+      `<div class="card">${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)} ${lvBadge(p.id)}</b><em class="lvn">${esc(livello(p.id).nome)}</em><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
         <span class="pts">${p.elo}${p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</span></div>`).join("")}</div>
       ${D.daFare ? `<button class="btn pri wide" id="go-conf">${D.daFare === 1 ? (D.toFix.length ? "1 correzione da confermare" : "1 partita da confermare") : D.daFare + " cose da confermare"}</button>` : ""}
       <div class="card"><h3>Ultime partite</h3>${matchList(D.matches.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
