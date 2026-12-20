@@ -101,3 +101,8 @@ main { padding-bottom: calc(var(--tb-h) + 34px); }
 .n b .lv { margin: 0 0 0 4px; font-size: 10.5px; vertical-align: 2px; } .n em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .n em.lvn { color: #E9C46A; font-weight: 650; }
 .n em { white-space: normal; overflow: visible; }
+/* pulsanti d'azione in fondo, appena sopra la barra a pillola (nelle pagine corte) */
+main.con-azioni:has(> .azioni) { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
+main:has(> .azioni) > .corpo { flex: none; }
+main:has(> .azioni) > .azioni { margin-top: auto; padding-top: 10px; }
+.azioni > .btn.wide:first-child, .azioni > .btns:first-child { margin-top: 0; }
