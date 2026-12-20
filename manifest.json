@@ -1,0 +1,14 @@
+{
+  "name": "Ping Pong",
+  "short_name": "Ping Pong",
+  "lang": "it",
+  "start_url": "/pingpong/",
+  "scope": "/pingpong/",
+  "display": "standalone",
+  "background_color": "#0E2A47",
+  "theme_color": "#0E2A47",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

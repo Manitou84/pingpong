@@ -160,7 +160,7 @@ function viewLogin(mode) {
   $("#tabs").hidden = true;
   mode = mode || (LINK && LINK.c ? "primo" : LINK && LINK.r ? "pw" : "login");
   const L = LINK || {}, val = (k) => esc(L[k] || "");
-  const hero = (t, sub) => `<div class="hero"><img src="icon-192.png" alt=""><h1>${t}</h1><p class="hint">${sub}</p></div>`;
+  const hero = (t, sub) => `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>${t}</h1><p class="hint">${sub}</p></div>`;
   const uField = `<label class="f"><span>Nome utente</span><input id="l-u" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="nome.cognome" value="${val("u")}"></label>`;
   const conFid = mode === "login" && FID.attivo();
   if (mode === "login") $("#app").innerHTML = hero("Ping Pong", conFid ? "Bentornato!" : "Classifica, partite e tornei tra amici.")
@@ -592,13 +592,13 @@ function bind() {
 function viewCreate(back) {
   $("#tabs").hidden = true;
   if (!back) {   // nessun gruppo: i gruppi li crea solo l'amministratore, dalla scheda Gruppo
-    $("#app").innerHTML = `<div class="hero"><img src="icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">Non sei in nessun gruppo. Chiedi all'amministratore di invitarti.</p></div>
+    $("#app").innerHTML = `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">Non sei in nessun gruppo. Chiedi all'amministratore di invitarti.</p></div>
       <button class="btn pri wide" id="c-retry">Riprova</button><button class="btn danger wide" id="c-out">Esci</button>`;
     $("#c-retry").onclick = render;
     $("#c-out").onclick = () => { FID.disattiva(); S.session = null; saveSession(); render(); };
     return;
   }
-  $("#app").innerHTML = `<div class="hero"><img src="icon-192.png" alt=""><h1>Ping Pong</h1>${back ? "" : `<p class="hint">Non sei ancora in nessun gruppo.</p>`}</div>
+  $("#app").innerHTML = `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>Ping Pong</h1>${back ? "" : `<p class="hint">Non sei ancora in nessun gruppo.</p>`}</div>
     <div class="card"><h3>Crea un gruppo</h3><p class="hint">Ne diventi l'amministratore: inviti tu gli amici.</p>
       <label class="f"><span>Nome del gruppo</span><input id="c-g" maxlength="60" placeholder="es. Ping Pong del giovedì"></label>
       <label class="f"><span>Il tuo nome</span><input id="c-n" maxlength="40"></label>
@@ -628,7 +628,7 @@ async function render() {
     await loadData(); draw();
   } catch (e) {
     if (e.status === 401) return;
-    $("#app").innerHTML = `<div class="hero"><img src="icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">${esc(e.message)}</p></div><button class="btn pri wide" id="retry">Riprova</button>`;
+    $("#app").innerHTML = `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">${esc(e.message)}</p></div><button class="btn pri wide" id="retry">Riprova</button>`;
     $("#retry").onclick = render;
   }
 }
