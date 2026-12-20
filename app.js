@@ -452,27 +452,42 @@ function draw() {
         return `<div class="row tap" data-t="${t.id}"><span class="n"><b>${esc(t.name)}</b><em>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · ${isc ? `${(t.iscritti || []).length} su ${t.players.length} confermati` : t.players.length + " giocatori"} · ${dlab(t.created_at.slice(0, 10))}</em></span>
           <span class="badge">${isc ? "iscrizioni" : st.champion ? "🏆 " + esc(D.name(st.champion)) : t.status === "concluso" ? "concluso" : "in corso"}</span></div>`; }).join("")
         : `<p class="empty">Nessun torneo. Creane uno con il tasto qui sopra.</p>`}</div>`;
+  } else if (S.tab === "gruppo" && S.sub === "giocatori") {   // sottopagina: tutti i giocatori
+    const mem = D.members.filter(m => m.status === "approved").sort((a, b) => (b.user_id === uid()) - (a.user_id === uid()) || a.display_name.localeCompare(b.display_name));
+    h = top(`Giocatori (${mem.length})`, "", "Gruppo") + `<div class="card">${mem.map(m => `<div class="row tap" data-gp="${m.user_id}">${av(P[m.user_id])}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "amministratore" : "giocatore"}</em></span><b class="chev">›</b></div>`).join("")}</div>
+      <p class="hint" style="text-align:center">${D.isAdmin ? "Tocca un giocatore per le sue statistiche, il codice password, l'amministrazione o per toglierlo." : "Tocca un giocatore per le sue statistiche."}</p>`;
+  } else if (S.tab === "gruppo" && S.sub === "inviti") {   // sottopagina: inviti in attesa
+    h = top("Inviti in attesa", "", "Gruppo") + `<div class="card">${D.invites.length ? D.invites.map(i => `<div class="match"><div class="l1"><b>${esc(i.display_name)}</b></div>
+        <div class="l2"><span>${esc(i.username)} · ${new Date(i.scade) < new Date() ? "scaduto" : "vale fino al " + dlab(i.scade.slice(0, 10))}</span></div>
+        <div class="btns"><button class="btn sm" data-reinv="${esc(i.username)}">Nuovo codice</button><button class="btn danger sm" data-delinv="${esc(i.username)}">Annulla</button></div></div>`).join("") : `<p class="empty">Nessun invito in attesa.</p>`}</div>`;
+  } else if (S.tab === "gruppo" && S.sub && S.sub.startsWith("g:")) {   // scheda di un giocatore (azioni dell'amministratore)
+    const m = D.members.find(x => x.user_id === S.sub.slice(2) && x.status === "approved"); if (!m) { S.sub = "giocatori"; return draw(); }
+    const p = P[m.user_id] || { w: 0, l: 0, elo: 1200 };
+    h = top(m.display_name, "", "Giocatori") + `<div class="card"><div class="row">${av(P[m.user_id])}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "amministratore" : "giocatore"} · ${p.elo} punti · ${p.w} V · ${p.l} P</em></span></div></div>
+      <button class="btn wide" id="g-stat" data-stat="${m.user_id}">Vedi le statistiche</button>
+      ${D.isAdmin && m.user_id !== uid() ? `<button class="btn wide" data-pw="${m.user_id}">Codice per una nuova password</button>
+        <button class="btn wide" data-adm="${m.user_id}|${m.role === "admin" ? "player" : "admin"}">${m.role === "admin" ? "Togli da amministratore" : "Rendi amministratore"}</button>
+        <button class="btn danger wide" data-rem="${m.user_id}">Togli dal gruppo</button>` : ""}`;
   } else if (S.tab === "gruppo") {
-    const me = D.members.find(m => m.user_id === uid());
+    const me = D.members.find(m => m.user_id === uid()), nG = D.members.filter(m => m.status === "approved").length;
     h = top("Gruppo", D.isAdmin ? "Sei l'amministratore" : g.name);
-    if (D.isAdmin) h += S.newCred ? `<div class="card"><h3>${S.newCred.tipo === "password" ? "Codice per la nuova password" : "Invito pronto"}</h3>
+    if (D.isAdmin && S.newCred) h += `<div class="card"><h3>${S.newCred.tipo === "password" ? "Codice per la nuova password" : "Invito pronto"}</h3>
         <p class="hint">Manda il messaggio a ${esc(S.newCred.nome)} con «Condividi» (WhatsApp, Messaggi…). Il codice vale 7 giorni e non si potrà rileggere.</p>
         <div class="code" style="white-space:pre-wrap">${esc(credMsg(S.newCred, g))}</div>
-        <div class="btns"><button class="btn pri" id="g-share">Condividi</button><button class="btn" id="g-copy">Copia</button><button class="btn" id="g-done">Fatto</button></div></div>`
-      : `<div class="card"><h3>Invita un giocatore</h3><p class="hint">Nessuno può registrarsi da solo: gli mandi tu un link con il codice e lui sceglie la sua password.</p>
-        <div class="two"><input id="a-n" maxlength="30" placeholder="Nome" autocapitalize="words"><input id="a-c" maxlength="30" placeholder="Cognome" autocapitalize="words"></div>
-        <button class="btn pri" style="width:100%;margin-top:6px" id="a-go">Crea l'invito</button><p class="err" id="a-err"></p></div>
-      ${D.invites.length ? `<div class="card"><h3>Inviti in attesa</h3>${D.invites.map(i => `<div class="row wrap"><span class="n"><b>${esc(i.display_name)}</b><em>${esc(i.username)} · ${new Date(i.scade) < new Date() ? "scaduto" : "vale fino al " + dlab(i.scade.slice(0, 10))}</em></span>
-        <span class="acts" style="padding-left:0"><button class="btn sm" data-reinv="${esc(i.username)}">Nuovo codice</button><button class="btn danger sm" data-delinv="${esc(i.username)}">Annulla</button></span></div>`).join("")}</div>` : ""}`;
-    h += `<div class="card"><h3>Giocatori (${D.ranking.length})</h3>${D.members.filter(m => m.status === "approved").map(m => `<div class="row wrap">${av(P[m.user_id])}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "amministratore" : "giocatore"}</em></span>
-        ${D.isAdmin && m.user_id !== uid() ? `<span class="acts"><button class="btn sm" data-pw="${m.user_id}">Codice password</button><button class="btn sm" data-adm="${m.user_id}|${m.role === "admin" ? "player" : "admin"}">${m.role === "admin" ? "– admin" : "+ admin"}</button><button class="btn danger sm" data-rem="${m.user_id}">Togli</button></span>` : ""}</div>`).join("")}</div>
+        <div class="btns"><button class="btn pri" id="g-share">Condividi</button><button class="btn" id="g-copy">Copia</button><button class="btn" id="g-done">Fatto</button></div></div>`;
+    // per tutti: giocatori (sottomenu), il tuo nome, Face ID
+    h += `<div class="card menu"><div class="row tap" data-gsub="giocatori"><span class="n"><b>Giocatori</b><em>${nG} nel gruppo</em></span><b class="chev">›</b></div>
+        ${D.isAdmin ? `<div class="row tap" data-gsub="inviti"><span class="n"><b>Inviti in attesa</b><em>${D.invites.length ? D.invites.length + (D.invites.length === 1 ? " invito" : " inviti") : "nessuno"}</em></span><b class="chev">›</b></div>` : ""}</div>
+      <div class="card"><h3>Il tuo nome</h3><label class="f"><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva</button></div>
       ${FID.ok ? `<div class="card" id="g-fid"><h3>${FID.nome()}</h3>${FID.attivo()
         ? `<p class="hint">Attivo su questo iPhone.${FID.forte() ? " La sessione è cifrata e si apre solo con il tuo volto." : " Face ID fa da serratura dell'app."} Se lasci l'app in sottofondo per più di un minuto, al ritorno chiede di nuovo ${FID.nome()}.</p><button class="btn" id="g-fid-off">Togli ${FID.nome()} da questo iPhone</button>`
-        : `<p class="hint">Entra guardando l'iPhone, senza scrivere la password. Vale solo per questo telefono.</p><button class="btn pri" id="g-fid-on">Attiva ${FID.nome()}</button>`}<p class="err" id="g-fid-err"></p></div>` : ""}
-      <div class="card"><h3>Il tuo nome</h3><label class="f"><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva</button></div>
-      ${D.isAdmin ? `<div class="card"><h3>Impostazioni del gruppo</h3><label class="f"><span>Nome del gruppo</span><input id="g-n" value="${esc(g.name)}" maxlength="60"></label>
-        <label class="f"><span>Partite al meglio dei</span><select id="g-bo">${[1, 3, 5, 7].map(n => `<option value="${n}" ${n === g.best_of ? "selected" : ""}>${n} set</option>`).join("")}</select></label><button class="btn" id="g-save">Salva</button></div>` : ""}
-      ${S.groups.length > 1 ? `<div class="card"><h3>I tuoi gruppi</h3>${S.groups.map(x => `<div class="row tap" data-grp="${x.group_id}"><span class="n"><b>${esc(x.name)}</b><em>${x.role === "admin" ? "amministratore" : "giocatore"}</em></span>${x.group_id === g.id ? `<span class="badge">aperto</span>` : ""}</div>`).join("")}</div>` : ""}
+        : `<p class="hint">Entra guardando l'iPhone, senza scrivere la password. Vale solo per questo telefono.</p><button class="btn pri" id="g-fid-on">Attiva ${FID.nome()}</button>`}<p class="err" id="g-fid-err"></p></div>` : ""}`;
+    // solo amministratore
+    if (D.isAdmin) h += `${S.newCred ? "" : `<div class="card"><h3>Invita un giocatore</h3><p class="hint">Nessuno può registrarsi da solo: gli mandi tu un link con il codice e lui sceglie la sua password.</p>
+        <div class="two"><input id="a-n" maxlength="30" placeholder="Nome" autocapitalize="words"><input id="a-c" maxlength="30" placeholder="Cognome" autocapitalize="words"></div>
+        <button class="btn pri" style="width:100%;margin-top:6px" id="a-go">Crea l'invito</button><p class="err" id="a-err"></p></div>`}
+      <div class="card"><h3>Nome del gruppo</h3><label class="f"><input id="g-n" value="${esc(g.name)}" maxlength="60"></label><button class="btn" id="g-save">Salva</button></div>`;
+    h += `${S.groups.length > 1 ? `<div class="card"><h3>I tuoi gruppi</h3>${S.groups.map(x => `<div class="row tap" data-grp="${x.group_id}"><span class="n"><b>${esc(x.name)}</b><em>${x.role === "admin" ? "amministratore" : "giocatore"}</em></span>${x.group_id === g.id ? `<span class="badge">aperto</span>` : ""}</div>`).join("")}</div>` : ""}
       ${D.isAdmin ? `<button class="btn wide" id="g-newgrp">Crea un altro gruppo</button>` : ""}<button class="btn danger wide" id="g-out">Esci da questo telefono</button>`;
   }
   $("#app").innerHTML = h;
@@ -533,7 +548,7 @@ async function act(fn, ok) {
 }
 function bind() {
   const D = S.data, g = D.group;
-  if ($("#back")) $("#back").onclick = () => { S.sub = S.sub && String(S.sub).startsWith("edit:") ? S.sub.slice(5) : null; draw(); };
+  if ($("#back")) $("#back").onclick = () => { const x = String(S.sub || ""); S.sub = x.startsWith("edit:") ? x.slice(5) : x.startsWith("g:") ? "giocatori" : null; draw(); };
   $$("[data-p]").forEach(r => r.onclick = () => { S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
   $$("#c-vista button").forEach(b => b.onclick = () => { S.vista = b.dataset.v; draw(); });
   if ($("#go-conf")) $("#go-conf").onclick = () => { S.tab = "partite"; draw(); };
@@ -615,21 +630,24 @@ function bind() {
   if ($("#g-share")) $("#g-share").onclick = share;
   if ($("#g-copy")) $("#g-copy").onclick = () => { navigator.clipboard.writeText(credMsg(S.newCred, g)); toast("Messaggio copiato"); };
   if ($("#g-done")) $("#g-done").onclick = () => { S.newCred = null; draw(); };
-  const codice = async args => { try { S.newCred = await rpc("pp_genera_codice", { g: g.id, ...args }); await loadData(); draw(); scrollTo(0, 0); } catch (e) { toast(e.message); } };
+  const codice = async args => { try { S.newCred = await rpc("pp_genera_codice", { g: g.id, ...args }); S.sub = null; await loadData(); draw(); scrollTo(0, 0); } catch (e) { toast(e.message); } };
   $$("[data-reinv]").forEach(b => b.onclick = () => codice({ u: b.dataset.reinv, member: null }));
   $$("[data-delinv]").forEach(b => b.onclick = () => { if (confirm("Annullare l'invito? Il codice smette di funzionare.")) act(() => rpc("pp_annulla_invito", { g: g.id, u: b.dataset.delinv }), "Invito annullato"); });
   $$("[data-pw]").forEach(b => b.onclick = () => { const m = D.members.find(x => x.user_id === b.dataset.pw);
     if (confirm(`Creare per ${m.display_name} un codice per scegliere una nuova password? La password attuale funziona finché non la cambia.`)) codice({ u: null, member: m.user_id }); });
-  $$("[data-rem]").forEach(b => b.onclick = () => { if (confirm("Togliere questo giocatore? Le sue partite restano in classifica, ma con il suo account non si entra più.")) act(() => rpc("pp_admin_elimina", { g: g.id, member: b.dataset.rem }), "Giocatore tolto"); });
+  $$("[data-rem]").forEach(b => b.onclick = () => { if (confirm("Togliere questo giocatore? Le sue partite restano in classifica, ma con il suo account non si entra più.")) { S.sub = "giocatori"; act(() => rpc("pp_admin_elimina", { g: g.id, member: b.dataset.rem }), "Giocatore tolto"); } });
   $$("[data-adm]").forEach(b => b.onclick = () => { const [m, r] = b.dataset.adm.split("|"); act(() => rpc("pp_set_member", { g: g.id, member: m, new_status: "approved", new_role: r }), "Fatto"); });
   if ($("#g-fid-on")) $("#g-fid-on").onclick = async () => { $("#g-fid-on").disabled = true; $("#g-fid-err").textContent = "";
     try { await FID.attiva(S.session, utenteDi(S.session)); toast(FID.nome() + " attivato"); draw(); } catch (e) { $("#g-fid-err").textContent = FID.errore(e); $("#g-fid-on").disabled = false; } };
   if ($("#g-fid-off")) $("#g-fid-off").onclick = () => { if (!confirm("Togliere " + FID.nome() + " da questo iPhone? Per entrare userai la password.")) return;
     FID.disattiva(); FID.sbloccato = true; toast(FID.nome() + " tolto"); draw(); };
   if ($("#g-me-s")) $("#g-me-s").onclick = () => act(() => rpc("pp_rename_me", { g: g.id, my_name: $("#g-me").value }), "Nome salvato");
-  if ($("#g-save")) $("#g-save").onclick = () => act(() => rpc("pp_group_settings", { g: g.id, gname: $("#g-n").value, bo: +$("#g-bo").value}), "Salvato");
+  if ($("#g-save")) $("#g-save").onclick = () => act(() => rpc("pp_group_settings", { g: g.id, gname: $("#g-n").value, bo: null }), "Nome salvato");
   $$("[data-grp]").forEach(r => r.onclick = async () => { const x = S.groups.find(y => y.group_id === r.dataset.grp); if (!x || x.status !== "approved") return toast("Non sei ancora stato accettato");
     S.g = x; try { localStorage.setItem("pp-group", x.group_id); } catch (e) { } S.tab = "classifica"; S.sub = null; await loadData(); draw(); });
+  $$("[data-gsub]").forEach(r => r.onclick = () => { S.sub = r.dataset.gsub; draw(); scrollTo(0, 0); });
+  $$("[data-gp]").forEach(r => r.onclick = () => { if (!D.isAdmin) { S.tab = "classifica"; S.sub = r.dataset.gp; } else S.sub = "g:" + r.dataset.gp; draw(); scrollTo(0, 0); });
+  if ($("#g-stat")) $("#g-stat").onclick = () => { S.tab = "classifica"; S.sub = $("#g-stat").dataset.stat; draw(); scrollTo(0, 0); };
   if ($("#g-newgrp")) $("#g-newgrp").onclick = () => viewCreate(true);
   if ($("#g-out")) $("#g-out").onclick = () => { if (!confirm("Uscire da questo telefono?")) return; FID.disattiva(); S.session = null; saveSession(); render(); };
 }
