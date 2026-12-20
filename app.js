@@ -535,8 +535,15 @@ function bind() {
 /* ---------- nessun gruppo: crea, oppure attesa dell'approvazione ---------- */
 function viewCreate(back) {
   $("#tabs").hidden = true;
+  if (!back) {   // nessun gruppo: i gruppi li crea solo l'amministratore, dalla scheda Gruppo
+    $("#app").innerHTML = `<div class="hero"><img src="icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">Non sei in nessun gruppo. Chiedi all'amministratore di invitarti.</p></div>
+      <button class="btn pri wide" id="c-retry">Riprova</button><button class="btn danger wide" id="c-out">Esci</button>`;
+    $("#c-retry").onclick = render;
+    $("#c-out").onclick = () => { FID.disattiva(); S.session = null; saveSession(); render(); };
+    return;
+  }
   $("#app").innerHTML = `<div class="hero"><img src="icon-192.png" alt=""><h1>Ping Pong</h1>${back ? "" : `<p class="hint">Non sei ancora in nessun gruppo.</p>`}</div>
-    <div class="card"><h3>Crea un gruppo</h3><p class="hint">Ne diventi l'amministratore: crei tu gli account degli amici.</p>
+    <div class="card"><h3>Crea un gruppo</h3><p class="hint">Ne diventi l'amministratore: inviti tu gli amici.</p>
       <label class="f"><span>Nome del gruppo</span><input id="c-g" maxlength="60" placeholder="es. Ping Pong del giovedì"></label>
       <label class="f"><span>Il tuo nome</span><input id="c-n" maxlength="40"></label>
       <p class="err" id="c-err"></p><button class="btn pri" style="width:100%" id="c-go">Crea il gruppo</button></div>
