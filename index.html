@@ -9,10 +9,40 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="stylesheet" href="style.css">
+<style>html,body{background:#0B1120;margin:0}</style>
 </head><body>
 <main id="app"></main>
 <nav id="tabs" hidden></nav>
 <div id="toast"></div>
-<script src="config.js"></script><script src="avatars.js"></script><script src="app.js"></script>
+<script src="config.js"></script>
+<script>
+/* Sceglie quale versione dell'app caricare:
+   - lo sviluppatore (pp-dev = "1" su questo telefono) usa sempre l'ultima, nella cartella principale;
+   - tutti gli altri usano la versione rilasciata dallo sviluppatore, nella cartella v/<numero>/. */
+(function () {
+  function leggi(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  var partito = false;
+  function carica(base) {
+    if (partito) return; partito = true; window.PP_BASE = base;
+    var l = document.createElement("link"); l.rel = "stylesheet"; l.href = base + "style.css";
+    var file = ["avatars.js", "app.js"];
+    function avanti() {
+      var f = file.shift(); if (!f) return;
+      var s = document.createElement("script"); s.src = base + f; s.onload = avanti;
+      s.onerror = function () { if (base !== "./") { partito = false; carica("./"); } };   // copia mancante: usa l'ultima
+      document.body.appendChild(s);
+    }
+    l.onload = l.onerror = avanti; document.head.appendChild(l);
+  }
+  if (leggi("pp-dev") === "1") return carica("./");
+  var noto = leggi("pp-ver");
+  function scegli(v) { carica(v ? "v/" + v + "/" : "./"); }
+  setTimeout(function () { scegli(noto); }, 3000);
+  fetch(CONFIG.supabaseUrl + "/rest/v1/rpc/pp_versione", { method: "POST", body: "{}",
+    headers: { apikey: CONFIG.supabaseKey, Authorization: "Bearer " + CONFIG.supabaseKey, "Content-Type": "application/json" } })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (v) { if (typeof v === "number" && v > 0) { try { localStorage.setItem("pp-ver", String(v)); } catch (e) { } scegli(v); } else scegli(noto); })
+    .catch(function () { scegli(noto); });
+})();
+</script>
 </body></html>

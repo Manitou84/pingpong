@@ -4,6 +4,9 @@
    ognuno vede solo il proprio gruppo, dopo che l'amministratore l'ha accettato.
    ===================================================================================== */
 "use strict";
+// Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
+// gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
+const VERSIONE = 1;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -237,6 +240,20 @@ function viewLogin(mode) {
 function viewLoginScegli(u) { const keep = LINK; window.__u = u; viewLogin("scegli"); $("#l-u").value = u; $$("#app input[disabled]")[0].value = u; }
 
 /* ---------- caricamento dati ---------- */
+/* ---------- modalità sviluppatore ----------
+   pp-dev in questo telefono: "1" = versione in sviluppo, "0" = lo sviluppatore prova la versione degli altri.
+   Restituisce true se serve ricaricare la pagina per passare all'altra versione. */
+async function sviluppo() {
+  let d; try { d = await rpc("pp_sviluppo"); } catch (e) { return false; }
+  if (!d) return false;
+  S.dev = d; let f = null; try { f = localStorage.getItem("pp-dev"); } catch (e) { }
+  const base = window.PP_BASE || "./";
+  try {
+    if (d.sviluppatore && f === null) { localStorage.setItem("pp-dev", "1"); if (base !== "./") { location.reload(); return true; } }
+    if (!d.sviluppatore && f !== null) { localStorage.removeItem("pp-dev"); if (f === "1" && d.rilasciata && base === "./") { location.reload(); return true; } }
+  } catch (e) { }
+  return false;
+}
 async function loadGroups() {
   S.groups = await rpc("pp_my_groups") || [];
   let last = null; try { last = localStorage.getItem("pp-group"); } catch (e) { }
@@ -505,6 +522,17 @@ function draw() {
         <div class="two"><input id="a-n" maxlength="30" placeholder="Nome" autocapitalize="words"><input id="a-c" maxlength="30" placeholder="Cognome" autocapitalize="words"></div>
         <button class="btn pri" style="width:100%;margin-top:6px" id="a-go">Crea l'invito</button><p class="err" id="a-err"></p></div>`}
       <div class="card"><h3>Nome del gruppo</h3><label class="f"><input id="g-n" value="${esc(g.name)}" maxlength="60"></label><button class="btn" id="g-save">Salva</button></div>`;
+    if (S.dev && S.dev.sviluppatore) {
+      const base = window.PP_BASE || "./", inDev = base === "./", ril = S.dev.rilasciata || 0;
+      h += `<div class="card dev"><h3>🛠️ Sviluppatore</h3>
+        <div class="kv"><span>Stai usando</span><b>${inDev ? `versione in sviluppo ${VERSIONE}` : `versione degli altri ${VERSIONE}`}</b></div>
+        <div class="kv"><span>Gli altri usano</span><b>${ril ? "versione " + ril : "nessuna rilasciata"}</b></div>
+        ${inDev ? (VERSIONE > ril ? `<p class="hint" style="margin:10px 0 8px">Gli aggiornamenti arrivano prima solo a te. Quando la versione ${VERSIONE} ti va bene, rilasciala: gli altri la ricevono alla prossima apertura dell'app.</p>
+            <button class="btn pri" style="width:100%" id="dev-ril">Rilascia la versione ${VERSIONE} a tutti</button>`
+          : `<p class="hint" style="margin:10px 0 0">Gli altri hanno già l'ultima versione.</p>`) : ""}
+        <button class="btn" style="width:100%;margin-top:10px" id="dev-vista">${inDev ? "Prova la versione degli altri" : "Torna alla versione in sviluppo"}</button>
+        <p class="err" id="dev-err"></p></div>`;
+    }
     h += `${S.groups.length > 1 ? `<div class="card"><h3>I tuoi gruppi</h3>${S.groups.map(x => `<div class="row tap" data-grp="${x.group_id}"><span class="n"><b>${esc(x.name)}</b><em>${x.role === "admin" ? "amministratore" : "giocatore"}</em></span>${x.group_id === g.id ? `<span class="badge">aperto</span>` : ""}</div>`).join("")}</div>` : ""}
       <button class="btn danger wide" id="g-out">Esci da questo telefono</button>`;
   }
@@ -659,6 +687,15 @@ function bind() {
     try { await FID.attiva(S.session, utenteDi(S.session)); toast(FID.nome() + " attivato"); draw(); } catch (e) { $("#g-fid-err").textContent = FID.errore(e); $("#g-fid-on").disabled = false; } };
   if ($("#g-fid-off")) $("#g-fid-off").onclick = () => { if (!confirm("Togliere " + FID.nome() + " da questo iPhone? Per entrare userai la password.")) return;
     FID.disattiva(); FID.sbloccato = true; toast(FID.nome() + " tolto"); draw(); };
+  if ($("#dev-ril")) $("#dev-ril").onclick = async () => {
+    if (!confirm(`Rilasciare la versione ${VERSIONE} a tutti? Gli altri la ricevono alla prossima apertura dell'app.`)) return;
+    try {
+      const c = await fetch(`v/${VERSIONE}/app.js`, { method: "HEAD", cache: "no-store" }).catch(() => null);
+      if (!c || !c.ok) throw new Error(`La copia della versione ${VERSIONE} non è ancora online: riprova tra qualche minuto.`);
+      await rpc("pp_rilascia", { v: VERSIONE }); S.dev.rilasciata = VERSIONE; toast(`Versione ${VERSIONE} rilasciata`); draw(); }
+    catch (e) { $("#dev-err").textContent = e.message; }
+  };
+  if ($("#dev-vista")) $("#dev-vista").onclick = () => { try { localStorage.setItem("pp-dev", (window.PP_BASE || "./") === "./" ? "0" : "1"); } catch (e) { } location.reload(); };
   if ($("#g-prof")) $("#g-prof").onclick = () => { S.profilo = !S.profilo; draw(); };
   $$("[data-avatar]").forEach(b => b.onclick = () => act(() => rpc("pp_set_avatar", { a: b.dataset.avatar || null }), "Immagine salvata"));
   if ($("#g-me-s")) $("#g-me-s").onclick = () => act(() => rpc("pp_rename_me", { g: g.id, my_name: $("#g-me").value }), "Nome salvato");
@@ -705,6 +742,7 @@ async function render() {
   try {
     if (!S.session.user) { const u = await req("GET", "/auth/v1/user"); S.session.user = u; saveSession(); }
     if (!String(S.session.user.email || "").toLowerCase().endsWith(DOMINIO)) { S.session = null; saveSession(); return viewLogin(); }   // solo account del ping pong
+    if (await sviluppo()) return;   // ricarica sulla versione giusta
     await loadGroups();
     if (!S.g) return viewCreate(false);
     try { localStorage.setItem("pp-group", S.g.group_id); } catch (e) { }

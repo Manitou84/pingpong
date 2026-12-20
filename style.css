@@ -102,3 +102,4 @@ main { padding-bottom: calc(var(--tb-h) + 34px); }
 .n em.lvn { color: #E9C46A; font-weight: 650; }
 .n em { white-space: normal; overflow: visible; }
 
+.card.dev { border: 1px dashed rgba(249,199,79,.45); }
