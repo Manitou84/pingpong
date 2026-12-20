@@ -366,13 +366,6 @@ function livello(id) {
 }
 const lvBadge = id => { const L = livello(id); return `<span class="lv t${L.n <= 3 ? 1 : L.n <= 6 ? 2 : 3}">Lv ${L.n}</span>`; };
 
-// pagine con pulsanti d'azione: il contenuto sta in alto, i pulsanti in fondo, appena sopra la barra a pillola
-function mostra(h) {
-  const i = h.indexOf('<div class="azioni">'), app = $("#app");
-  app.classList.toggle("con-azioni", i >= 0);
-  app.innerHTML = i >= 0 ? `<div class="corpo">${h.slice(0, i)}</div>${h.slice(i)}` : h;
-}
-
 function draw() {
   tabsBar();
   const D = S.data, P = D.players, g = D.group;
@@ -413,10 +406,10 @@ function draw() {
     else h = top("Partita", "", "Partite") + `<div class="card">${matchRow(m)}
         <p class="hint" style="margin:10px 0 0">${pend ? `In attesa di conferma: ${mancano(m.conferme, m)}.` : "Confermata da tutti e due: conta in classifica."} Registrata da ${esc(D.name(m.created_by))}.</p>
         ${m.proposta ? propostaBox(m, D.toFix.includes(m)) : ""}</div>
-      <div class="azioni">${puoConf ? `<div class="btns" style="margin:0 14px"><button class="btn ok" data-ok="${m.id}">Confermo</button><button class="btn no" data-ko="${m.id}">Non è andata così</button></div>` : ""}
+      ${puoConf ? `<div class="btns" style="margin:0 14px"><button class="btn ok" data-ok="${m.id}">Confermo</button><button class="btn no" data-ko="${m.id}">Non è andata così</button></div>` : ""}
       ${puoCorr ? `<button class="btn wide" id="m-edit">${m.proposta ? "Cambia la correzione" : "Correggi"}</button>` : ""}
       ${puoDel ? `<button class="btn danger wide" data-del="${m.id}">Elimina</button>` : ""}
-      ${!puoCorr && !puoDel ? `<p class="hint" style="text-align:center">La possono correggere solo i due giocatori o l'amministratore.</p>` : ""}</div>`;
+      ${!puoCorr && !puoDel ? `<p class="hint" style="text-align:center">La possono correggere solo i due giocatori o l'amministratore.</p>` : ""}`;
   } else if (S.tab === "partite") {
     const mine = D.toConfirm, pend = D.matches.filter(m => m.status === "pending" && !mine.includes(m)), conf = D.matches.filter(m => m.status === "confirmed").reverse();
     h = top("Partite", g.name) + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
@@ -432,7 +425,7 @@ function draw() {
       <label class="f"><span>Partite al meglio dei</span><div class="seg" id="t-bo">${[1, 3, 5, 7].map(n => `<button type="button" data-bo="${n}" class="${n === setMemo() ? "on" : ""}">${n} set</button>`).join("")}</div></label>
       <h3 style="margin-top:14px">Chi inviti</h3>${D.ranking.map(p => `<label class="chk"><input type="checkbox" value="${p.id}" checked>${av(p, 30)}<span>${esc(p.name)}${p.id === uid() ? " (tu)" : ""}</span></label>`).join("")}
       <p class="hint">Gli invitati entrano nel torneo solo se confermano (tu, se ti inviti, sei già dentro). Quando hanno risposto, avvii il torneo con chi ha detto sì. Nell'eliminazione diretta il tabellone si fa all'avvio, in base alla classifica: i più forti si incontrano il più tardi possibile.</p><p class="err" id="t-err"></p></div>
-      <div class="azioni"><button class="btn pri wide" id="t-go">Crea e manda gli inviti</button></div>`;
+      <button class="btn pri wide" id="t-go">Crea e manda gli inviti</button>`;
   } else if (S.tab === "tornei" && S.sub && (D.tournaments.find(x => x.id === S.sub) || {}).status === "iscrizioni") {   // iscrizioni aperte
     const t = D.tournaments.find(x => x.id === S.sub), isc = t.iscritti || [], rif = t.rifiutati || [], capo = D.isAdmin || t.created_by === uid();
     const stato = p => isc.includes(p) ? `<span class="badge ok">partecipa</span>` : rif.includes(p) ? `<span class="badge no">non partecipa</span>` : `<span class="badge">in attesa</span>`;
@@ -441,8 +434,8 @@ function draw() {
       ${t.players.includes(uid()) ? `<div class="card"><h3>${isc.includes(uid()) ? "Partecipi" : rif.includes(uid()) ? "Hai detto di no" : "Sei invitato"}</h3><div class="btns">
         ${isc.includes(uid()) ? "" : `<button class="btn ok" data-tsi="${t.id}">Partecipo</button>`}${rif.includes(uid()) ? "" : `<button class="btn no" data-tno="${t.id}">${isc.includes(uid()) ? "Non partecipo più" : "No grazie"}</button>`}</div></div>` : ""}
       <div class="card"><h3>Invitati (${isc.length} su ${t.players.length} confermati)</h3>${t.players.map(p => `<div class="row">${av(P[p] || { name: D.name(p), color: "#888" })}<span class="n"><b>${esc(D.name(p))}${p === uid() ? " (tu)" : ""}</b></span>${stato(p)}</div>`).join("")}</div>
-      <div class="azioni">${capo ? `<button class="btn pri wide" id="t-avvia" ${isc.length < 2 ? "disabled" : ""}>${isc.length < 2 ? "Servono almeno 2 iscritti per avviarlo" : `Avvia il torneo con ${isc.length} giocatori`}</button>
-        <button class="btn danger wide" id="t-del">Elimina torneo</button>` : `<p class="hint" style="text-align:center">Lo avvia ${esc(D.name(t.created_by))} quando hanno risposto tutti.</p>`}</div>`;
+      ${capo ? `<button class="btn pri wide" id="t-avvia" ${isc.length < 2 ? "disabled" : ""}>${isc.length < 2 ? "Servono almeno 2 iscritti per avviarlo" : `Avvia il torneo con ${isc.length} giocatori`}</button>
+        <button class="btn danger wide" id="t-del">Elimina torneo</button>` : `<p class="hint" style="text-align:center">Lo avvia ${esc(D.name(t.created_by))} quando hanno risposto tutti.</p>`}`;
   } else if (S.tab === "tornei" && S.sub) {
     const t = D.tournaments.find(x => x.id === S.sub); if (!t) { S.sub = null; return draw(); }
     const st = tourState(t);
@@ -465,7 +458,7 @@ function draw() {
             return `<div class="m2 ${canPlay ? "tap" : ""}" ${canPlay ? `data-play="${m.a}|${m.b}|${m.key}"` : ""}>${pl(m, m.a, m.win && m.win === m.a)}${pl(m, m.b, m.win && m.win === m.b)}${m.pend ? `<span class="pend">risultato da confermare</span>` : canPlay ? `<span class="pend">tocca per segnare il risultato</span>` : ""}</div>`; }).join("")}</div>
           ${bye.length ? `<p class="hint" style="margin:8px 0 0">Passa${bye.length > 1 ? "no" : ""} direttamente al turno dopo: ${bye.map(m => esc(D.name(m.a || m.b))).join(", ")}</p>` : ""}</div>`; }).join("");
     }
-    if (D.isAdmin || t.created_by === uid()) h += `<div class="azioni"><div class="card"><div class="btns">${t.status !== "concluso" ? `<button class="btn" id="t-close">Segna come concluso</button>` : `<button class="btn" id="t-open">Riapri</button>`}<button class="btn danger" id="t-del">Elimina torneo</button></div></div></div>`;
+    if (D.isAdmin || t.created_by === uid()) h += `<div class="card"><div class="btns">${t.status !== "concluso" ? `<button class="btn" id="t-close">Segna come concluso</button>` : `<button class="btn" id="t-open">Riapri</button>`}<button class="btn danger" id="t-del">Elimina torneo</button></div></div>`;
   } else if (S.tab === "tornei") {
     h = top("Tornei", g.name) + (D.invitiT.length ? `<div class="card"><h3>Ti hanno invitato</h3>${D.invitiT.map(t => `<div class="match"><div class="l1 tap" data-t="${t.id}"><span><b>${esc(t.name)}</b></span><b class="chev">›</b></div>
         <div class="l2"><span>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · invito di ${esc(D.name(t.created_by))}</span></div>
@@ -487,10 +480,10 @@ function draw() {
     const m = D.members.find(x => x.user_id === S.sub.slice(2) && x.status === "approved"); if (!m) { S.sub = "giocatori"; return draw(); }
     const p = P[m.user_id] || { w: 0, l: 0, elo: 1200 };
     h = top(m.display_name, "", "Giocatori") + `<div class="card"><div class="row">${av(P[m.user_id])}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "amministratore" : "giocatore"} · ${p.elo} punti · ${p.w} V · ${p.l} P</em></span></div></div>
-      <div class="azioni"><button class="btn wide" id="g-stat" data-stat="${m.user_id}">Vedi le statistiche</button>
+      <button class="btn wide" id="g-stat" data-stat="${m.user_id}">Vedi le statistiche</button>
       ${D.isAdmin && m.user_id !== uid() ? `<button class="btn wide" data-pw="${m.user_id}">Codice per una nuova password</button>
         <button class="btn wide" data-adm="${m.user_id}|${m.role === "admin" ? "player" : "admin"}">${m.role === "admin" ? "Togli da amministratore" : "Rendi amministratore"}</button>
-        <button class="btn danger wide" data-rem="${m.user_id}">Togli dal gruppo</button>` : ""}</div>`;
+        <button class="btn danger wide" data-rem="${m.user_id}">Togli dal gruppo</button>` : ""}`;
   } else if (S.tab === "gruppo") {
     const me = D.members.find(m => m.user_id === uid()), nG = D.members.filter(m => m.status === "approved").length;
     h = top("Gruppo", D.isAdmin ? "Sei l'amministratore" : g.name);
@@ -516,7 +509,7 @@ function draw() {
     h += `${S.groups.length > 1 ? `<div class="card"><h3>I tuoi gruppi</h3>${S.groups.map(x => `<div class="row tap" data-grp="${x.group_id}"><span class="n"><b>${esc(x.name)}</b><em>${x.role === "admin" ? "amministratore" : "giocatore"}</em></span>${x.group_id === g.id ? `<span class="badge">aperto</span>` : ""}</div>`).join("")}</div>` : ""}
       ${D.isAdmin ? `<button class="btn wide" id="g-newgrp">Crea un altro gruppo</button>` : ""}<button class="btn danger wide" id="g-out">Esci da questo telefono</button>`;
   }
-  mostra(h);
+  $("#app").innerHTML = h;
   bind();
 }
 function matchRow(m, extra, tap) {
@@ -557,7 +550,7 @@ function newMatchForm(pre) {
     <div id="m-win" class="sets" ${soloV ? "" : "hidden"}><span>Vince</span><button type="button" class="btn ${soloV && E.winner === E.p1 ? "pri" : ""}" data-w="a">Sinistra</button><button type="button" class="btn ${soloV && E.winner === E.p2 ? "pri" : ""}" data-w="b">Destra</button></div>
     <label class="f"><span>Giorno</span><input type="date" id="m-d" value="${E ? E.played_on : todayIso()}"></label>
     <p class="hint" id="m-hint">${E ? "Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'hanno confermata tutti e due i giocatori; fino ad allora resta il risultato di prima. I giocatori non si cambiano." : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata tutti e due i giocatori.`}</p><p class="err" id="m-err"></p></div>
-    <div class="azioni"><button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}">${E ? "Salva correzione" : "Salva partita"}</button></div>`;
+    <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}">${E ? "Salva correzione" : "Salva partita"}</button>`;
 }
 
 function credMsg(c, g) {
@@ -623,7 +616,7 @@ function bind() {
     catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
   };
   $$("[data-play]").forEach(r => r.onclick = () => { const [a, b, key] = r.dataset.play.split("|");
-    mostra(`<div class="top"><button class="back" id="back">‹ Torneo</button><h1>Risultato</h1></div>` + newMatchForm({ a, b, tour: S.sub, key })); bind(); });
+    $("#app").innerHTML = `<div class="top"><button class="back" id="back">‹ Torneo</button><h1>Risultato</h1></div>` + newMatchForm({ a, b, tour: S.sub, key }); bind(); });
   $$("[data-t]").forEach(r => r.onclick = () => { S.sub = r.dataset.t; draw(); scrollTo(0, 0); });
   if ($("#t-new")) $("#t-new").onclick = () => { S.sub = "new"; draw(); };
   if ($("#t-k")) $$("#t-k button").forEach(b => b.onclick = () => $$("#t-k button").forEach(x => x.classList.toggle("on", x === b)));
