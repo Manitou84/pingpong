@@ -317,7 +317,8 @@ function tourState(t) {
   let cur = (t.bracket && t.bracket.r0 || []).map(x => ({ a: x[0], b: x[1] }));
   for (let r = 0; cur.length; r++) {
     cur.forEach((m, i) => { m.key = `r${r}m${i}`; const mm = ms.find(x => x.round_key === m.key);
-      if (m.a && !m.b) m.win = m.a; else if (m.b && !m.a) m.win = m.b; else if (mm) { m.win = mm.winner; m.match = mm; }
+      // turno libero solo se l'avversario manca davvero (non se deve ancora uscire dal turno prima)
+      if (!m.wait && m.a && !m.b) m.win = m.a; else if (!m.wait && m.b && !m.a) m.win = m.b; else if (mm && m.a && m.b) { m.win = mm.winner; m.match = mm; }
       if (!m.win && S.data.matches.some(x => x.tournament_id === t.id && x.round_key === m.key && x.status === "pending")) m.pend = true; });
     rounds.push(cur);
     if (cur.length === 1) break;
@@ -430,11 +431,16 @@ function draw() {
         ${st.open.length ? `<div class="card"><h3>Da giocare</h3>${st.open.map(o => `<div class="row tap" data-play="${o.a}|${o.b}|${o.key}"><span class="n"><b>${esc(D.name(o.a))} – ${esc(D.name(o.b))}</b></span><span class="badge">Segna</span></div>`).join("")}</div>` : ""}`;
     } else {
       const names = ["Finale", "Semifinali", "Quarti", "Ottavi", "Sedicesimi"];
-      h += `<div class="card"><h3>Tabellone</h3><div class="br">${st.rounds.map((rd, r) => `<div class="rd"><b>${names[st.rounds.length - 1 - r] || "Turno " + (r + 1)}</b>${rd.map(m => {
-        const pl = (id, w) => `<div class="${w ? "w" : ""}"><span>${id ? esc(D.name(id)) : (m.wait ? "…" : "turno libero")}</span><span>${m.match && m.match.sets.length ? (id === m.match.p1 ? m.match.sets.filter(([x, y]) => x > y).length : m.match.sets.filter(([x, y]) => y > x).length) : ""}</span></div>`;
-        const canPlay = m.a && m.b && !m.win && !m.wait && !m.pend;
-        return `<div class="m2 ${canPlay ? "tap" : ""}" ${canPlay ? `data-play="${m.a}|${m.b}|${m.key}"` : ""}>${pl(m.a, m.win && m.win === m.a)}${pl(m.b, m.win && m.win === m.b)}${m.pend ? `<span class="pend">risultato da confermare</span>` : ""}</div>`; }).join("")}</div>`).join("")}</div>
-        ${st.open.length ? `<p class="hint" style="margin-top:10px">Tocca una partita tratteggiata per segnare il risultato.</p>` : ""}</div>`;
+      // ogni turno nella sua bolla (Ottavi, Quarti, Semifinali, Finale), una sotto l'altra: si adatta alle partite che contiene
+      h += st.rounds.map((rd, r) => {
+        const bye = rd.filter(m => !m.wait && !(m.a && m.b) && (m.a || m.b)), vere = rd.filter(m => !bye.includes(m));
+        const nome = names[st.rounds.length - 1 - r] || "Turno " + (r + 1), fin = r === st.rounds.length - 1;
+        const fatte = vere.filter(m => m.win).length;
+        const pl = (m, id, w) => `<div class="${w ? "w" : ""}"><span>${id ? esc(D.name(id)) : "da decidere"}</span><span>${m.match && m.match.sets.length ? (id === m.match.p1 ? m.match.sets.filter(([x, y]) => x > y).length : m.match.sets.filter(([x, y]) => y > x).length) : ""}</span></div>`;
+        return `<div class="card turno${fin ? " finale" : ""}"><h3>${fin ? "🏆 " : ""}${nome}<small>${vere.length ? `${fatte} su ${vere.length} ${vere.length === 1 ? "giocata" : "giocate"}` : ""}</small></h3>
+          <div class="rd">${vere.map(m => { const canPlay = m.a && m.b && !m.win && !m.wait && !m.pend;
+            return `<div class="m2 ${canPlay ? "tap" : ""}" ${canPlay ? `data-play="${m.a}|${m.b}|${m.key}"` : ""}>${pl(m, m.a, m.win && m.win === m.a)}${pl(m, m.b, m.win && m.win === m.b)}${m.pend ? `<span class="pend">risultato da confermare</span>` : canPlay ? `<span class="pend">tocca per segnare il risultato</span>` : ""}</div>`; }).join("")}</div>
+          ${bye.length ? `<p class="hint" style="margin:8px 0 0">Passa${bye.length > 1 ? "no" : ""} direttamente al turno dopo: ${bye.map(m => esc(D.name(m.a || m.b))).join(", ")}</p>` : ""}</div>`; }).join("");
     }
     if (D.isAdmin || t.created_by === uid()) h += `<div class="card"><div class="btns">${t.status !== "concluso" ? `<button class="btn" id="t-close">Segna come concluso</button>` : `<button class="btn" id="t-open">Riapri</button>`}<button class="btn danger" id="t-del">Elimina torneo</button></div></div>`;
   } else if (S.tab === "tornei") {
