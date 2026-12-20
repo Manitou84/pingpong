@@ -65,3 +65,4 @@ table.st td { padding: 7px 4px; border-top: 1px solid var(--line); text-align: r
 .btn.fid svg { flex: none; }
 .fid-big { width: 96px; height: 96px; margin: 0 auto; border-radius: 26px; background: var(--card); color: var(--acc); display: grid; place-items: center; }
 .fid-big svg { width: 54px; height: 54px; }
+.btn.fid.pri { background: var(--acc); color: var(--accText); box-shadow: none; }
