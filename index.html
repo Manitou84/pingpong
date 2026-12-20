@@ -10,6 +10,14 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <style>html,body{background:#0B1120;margin:0}</style>
+<script>
+/* tema scelto su questo telefono, subito (prima dell'app), così non lampeggia */
+(function () { try {
+  var t = localStorage.getItem("pp-tema") || "oro", m = localStorage.getItem("pp-luce") || "auto", h = document.documentElement;
+  var l = m === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "scuro" : "chiaro") : m;
+  h.setAttribute("data-tema", t); h.setAttribute("data-luce", l);
+} catch (e) { } })();
+</script>
 </head><body>
 <main id="app"></main>
 <nav id="tabs" hidden></nav>

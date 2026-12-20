@@ -6,7 +6,7 @@
 "use strict";
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
-const VERSIONE = 3;
+const VERSIONE = 4;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -253,6 +253,21 @@ function viewLogin(mode) {
 function viewLoginScegli(u) { const keep = LINK; window.__u = u; viewLogin("scegli"); $("#l-u").value = u; $$("#app input[disabled]")[0].value = u; }
 
 /* ---------- caricamento dati ---------- */
+/* ---------- aspetto: tema colore e chiaro/scuro (salvati su questo telefono) ---------- */
+const TEMI = [["oro", "Oro", "#F9C74F"], ["fuoco", "Fuoco", "#FF7A1A"], ["rubino", "Rubino", "#FF3B5C"], ["fucsia", "Fucsia", "#FF4FD8"],
+  ["viola", "Viola", "#A35BFF"], ["oceano", "Oceano", "#1FB6FF"], ["smeraldo", "Smeraldo", "#22D37E"], ["lime", "Lime", "#B6F23A"]];
+const leggiAspetto = () => { let t = "oro", m = "auto"; try { t = localStorage.getItem("pp-tema") || t; m = localStorage.getItem("pp-luce") || m; } catch (e) { } return { t: TEMI.some(x => x[0] === t) ? t : "oro", m }; };
+const scuroIphone = matchMedia("(prefers-color-scheme: dark)");
+function applicaAspetto() {
+  const { t, m } = leggiAspetto(), h = document.documentElement;
+  h.dataset.tema = t; h.dataset.luce = m === "auto" ? (scuroIphone.matches ? "scuro" : "chiaro") : m;
+  h.style.background = "";
+  requestAnimationFrame(() => {   // la barra di stato dell'iPhone prende il colore dello sfondo
+    const bg = getComputedStyle(document.body).backgroundColor, mt = document.querySelector('meta[name="theme-color"]'); if (mt && bg) mt.content = bg; });
+}
+applicaAspetto();
+try { scuroIphone.addEventListener("change", applicaAspetto); } catch (e) { scuroIphone.addListener && scuroIphone.addListener(applicaAspetto); }
+
 /* ---------- modalità sviluppatore ----------
    pp-dev in questo telefono: "1" = versione in sviluppo, "0" = lo sviluppatore prova la versione degli altri.
    Restituisce true se serve ricaricare la pagina per passare all'altra versione. */
@@ -585,11 +600,14 @@ function draw() {
     // per tutti: giocatori (sottomenu), il tuo nome, Face ID
     h += `<div class="card menu"><div class="row tap" data-gsub="giocatori"><span class="n"><b>Statistiche giocatori</b><em>${nG} nel gruppo</em></span><b class="chev">›</b></div>
         ${D.isAdmin ? `<div class="row tap" data-gsub="inviti"><span class="n"><b>Inviti in attesa</b><em>${D.invites.length ? D.invites.length + (D.invites.length === 1 ? " invito" : " inviti") : "nessuno"}</em></span><b class="chev">›</b></div>` : ""}</div>
-      <div class="card"><h3>Il tuo profilo</h3><div class="row" style="border:0;padding-top:0">${av(P[uid()], 56)}<span class="n"><b>${esc(me ? me.display_name : "")}</b><em>${me && me.avatar && window.AVATARS && AVATARS[me.avatar] ? `La tua mossa: <b style="display:inline;color:var(--acc)">${esc(AVATARS[me.avatar].n)}</b>` : "Nessuna immagine scelta"}</em></span>
+      <div class="card"><h3>Il tuo profilo</h3><div class="row" style="border:0;padding-top:0">${av(P[uid()], 56)}<span class="n"><b>${esc(me ? me.display_name : "")}</b><em>${me && me.avatar && window.AVATARS && AVATARS[me.avatar] ? `La tua mossa: <b style="display:inline;color:var(--accInk)">${esc(AVATARS[me.avatar].n)}</b>` : "Nessuna immagine scelta"}</em></span>
           <button class="btn sm" id="g-prof">${S.profilo ? "Fatto" : "Modifica"}</button></div>
         ${S.profilo ? `<p class="hint" style="margin:2px 0 8px">Scegli l'immagine che vedono gli altri:</p><div class="avs">${Object.entries(window.AVATARS || {}).map(([k, a]) => `<button type="button" class="${me && me.avatar === k ? "on" : ""}" data-avatar="${k}" title="${esc(a.n)}" aria-label="${esc(a.n)}">${a.svg}</button>`).join("")}
           <button type="button" class="ini ${me && !me.avatar ? "on" : ""}" data-avatar="" aria-label="Iniziale"><span style="background:${(P[uid()] || {}).color || "#555"}">${esc(initials(me ? me.display_name : "?"))}</span></button></div>
         <label class="f" style="margin-top:12px"><span>Il tuo nome</span><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva il nome</button>` : ""}</div>
+      <div class="card"><h3>Aspetto</h3><div class="temi">${TEMI.map(([k, n, c]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="background:radial-gradient(circle at 32% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 55%, color-mix(in srgb, ${c} 70%, #000))"></i>${n}</button>`).join("")}</div>
+        <div class="seg" id="g-luce">${[["auto", "Automatico"], ["scuro", "Scuro"], ["chiaro", "Chiaro"]].map(([k, n]) => `<button type="button" data-lu="${k}" class="${leggiAspetto().m === k ? "on" : ""}">${n}</button>`).join("")}</div>
+        <p class="hint" style="margin:8px 0 0">Automatico segue l'aspetto chiaro o scuro scelto sull'iPhone. Vale solo su questo telefono.</p></div>
       ${FID.ok ? `<div class="card" id="g-fid"><h3>${FID.nome()}</h3>${FID.attivo()
         ? `<p class="hint">Attivo su questo iPhone.${FID.forte() ? " La sessione è cifrata e si apre solo con il tuo volto." : " Face ID fa da serratura dell'app."} Se lasci l'app in sottofondo per più di un minuto, al ritorno chiede di nuovo ${FID.nome()}.</p><button class="btn" id="g-fid-off">Togli ${FID.nome()} da questo iPhone</button>`
         : `<p class="hint">Entra guardando l'iPhone, senza scrivere la password. Vale solo per questo telefono.</p><button class="btn pri" id="g-fid-on">Attiva ${FID.nome()}</button>`}<p class="err" id="g-fid-err"></p></div>` : ""}`;
@@ -790,6 +808,8 @@ function bind() {
     catch (e) { $("#dev-err").textContent = e.message; }
   };
   if ($("#dev-vista")) $("#dev-vista").onclick = () => { try { localStorage.setItem("pp-dev", (window.PP_BASE || "./") === "./" ? "0" : "1"); } catch (e) { } location.reload(); };
+  $$("[data-tm]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-tema", b.dataset.tm); } catch (e) { } applicaAspetto(); draw(); });
+  $$("[data-lu]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-luce", b.dataset.lu); } catch (e) { } applicaAspetto(); draw(); });
   if ($("#g-prof")) $("#g-prof").onclick = () => { S.profilo = !S.profilo; draw(); };
   $$("[data-avatar]").forEach(b => b.onclick = () => act(() => rpc("pp_set_avatar", { a: b.dataset.avatar || null }), "Immagine salvata"));
   if ($("#g-me-s")) $("#g-me-s").onclick = () => act(() => rpc("pp_rename_me", { g: g.id, my_name: $("#g-me").value }), "Nome salvato");
