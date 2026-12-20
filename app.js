@@ -289,6 +289,9 @@ function computeStats() {
     D.mine = { dal, ranking: Object.values(Q).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l)) };
   }
   D.toConfirm = D.matches.filter(m => m.status === "pending" && m.created_by !== uid() && [m.p1, m.p2].includes(uid()));
+  // correzioni proposte da altri su partite già confermate: le confermo io se sono uno dei due giocatori
+  D.toFix = D.matches.filter(m => m.proposta && m.status === "confirmed" && m.proposta_da !== uid() && [m.p1, m.p2].includes(uid()));
+  D.daFare = D.toConfirm.length + D.toFix.length;
   D.isAdmin = (D.members.find(m => m.user_id === uid()) || {}).role === "admin";
 }
 
@@ -337,7 +340,7 @@ const ICONS = { classifica: '<path d="M8 21V10M16 21V4M4 21v-6M12 21v-8M20 21v-3
   nuova: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', tornei: '<path d="M8 4h8v4a4 4 0 0 1-8 0zM6 5H4v1a3 3 0 0 0 3 3M18 5h2v1a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/>',
   gruppo: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-4-5.6"/>' };
 function tabsBar() {
-  const D = S.data, n = { partite: D.toConfirm.length };
+  const D = S.data, n = { partite: D.daFare };
   $("#tabs").hidden = false;
   $("#tabs").innerHTML = [["classifica", "Classifica"], ["partite", "Partite"], ["nuova", "+ Partita"], ["tornei", "Tornei"], ["gruppo", "Gruppo"]].map(([k, l]) =>
     `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
@@ -370,24 +373,30 @@ function draw() {
         <p class="hint" style="margin:6px 18px 0">${mia ? `Conta solo le partite dal ${dlab(D.mine.dal)}, da quando fai parte del gruppo.` : "Conta tutte le partite del gruppo."}</p>` : "") +
       `<div class="card">${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)}</b><em>${p.w} V · ${p.l} P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
         <span class="pts">${p.elo}${p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</span></div>`).join("")}</div>
-      ${D.toConfirm.length ? `<button class="btn pri wide" id="go-conf">${D.toConfirm.length === 1 ? "1 partita da confermare" : D.toConfirm.length + " partite da confermare"}</button>` : ""}
+      ${D.daFare ? `<button class="btn pri wide" id="go-conf">${D.daFare === 1 ? (D.toFix.length ? "1 correzione da confermare" : "1 partita da confermare") : D.daFare + " cose da confermare"}</button>` : ""}
       <div class="card"><h3>Ultime partite</h3>${matchList(D.matches.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
       <p class="hint" style="text-align:center">Il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te.</p>`;
   } else if (S.tab === "partite" && S.sub) {   // dettaglio di una partita, oppure la sua correzione
     const edit = S.sub.startsWith("edit:"), m = D.matches.find(x => x.id === (edit ? S.sub.slice(5) : S.sub));
     if (!m) { S.sub = null; return draw(); }
-    const own = m.created_by === uid() && m.status !== "confirmed", puo = D.isAdmin || own;
-    if (edit && puo) h = top("Correggi", "", "Partita") + newMatchForm({ a: m.p1, b: m.p2, tour: m.tournament_id, edit: m });
+    const gioca = [m.p1, m.p2].includes(uid()), pend = m.status === "pending";
+    const puoCorr = D.isAdmin || (pend ? m.created_by === uid() : gioca), puoDel = D.isAdmin || (pend && m.created_by === uid());
+    const puoConf = pend && m.created_by !== uid() && (gioca || D.isAdmin);
+    if (edit && puoCorr) h = top("Correggi", "", "Partita") + newMatchForm({ a: m.p1, b: m.p2, tour: m.tournament_id, edit: m });
     else h = top("Partita", "", "Partite") + `<div class="card">${matchRow(m)}
-        <p class="hint" style="margin:10px 0 0">${m.status === "pending" ? "In attesa di conferma." : "Confermata: conta in classifica."} Registrata da ${esc(D.name(m.created_by))}.</p></div>
-      ${D.isAdmin && m.status === "pending" ? `<button class="btn ok wide" data-ok="${m.id}">Conferma</button>` : ""}
-      ${puo ? `<button class="btn wide" id="m-edit">Correggi</button><button class="btn danger wide" data-del="${m.id}">Elimina</button>` : `<p class="hint" style="text-align:center">Solo l'amministratore può correggerla o eliminarla.</p>`}`;
+        <p class="hint" style="margin:10px 0 0">${pend ? `In attesa di conferma${m.created_by === uid() ? " dell'avversario" : ""}.` : "Confermata: conta in classifica."} Registrata da ${esc(D.name(m.created_by))}.</p>
+        ${m.proposta ? propostaBox(m, D.toFix.includes(m)) : ""}</div>
+      ${puoConf ? `<div class="btns" style="margin:0 14px"><button class="btn ok" data-ok="${m.id}">Confermo</button><button class="btn no" data-ko="${m.id}">Non è andata così</button></div>` : ""}
+      ${puoCorr ? `<button class="btn wide" id="m-edit">${m.proposta ? "Cambia la correzione" : "Correggi"}</button>` : ""}
+      ${puoDel ? `<button class="btn danger wide" data-del="${m.id}">Elimina</button>` : ""}
+      ${!puoCorr && !puoDel ? `<p class="hint" style="text-align:center">La possono correggere solo i due giocatori o l'amministratore.</p>` : ""}`;
   } else if (S.tab === "partite") {
     const mine = D.toConfirm, pend = D.matches.filter(m => m.status === "pending" && !mine.includes(m)), conf = D.matches.filter(m => m.status === "confirmed").reverse();
-    h = top("Partite", g.name) + (mine.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}</div>` : "") +
+    h = top("Partite", g.name) + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
+      ${D.toFix.map(m => matchRow(m, propostaBox(m, true))).join("")}</div>` : "") +
       (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, "", D.isAdmin || m.created_by === uid())).join("")}</div>` : "") +
-      `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, "", D.isAdmin)).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>` +
-      (D.isAdmin || pend.some(m => m.created_by === uid()) ? `<p class="hint" style="text-align:center">Tocca una partita per correggerla o eliminarla.</p>` : "");
+      `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, "", D.isAdmin || [m.p1, m.p2].includes(uid()))).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>` +
+      `<p class="hint" style="text-align:center">Tocca una tua partita per correggerla: la correzione vale quando l'altro giocatore la conferma.</p>`;
   } else if (S.tab === "nuova") {
     h = top("Nuova partita", g.name) + newMatchForm();
   } else if (S.tab === "tornei" && S.sub === "new") {
@@ -451,7 +460,15 @@ function matchRow(m, extra, tap) {
   const D = S.data, a = D.name(m.p1), b = D.name(m.p2), sa = m.sets.filter(([x, y]) => x > y).length, sb = m.sets.length - sa;
   const t = m.tournament_id && D.tournaments.find(x => x.id === m.tournament_id);
   return `<div class="match${tap ? " tap" : ""}"${tap ? ` data-mid="${m.id}"` : ""}><div class="l1"><span><span class="${m.winner === m.p1 ? "w" : ""}">${esc(a)}</span> ${m.sets.length ? `${sa}–${sb}` : "–"} <span class="${m.winner === m.p2 ? "w" : ""}">${esc(b)}</span></span><span style="color:var(--muted);font-size:13px">${m.sets.length ? m.sets.map(([x, y]) => `${x}-${y}`).join(" · ") : "senza punteggio"}</span></div>
-    <div class="l2"><span>${dlab(m.played_on)}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${extra || ""}</div>`;
+    <div class="l2"><span>${dlab(m.played_on)}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : m.proposta ? "correzione in attesa" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${extra || ""}</div>`;
+}
+// riquadro della correzione proposta (con i pulsanti se tocca a me rispondere)
+function propostaBox(m, rispondo) {
+  const D = S.data, P = m.proposta, st = P.sets || [], sa = st.filter(([x, y]) => x > y).length;
+  const ris = st.length ? `${sa}–${st.length - sa} (${st.map(([x, y]) => `${x}-${y}`).join(" · ")})` : `vince ${esc(D.name(P.winner))}`;
+  return `<div class="prop"><b>Correzione proposta da ${esc(D.name(m.proposta_da))}</b><span>${ris}${P.played_on !== m.played_on ? " · " + dlab(P.played_on) : ""}</span>
+    ${rispondo ? `<div class="btns"><button class="btn ok sm" data-cok="${m.id}">Confermo la correzione</button><button class="btn no sm" data-cko="${m.id}">Rifiuto</button></div>`
+      : `<em>${m.proposta_da === uid() ? "Aspetta la conferma dell'altro giocatore." : "Aspetta la conferma di uno dei due giocatori."}</em>`}</div>`;
 }
 const matchList = ms => ms.length ? ms.map(m => matchRow(m)).join("") : `<p class="empty">Ancora nessuna partita.</p>`;
 function newMatchForm(pre) {
@@ -466,7 +483,7 @@ function newMatchForm(pre) {
     <div id="m-sets" ${soloV ? "hidden" : ""}>${Array.from({ length: bo }, (_, i) => `<div class="sets"><span>Set ${i + 1}</span><input inputmode="numeric" pattern="[0-9]*" data-s="${i}a" value="${sv(i, 0)}"><input inputmode="numeric" pattern="[0-9]*" data-s="${i}b" value="${sv(i, 1)}"></div>`).join("")}</div>
     <div id="m-win" class="sets" ${soloV ? "" : "hidden"}><span>Vince</span><button type="button" class="btn ${soloV && E.winner === E.p1 ? "pri" : ""}" data-w="a">Sinistra</button><button type="button" class="btn ${soloV && E.winner === E.p2 ? "pri" : ""}" data-w="b">Destra</button></div>
     <label class="f"><span>Giorno</span><input type="date" id="m-d" value="${E ? E.played_on : todayIso()}"></label>
-    <p class="hint" id="m-hint">${E ? "Correggi i set, chi ha vinto o il giorno. I giocatori non si cambiano: se sono sbagliati, elimina la partita e registrala di nuovo." : `Al meglio dei ${bo}: lascia vuoti i set non giocati. L'avversario riceve la richiesta di conferma.`}</p><p class="err" id="m-err"></p></div>
+    <p class="hint" id="m-hint">${E ? "Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'altro giocatore la conferma; fino ad allora resta il risultato di prima. I giocatori non si cambiano." : `Al meglio dei ${bo}: lascia vuoti i set non giocati. L'avversario riceve la richiesta di conferma.`}</p><p class="err" id="m-err"></p></div>
     <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}">${E ? "Salva correzione" : "Salva partita"}</button>`;
 }
 
@@ -491,6 +508,8 @@ function bind() {
   $$("[data-ok]").forEach(b => b.onclick = () => act(() => rpc("pp_confirm_match", { mid: b.dataset.ok, ok: true }), "Partita confermata"));
   $$("[data-ko]").forEach(b => b.onclick = () => { if (confirm("Rifiutare questo risultato? Chi l'ha inserito potrà segnarlo di nuovo.")) act(() => rpc("pp_confirm_match", { mid: b.dataset.ko, ok: false }), "Risultato rifiutato"); });
   $$("[data-del]").forEach(b => b.onclick = () => { if (confirm("Eliminare questa partita?")) { S.sub = null; act(() => rpc("pp_delete_match", { mid: b.dataset.del }), "Partita eliminata"); } });
+  $$("[data-cok]").forEach(b => b.onclick = () => act(() => rpc("pp_rispondi_correzione", { mid: b.dataset.cok, ok: true }), "Correzione confermata"));
+  $$("[data-cko]").forEach(b => b.onclick = () => { if (confirm("Rifiutare la correzione? Resta il risultato di prima.")) act(() => rpc("pp_rispondi_correzione", { mid: b.dataset.cko, ok: false }), "Correzione rifiutata"); });
   $$("[data-mid]").forEach(r => r.onclick = () => { S.tab = "partite"; S.sub = r.dataset.mid; draw(); scrollTo(0, 0); });
   if ($("#m-edit")) $("#m-edit").onclick = () => { S.sub = "edit:" + S.sub; draw(); scrollTo(0, 0); };
   if ($("#m-mode")) {
@@ -513,7 +532,8 @@ function bind() {
     $("#m-go").disabled = true;
     if ($("#m-go").dataset.edit) {
       const mid = $("#m-go").dataset.edit;
-      try { await rpc("pp_update_match", { mid, s: sets, day: $("#m-d").value || todayIso(), win }); toast("Partita corretta"); await loadData(); S.sub = mid; draw(); }
+      try { const r = await rpc("pp_update_match", { mid, s: sets, day: $("#m-d").value || todayIso(), win });
+        toast(r === "proposta" ? "Correzione inviata: aspetta la conferma" : "Partita corretta: aspetta la conferma"); await loadData(); S.sub = mid; draw(); }
       catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
       return;
     }
