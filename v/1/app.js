@@ -173,7 +173,7 @@ function viewLogin(mode) {
       <p class="err" id="l-err"></p><button class="btn ${conFid ? "" : "pri"}" style="width:100%" id="l-go">Entra</button></div>
     <button class="btn wide" id="l-primo">Primo accesso: ho un codice</button><button class="btn wide" id="l-pw" style="background:none;color:var(--muted)">Password dimenticata: ho un codice</button>`;
   else if (mode === "primo") $("#app").innerHTML = hero("Primo accesso", "Inserisci il nome utente e il codice che ti ha mandato l'amministratore.") + `<div class="card">${uField}
-      <label class="f"><span>Codice</span><input id="l-c" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH" value="${val("c")}"></label>
+      <label class="f"><span>Codice</span><input id="l-c" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="6 cifre" value="${val("c")}"></label>
       <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Avanti</button></div><button class="btn wide" id="l-back">Indietro</button>`;
   else if (mode === "scegli") $("#app").innerHTML = hero(`Ciao${S.attiva && S.attiva.nome ? " " + esc(S.attiva.nome) : ""}!`, "Il codice è giusto. Ora scegli la tua password: la userai per entrare.") + `<div class="card">
       <input type="hidden" id="l-u" value="${val("u")}" autocomplete="username">
@@ -182,7 +182,7 @@ function viewLogin(mode) {
       <label class="f"><span>Ripeti la password</span><input id="l-p2" type="password" autocomplete="new-password"></label>
       <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Entra nel gruppo</button></div><button class="btn wide" id="l-back">Indietro</button>`;
   else $("#app").innerHTML = hero("Nuova password", "Inserisci il codice che ti ha mandato l'amministratore e scegli una password nuova.") + `<div class="card">${uField}
-      <label class="f"><span>Codice</span><input id="l-c" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH" value="${val("r")}"></label>
+      <label class="f"><span>Codice</span><input id="l-c" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="6 cifre" value="${val("r")}"></label>
       <label class="f"><span>Nuova password (almeno 8 caratteri)</span><input id="l-p" type="password" autocomplete="new-password"></label>
       <label class="f"><span>Ripeti la password</span><input id="l-p2" type="password" autocomplete="new-password"></label>
       <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Salva e entra</button></div><button class="btn wide" id="l-back">Indietro</button>`;
