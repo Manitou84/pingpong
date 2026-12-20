@@ -90,5 +90,12 @@
     `<path d="M22 14h20v10a10 10 0 0 1-20 0z" fill="#FFF0B3" stroke="#7A4A00" stroke-width="1.6"/><path d="M22 17h-5a5 5 0 0 0 5 8M42 17h5a5 5 0 0 1-5 8" fill="none" stroke="#7A4A00" stroke-width="2"/>` +
     `<rect x="29" y="33" width="6" height="7" fill="#E0A82E"/><rect x="23" y="40" width="18" height="6" rx="1.5" fill="#B8860B"/>` + ball(k, 32, 21, 4.5) + stars([[10, 12, 1.6], [54, 12, 1.6], [32, 6, 1.2]], "#FFFFFF")));
 
+  add("a25", "Servizio del ciclone", k => svg(k, "#7B2FF7", "#160440",
+    `<g fill="none" stroke-linecap="round"><path d="M32 32m-4 0a4 4 0 1 1 8 0a8 8 0 1 1-16 0a12 12 0 1 1 24 0a16 16 0 1 1-32 0a20 20 0 1 1 40 0" stroke="#D9B8FF" stroke-width="2.6" opacity=".9"/></g>` +
+    `<path d="M32 32m-4 0a4 4 0 1 1 8 0a8 8 0 1 1-16 0a12 12 0 1 1 24 0a16 16 0 1 1-32 0a20 20 0 1 1 40 0" fill="none" stroke="#B266FF" stroke-width="6" opacity=".35" filter="url(#${k}glow)"/>` + ball(k, 52, 33, 6)));
+  add("a26", "Schiacciata del titano", k => svg(k, "#FFC300", "#7A3E00",
+    `<g stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" opacity=".9">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M32 44l0 -9" transform="rotate(${a} 32 44) translate(0 -8)"/>`).join("")}</g>` +
+    `<circle cx="32" cy="44" r="9" fill="#FFF3B0" opacity=".6" filter="url(#${k}glow)"/>` + ball(k, 32, 44, 6) + paddle("#7A1E1E", 150, 30, 22, .85) +
+    `<path d="M8 58h48" stroke="#5A2E00" stroke-width="3" stroke-linecap="round"/>`));
   window.AVATARS = A;
 })();

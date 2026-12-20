@@ -354,6 +354,17 @@ function tabsBar() {
 const av = (p, sz) => { const A = p && p.avatar && window.AVATARS && AVATARS[p.avatar], dim = sz ? `width:${sz}px;height:${sz}px;` : "";
   return A ? `<span class="av img" style="${dim}">${A.svg}</span>` : `<span class="av" style="background:${p ? p.color : "#555"};${dim}">${esc(initials(p ? p.name : "?"))}</span>`; };
 
+/* ---------- livelli: esperienza = 10 punti per ogni partita giocata, 30 se vinta (solo partite confermate) ---------- */
+const LIVELLI = [[0, "Principiante"], [50, "Palleggiatore"], [120, "Battitore"], [220, "Attaccante"], [360, "Topspinner"],
+  [540, "Smasher"], [780, "Maestro del tavolo"], [1100, "Campione"], [1500, "Leggenda"]];
+function livello(id) {
+  const p = S.data.players[id] || { w: 0, l: 0 }, xp = p.w * 30 + p.l * 10;
+  let n = 0; while (n + 1 < LIVELLI.length && xp >= LIVELLI[n + 1][0]) n++;
+  const da = LIVELLI[n][0], a = LIVELLI[n + 1] ? LIVELLI[n + 1][0] : null;
+  return { n: n + 1, nome: LIVELLI[n][1], xp, prossimo: LIVELLI[n + 1] ? LIVELLI[n + 1][1] : null, manca: a ? a - xp : 0, perc: a ? Math.round((xp - da) / (a - da) * 100) : 100 };
+}
+const lvBadge = id => { const L = livello(id); return `<span class="lv t${L.n <= 3 ? 1 : L.n <= 6 ? 2 : 3}">Lv ${L.n}</span>`; };
+
 function draw() {
   tabsBar();
   const D = S.data, P = D.players, g = D.group;
@@ -362,7 +373,9 @@ function draw() {
   if (S.tab === "classifica" && S.sub) {   // scheda giocatore
     const p = P[S.sub]; if (!p) { S.sub = null; return draw(); }
     const n = p.w + p.l, others = D.ranking.filter(o => o.id !== p.id && p.h2h[o.id]);
-    h = top(p.name, "", "Classifica") + `<div class="card"><div class="big"><div><b>${pct(p.w, n)}%</b><span>partite vinte</span></div><div><b>${p.ns ? pct(p.sw, p.sw + p.sl) + "%" : "—"}</b><span>set vinti</span></div><div><b>${p.ns ? pct(p.pw, p.pw + p.pl) + "%" : "—"}</b><span>punti vinti</span></div></div>
+    const L = livello(p.id);
+    h = top(p.name, "", "Classifica") + `<div class="card"><div class="row" style="border:0;padding:0 0 10px">${av(p, 52)}<span class="n"><b>${lvBadge(p.id)} ${esc(L.nome)}</b><em>${L.xp} punti esperienza${L.prossimo ? ` · mancano ${L.manca} per «${esc(L.prossimo)}»` : " · livello massimo"}</em></span></div>
+      <div class="bar"><i style="width:${L.perc}%"></i></div></div><div class="card"><div class="big"><div><b>${pct(p.w, n)}%</b><span>partite vinte</span></div><div><b>${p.ns ? pct(p.sw, p.sw + p.sl) + "%" : "—"}</b><span>set vinti</span></div><div><b>${p.ns ? pct(p.pw, p.pw + p.pl) + "%" : "—"}</b><span>punti vinti</span></div></div>
       ${p.ns < n ? `<p class="hint" style="margin:8px 0 0">Set e punti contano solo ${p.ns === 1 ? "la partita" : "le " + p.ns + " partite"} con il punteggio; ${n - p.ns === 1 ? "l'altra vale" : "le altre " + (n - p.ns) + " valgono"} solo come vittoria o sconfitta.</p>` : ""}
       <div class="kv" style="margin-top:10px"><span>Punteggio</span><b>${p.elo}${p.delta ? ` <small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</b></div>
       <div class="kv"><span>Partite</span><b>${p.w} vinte · ${p.l} perse</b></div>
@@ -377,11 +390,11 @@ function draw() {
     h = top("Classifica", `${g.name} · ${D.ranking.length} giocator${D.ranking.length === 1 ? "e" : "i"}`) +
       (D.mine ? `<div class="seg" id="c-vista" style="margin:0 14px 4px"><button data-v="generale" class="${mia ? "" : "on"}">Generale</button><button data-v="mia" class="${mia ? "on" : ""}">Dal mio ingresso</button></div>
         <p class="hint" style="margin:6px 18px 0">${mia ? `Conta solo le partite dal ${dlab(D.mine.dal)}, da quando fai parte del gruppo.` : "Conta tutte le partite del gruppo."}</p>` : "") +
-      `<div class="card">${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)}</b><em>${p.w} V · ${p.l} P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
+      `<div class="card">${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)} ${lvBadge(p.id)}</b><em>${esc(livello(p.id).nome)} · ${p.w}V ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
         <span class="pts">${p.elo}${p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</span></div>`).join("")}</div>
       ${D.daFare ? `<button class="btn pri wide" id="go-conf">${D.daFare === 1 ? (D.toFix.length ? "1 correzione da confermare" : "1 partita da confermare") : D.daFare + " cose da confermare"}</button>` : ""}
       <div class="card"><h3>Ultime partite</h3>${matchList(D.matches.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
-      <p class="hint" style="text-align:center">Il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te.</p>`;
+      <p class="hint" style="text-align:center">Il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te. Il livello sale con l'esperienza: 10 punti per ogni partita giocata, 30 se la vinci.</p>`;
   } else if (S.tab === "partite" && S.sub) {   // dettaglio di una partita, oppure la sua correzione
     const edit = S.sub.startsWith("edit:"), m = D.matches.find(x => x.id === (edit ? S.sub.slice(5) : S.sub));
     if (!m) { S.sub = null; return draw(); }
