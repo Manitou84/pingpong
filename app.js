@@ -8,6 +8,7 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const dlab = iso => { const d = new Date(iso + "T12:00:00"); return `${d.getDate()} ${MESI[d.getMonth()]}`; };
+const isoLocale = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const COLORS = ["#F9C74F", "#9DB7F2", "#A7E3B9", "#F5B7C5", "#D9C2F5", "#FDE68A", "#BAE6FD", "#FBCFE8", "#C7D2FE", "#FECACA"];
@@ -275,6 +276,18 @@ function computeStats() {
   D.tournaments.forEach(t => { const st = tourState(t); if (st.champion && P[st.champion]) P[st.champion].tw++; if (st.finalists) st.finalists.forEach(f => { if (f !== st.champion && P[f]) P[f].tf++; }); });
   D.players = P;
   D.ranking = Object.values(P).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l));
+  // «La mia classifica»: tutti i giocatori, ma contando solo le partite giocate da quando sono entrato io nel gruppo
+  const io = D.members.find(m => m.user_id === uid()), dal = io && io.approved_at ? isoLocale(io.approved_at) : null;
+  D.mine = null;
+  if (dal && conf.some(m => m.played_on < dal)) {
+    const Q = {}; Object.values(P).forEach(p => Q[p.id] = { id: p.id, name: p.name, color: p.color, elo: 1200, delta: 0, w: 0, l: 0 });
+    conf.filter(m => m.played_on >= dal).forEach(m => {
+      const A = Q[m.p1], B = Q[m.p2]; if (!A || !B) return;
+      const aw = m.winner === m.p1, ea = 1 / (1 + Math.pow(10, (B.elo - A.elo) / 400)), nSet = m.sets.length, k = nSet ? 24 + 4 * Math.min(nSet, 5) : 28;
+      const d = Math.round(k * ((aw ? 1 : 0) - ea)); A.elo += d; B.elo -= d; A.delta = d; B.delta = -d; (aw ? A : B).w++; (aw ? B : A).l++;
+    });
+    D.mine = { dal, ranking: Object.values(Q).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l)) };
+  }
   D.toConfirm = D.matches.filter(m => m.status === "pending" && m.created_by !== uid() && [m.p1, m.p2].includes(uid()));
   D.isAdmin = (D.members.find(m => m.user_id === uid()) || {}).role === "admin";
 }
@@ -351,8 +364,11 @@ function draw() {
       <div class="card"><h3>Testa a testa</h3>${others.map(o => { const [a, b] = p.h2h[o.id]; return `<div class="kv"><span>vs ${esc(o.name)}</span><b>${a}–${b}</b></div><div class="bar"><i style="width:${pct(a, a + b)}%"></i></div>`; }).join("") || `<p class="empty">Ancora nessuna partita.</p>`}</div>
       <div class="card"><h3>Ultime partite</h3>${matchList(D.matches.filter(m => m.status === "confirmed" && [m.p1, m.p2].includes(p.id)).slice(-8).reverse())}</div>`;
   } else if (S.tab === "classifica") {
+    const mia = S.vista === "mia" && D.mine, R = mia ? D.mine.ranking : D.ranking;
     h = top("Classifica", `${g.name} · ${D.ranking.length} giocator${D.ranking.length === 1 ? "e" : "i"}`) +
-      `<div class="card">${D.ranking.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)}</b><em>${p.w} V · ${p.l} P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
+      (D.mine ? `<div class="seg" id="c-vista" style="margin:0 14px 4px"><button data-v="generale" class="${mia ? "" : "on"}">Generale</button><button data-v="mia" class="${mia ? "on" : ""}">Dal mio ingresso</button></div>
+        <p class="hint" style="margin:6px 18px 0">${mia ? `Conta solo le partite dal ${dlab(D.mine.dal)}, da quando fai parte del gruppo.` : "Conta tutte le partite del gruppo."}</p>` : "") +
+      `<div class="card">${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)}</b><em>${p.w} V · ${p.l} P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
         <span class="pts">${p.elo}${p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</span></div>`).join("")}</div>
       ${D.toConfirm.length ? `<button class="btn pri wide" id="go-conf">${D.toConfirm.length === 1 ? "1 partita da confermare" : D.toConfirm.length + " partite da confermare"}</button>` : ""}
       <div class="card"><h3>Ultime partite</h3>${matchList(D.matches.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
@@ -459,6 +475,7 @@ function bind() {
   const D = S.data, g = D.group;
   if ($("#back")) $("#back").onclick = () => { S.sub = null; draw(); };
   $$("[data-p]").forEach(r => r.onclick = () => { S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
+  $$("#c-vista button").forEach(b => b.onclick = () => { S.vista = b.dataset.v; draw(); });
   if ($("#go-conf")) $("#go-conf").onclick = () => { S.tab = "partite"; draw(); };
   $$("[data-ok]").forEach(b => b.onclick = () => act(() => rpc("pp_confirm_match", { mid: b.dataset.ok, ok: true }), "Partita confermata"));
   $$("[data-ko]").forEach(b => b.onclick = () => { if (confirm("Rifiutare questo risultato? Chi l'ha inserito potrà segnarlo di nuovo.")) act(() => rpc("pp_confirm_match", { mid: b.dataset.ko, ok: false }), "Risultato rifiutato"); });
