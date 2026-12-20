@@ -29,7 +29,7 @@ async function req(method, path, { body, auth = true, prefer } = {}) {
   try { r = await fetch(CONFIG.supabaseUrl + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined }); }
   catch (e) { throw new ApiError(0, "Serve la connessione a internet"); }
   const text = await r.text(); let j = null; try { j = text ? JSON.parse(text) : null; } catch (e) { }
-  if (!r.ok) throw new ApiError(r.status, (j && (j.message || j.msg || j.error_description || j.error)) || "Errore " + r.status);
+  if (!r.ok) { const e = new ApiError(r.status, (j && (j.message || j.msg || j.error_description || j.error)) || "Errore " + r.status); e.code = j && (j.error_code || j.code); throw e; }
   return j;
 }
 function setSession(s) { s.exp = Date.now() + (Number(s.expires_in || 3600) - 120) * 1000; S.session = s; saveSession(); }
@@ -55,6 +55,85 @@ const LINK = (() => { const p = new URLSearchParams(location.search), l = { u: p
 const DOMINIO = "@utenti.pingpong.app";
 const toEmail = u => (u.includes("@") ? u : u + DOMINIO).trim().toLowerCase();
 
+/* ---------- Face ID: passkey di Supabase Auth (funzione sperimentale di Supabase) ----------
+   La passkey resta nel portachiavi dell'iPhone; il server tiene solo la chiave pubblica.
+   Le opzioni si chiedono al server in anticipo, così al tocco del pulsante Face ID parte subito. */
+const FID = {
+  ok: !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext),
+  b64: s => { s = String(s).replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer; },
+  u64: b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
+  perCreare(o) {
+    if (PublicKeyCredential.parseCreationOptionsFromJSON) return PublicKeyCredential.parseCreationOptionsFromJSON(o);
+    return { ...o, challenge: FID.b64(o.challenge), user: { ...o.user, id: FID.b64(o.user.id) }, excludeCredentials: (o.excludeCredentials || []).map(c => ({ ...c, id: FID.b64(c.id) })) };
+  },
+  perEntrare(o) {
+    if (PublicKeyCredential.parseRequestOptionsFromJSON) return PublicKeyCredential.parseRequestOptionsFromJSON(o);
+    return { ...o, challenge: FID.b64(o.challenge), allowCredentials: (o.allowCredentials || []).map(c => ({ ...c, id: FID.b64(c.id) })) };
+  },
+  json(c) {
+    if (typeof c.toJSON === "function") return c.toJSON();
+    const r = c.response, o = { id: c.id, rawId: c.id, type: "public-key", clientExtensionResults: c.getClientExtensionResults(),
+      authenticatorAttachment: c.authenticatorAttachment || undefined, response: { clientDataJSON: FID.u64(r.clientDataJSON) } };
+    if (r.attestationObject) o.response.attestationObject = FID.u64(r.attestationObject);
+    else { o.response.authenticatorData = FID.u64(r.authenticatorData); o.response.signature = FID.u64(r.signature); if (r.userHandle) o.response.userHandle = FID.u64(r.userHandle); }
+    return o;
+  },
+  errore(e) {
+    if (e && (e.name === "NotAllowedError" || e.name === "AbortError")) return "Face ID annullato";
+    const m = (e && e.message) || "";
+    if ((e && e.code === "passkey_disabled") || /passkey_disabled|not enabled|disabled/i.test(m)) return "Face ID non è ancora attivo sul server: va acceso in Supabase (Authentication → Passkeys).";
+    if (/expired|challenge/i.test(m)) return "Ci ha messo troppo: riprova.";
+    if (e && e.status === 0) return m;
+    return "Face ID non riconosciuto: entra con la password e attivalo dalla scheda Gruppo.";
+  },
+  attivo: () => { try { return !!localStorage.getItem("pp-fid"); } catch (e) { return false; } },
+  // opzioni chieste in anticipo (scadono dopo qualche minuto: si richiedono a ogni schermata)
+  preEntra() { FID.pe = req("POST", "/auth/v1/passkeys/authentication/options", { auth: false, body: {} }); FID.pe.catch(() => { }); },
+  preCrea() { FID.pc = req("POST", "/auth/v1/passkeys/registration/options", { body: {} }); FID.pc.catch(() => { }); },
+  async entra() {
+    const p = FID.pe || req("POST", "/auth/v1/passkeys/authentication/options", { auth: false, body: {} }); FID.pe = null;
+    const o = await p;
+    const cred = await navigator.credentials.get({ publicKey: FID.perEntrare(o.options) });
+    const s = await req("POST", "/auth/v1/passkeys/authentication/verify", { auth: false, body: { challenge_id: o.challenge_id, credential: FID.json(cred) } });
+    const em = ((s && s.user && s.user.email) || "").toLowerCase();
+    if (!s || !s.access_token || !em.endsWith(DOMINIO)) {   // passkey di un'altra app sullo stesso sito (es. RacingTv): non vale qui
+      if (s && s.access_token) fetch(CONFIG.supabaseUrl + "/auth/v1/logout", { method: "POST", headers: { apikey: CONFIG.supabaseKey, Authorization: "Bearer " + s.access_token } }).catch(() => { });
+      throw new Error("Questo Face ID non è del ping pong");
+    }
+    setSession(s);
+  },
+  async crea() {
+    const p = FID.pc || req("POST", "/auth/v1/passkeys/registration/options", { body: {} }); FID.pc = null;
+    const o = await p;
+    const cred = await navigator.credentials.create({ publicKey: FID.perCreare(o.options) });
+    const r = await req("POST", "/auth/v1/passkeys/registration/verify", { body: { challenge_id: o.challenge_id, credential: FID.json(cred) } });
+    try { localStorage.setItem("pp-fid", (r && r.id) || "1"); localStorage.setItem("pp-fid-chiesto", "1"); } catch (e) { }
+  },
+  async togli() {
+    let id = null; try { id = localStorage.getItem("pp-fid"); } catch (e) { }
+    if (id && id !== "1") { try { await req("DELETE", "/auth/v1/passkeys/" + encodeURIComponent(id)); } catch (e) { if (e.status !== 404) throw e; } }
+    try { localStorage.removeItem("pp-fid"); } catch (e) { }
+  }
+};
+const ICO_FID = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1"/><path d="M9.5 15.5c1.4 1 3.6 1 5 0"/></svg>`;
+
+// Dopo il primo accesso con la password: proposta di attivare Face ID su questo iPhone (una volta sola).
+function viewFidOffer() {
+  $("#tabs").hidden = true; FID.preCrea();
+  $("#app").innerHTML = `<div class="hero"><div class="fid-big">${ICO_FID}</div><h1>Entra con Face ID</h1><p class="hint">La prossima volta entri guardando l'iPhone, senza scrivere la password. Vale solo per questo telefono.</p></div>
+    <div class="card"><p class="err" id="f-err"></p><button class="btn pri" style="width:100%" id="f-go">Attiva Face ID</button></div>
+    <button class="btn wide" id="f-no">Non ora</button>`;
+  const fine = () => { try { localStorage.setItem("pp-fid-chiesto", "1"); } catch (e) { } render(); };
+  $("#f-no").onclick = fine;
+  $("#f-go").onclick = async () => {
+    $("#f-go").disabled = true; $("#f-err").textContent = "";
+    try { await FID.crea(); toast("Face ID attivato"); fine(); }
+    catch (e) { $("#f-err").textContent = FID.errore(e); $("#f-go").disabled = false; FID.preCrea(); }
+  };
+}
+const offriFid = () => { let chiesto = false; try { chiesto = !!localStorage.getItem("pp-fid-chiesto"); } catch (e) { }
+  return FID.ok && !chiesto && !FID.attivo() ? viewFidOffer() : render(); };
+
 /* ---------- accesso: Entra · Primo accesso (codice) · Nuova password (codice) ---------- */
 function viewLogin(mode) {
   $("#tabs").hidden = true;
@@ -65,6 +144,7 @@ function viewLogin(mode) {
   if (mode === "login") $("#app").innerHTML = hero("Ping Pong", "Classifica, partite e tornei tra amici.") + `<div class="card">${uField}
       <label class="f"><span>Password</span><input id="l-p" type="password" autocomplete="current-password"></label>
       <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Entra</button></div>
+    ${FID.ok ? `<button class="btn wide fid" id="l-fid">${ICO_FID}<span>Entra con Face ID</span></button>` : ""}
     <button class="btn wide" id="l-primo">Primo accesso: ho un codice</button><button class="btn wide" id="l-pw" style="background:none;color:var(--muted)">Password dimenticata: ho un codice</button>`;
   else if (mode === "primo") $("#app").innerHTML = hero("Primo accesso", "Inserisci il nome utente e il codice che ti ha mandato l'amministratore.") + `<div class="card">${uField}
       <label class="f"><span>Codice</span><input id="l-c" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH" value="${val("c")}"></label>
@@ -84,6 +164,14 @@ function viewLogin(mode) {
   if ($("#l-primo")) $("#l-primo").onclick = () => viewLogin("primo");
   if ($("#l-pw")) $("#l-pw").onclick = () => viewLogin("pw");
   if ($("#l-back")) $("#l-back").onclick = () => viewLogin("login");
+  if ($("#l-fid")) {
+    FID.preEntra();
+    $("#l-fid").onclick = async () => {
+      $("#l-fid").disabled = true; $("#l-err").textContent = "";
+      try { await FID.entra(); return render(); }
+      catch (e) { $("#l-err").textContent = /non è del ping pong/.test(e.message) ? e.message : FID.errore(e); $("#l-fid").disabled = false; FID.preEntra(); }
+    };
+  }
   const login = async (u, pw) => { setSession(await req("POST", "/auth/v1/token?grant_type=password", { auth: false, body: { email: toEmail(u), password: pw } })); };
   const go = async () => {
     const u = ($("#l-u").value || "").trim().toLowerCase(), pw = $("#l-p") ? $("#l-p").value : "", c = $("#l-c") ? $("#l-c").value.trim() : "";
@@ -95,7 +183,7 @@ function viewLogin(mode) {
       if (mode === "login") {
         if (!pw) return err("Scrivi la password");
         try { await login(u, pw); } catch (e) { return err(e.status === 400 ? "Nome utente o password sbagliati" : /rate|limit/i.test(e.message) ? "Troppi tentativi: riprova tra un po'" : e.message); }
-        return render();
+        return offriFid();
       }
       if (mode === "primo") {
         if (!c) return err("Scrivi il codice");
@@ -110,7 +198,7 @@ function viewLogin(mode) {
           if (!r || !r.access_token) return err("Account creato, ma serve un'impostazione: in Supabase spegni «Confirm email». Poi entra con «Entra».");
           setSession(r); }
         catch (e) { return err(e.status === 500 || /database error/i.test(e.message) ? "Il codice non è più valido: rifai il primo accesso" : /already|registered/i.test(e.message) ? "Account già attivato: usa «Entra»" : e.message); }
-        await rpc("pp_collega"); S.attiva = null; return render();
+        await rpc("pp_collega"); S.attiva = null; return offriFid();
       }
       // nuova password
       if (!c) return err("Scrivi il codice");
@@ -299,6 +387,9 @@ function draw() {
         <span class="acts" style="padding-left:0"><button class="btn sm" data-reinv="${esc(i.username)}">Nuovo codice</button><button class="btn danger sm" data-delinv="${esc(i.username)}">Annulla</button></span></div>`).join("")}</div>` : ""}`;
     h += `<div class="card"><h3>Giocatori (${D.ranking.length})</h3>${D.members.filter(m => m.status === "approved").map(m => `<div class="row wrap">${av(P[m.user_id])}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "amministratore" : "giocatore"}</em></span>
         ${D.isAdmin && m.user_id !== uid() ? `<span class="acts"><button class="btn sm" data-pw="${m.user_id}">Codice password</button><button class="btn sm" data-adm="${m.user_id}|${m.role === "admin" ? "player" : "admin"}">${m.role === "admin" ? "– admin" : "+ admin"}</button><button class="btn danger sm" data-rem="${m.user_id}">Togli</button></span>` : ""}</div>`).join("")}</div>
+      ${FID.ok ? `<div class="card"><h3>Face ID</h3>${FID.attivo()
+        ? `<p class="hint">Attivo su questo iPhone: dalla schermata di accesso tocca «Entra con Face ID».</p><button class="btn" id="g-fid-off">Togli Face ID da questo iPhone</button>`
+        : `<p class="hint">Entra guardando l'iPhone, senza scrivere la password.</p><button class="btn pri" id="g-fid-on">Attiva Face ID</button>`}<p class="err" id="g-fid-err"></p></div>` : ""}
       <div class="card"><h3>Il tuo nome</h3><label class="f"><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva</button></div>
       ${D.isAdmin ? `<div class="card"><h3>Impostazioni del gruppo</h3><label class="f"><span>Nome del gruppo</span><input id="g-n" value="${esc(g.name)}" maxlength="60"></label>
         <label class="f"><span>Partite al meglio dei</span><select id="g-bo">${[1, 3, 5, 7].map(n => `<option value="${n}" ${n === g.best_of ? "selected" : ""}>${n} set</option>`).join("")}</select></label><button class="btn" id="g-save">Salva</button></div>` : ""}
@@ -407,6 +498,10 @@ function bind() {
     if (confirm(`Creare per ${m.display_name} un codice per scegliere una nuova password? La password attuale funziona finché non la cambia.`)) codice({ u: null, member: m.user_id }); });
   $$("[data-rem]").forEach(b => b.onclick = () => { if (confirm("Togliere questo giocatore? Le sue partite restano in classifica, ma con il suo account non si entra più.")) act(() => rpc("pp_admin_elimina", { g: g.id, member: b.dataset.rem }), "Giocatore tolto"); });
   $$("[data-adm]").forEach(b => b.onclick = () => { const [m, r] = b.dataset.adm.split("|"); act(() => rpc("pp_set_member", { g: g.id, member: m, new_status: "approved", new_role: r }), "Fatto"); });
+  if ($("#g-fid-on")) { FID.preCrea(); $("#g-fid-on").onclick = async () => { $("#g-fid-on").disabled = true; $("#g-fid-err").textContent = "";
+    try { await FID.crea(); toast("Face ID attivato"); draw(); } catch (e) { $("#g-fid-err").textContent = FID.errore(e); $("#g-fid-on").disabled = false; FID.preCrea(); } }; }
+  if ($("#g-fid-off")) $("#g-fid-off").onclick = async () => { if (!confirm("Togliere Face ID da questo iPhone? Per entrare userai la password.")) return;
+    try { await FID.togli(); toast("Face ID tolto"); draw(); } catch (e) { $("#g-fid-err").textContent = e.message; } };
   if ($("#g-me-s")) $("#g-me-s").onclick = () => act(() => rpc("pp_rename_me", { g: g.id, my_name: $("#g-me").value }), "Nome salvato");
   if ($("#g-save")) $("#g-save").onclick = () => act(() => rpc("pp_group_settings", { g: g.id, gname: $("#g-n").value, bo: +$("#g-bo").value}), "Salvato");
   $$("[data-grp]").forEach(r => r.onclick = async () => { const x = S.groups.find(y => y.group_id === r.dataset.grp); if (!x || x.status !== "approved") return toast("Non sei ancora stato accettato");
@@ -441,6 +536,7 @@ async function render() {
   $("#app").innerHTML = `<p class="empty" style="padding-top:40vh">Un attimo…</p>`;
   try {
     if (!S.session.user) { const u = await req("GET", "/auth/v1/user"); S.session.user = u; saveSession(); }
+    if (!String(S.session.user.email || "").toLowerCase().endsWith(DOMINIO)) { S.session = null; saveSession(); return viewLogin(); }   // solo account del ping pong
     await loadGroups();
     if (!S.g) return viewCreate(false);
     try { localStorage.setItem("pp-group", S.g.group_id); } catch (e) { }
