@@ -1294,8 +1294,8 @@ function newMatchForm(pre) {
 function credMsg(c, g) {
   const link = pageUrl() + "?u=" + encodeURIComponent(c.utente) + (c.tipo === "password" ? "&r=" : "&c=") + encodeURIComponent(c.codice);
   return c.tipo === "password"
-    ? `Ciao ${c.nome}! Ecco il codice per scegliere una nuova password del ping pong:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)`
-    : `Ciao ${c.nome}! Ti ho aggiunto al gruppo di ping pong «${g.name}» 🏓\nApri questo link e scegli la tua password:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)\n\nPuoi entrare anche direttamente dall'app (${pageUrl()}): scrivi il nome utente e, al posto della password, il codice.\nSu iPhone: Condividi › Aggiungi alla schermata Home, così la trovi come un'app.`;
+    ? `Ciao ${c.nome}! 🔑 Ecco il codice per scegliere una nuova password per «${g.name}»:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)`
+    : `Ciao ${c.nome}! ⚔️ Sei stato arruolato in «${g.name}», la gilda del ping pong 🏓\nApri questo link e scegli la tua password:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)\n\nPuoi entrare anche direttamente dall'app (${pageUrl()}): scrivi il nome utente e, al posto della password, il codice.\nSu iPhone: Condividi › Aggiungi alla schermata Home, così la trovi come un'app.`;
 }
 
 /* ---------- azioni ---------- */
