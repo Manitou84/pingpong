@@ -6,7 +6,7 @@
 "use strict";
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
-const VERSIONE = 6;
+const VERSIONE = 7;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -374,6 +374,8 @@ function computeStats(anno) {
   });
   D.doppioRank = Object.values(Dp).filter(p => p.w + p.l).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l));
   D.players = P;
+  D.trofei = {};   // vittorie contro la nemica giurata, di sempre
+  D.matches.concat(D.doppi).filter(m => m.status === "confirmed").forEach(m => vittoriaRivale(m).forEach(w => D.trofei[w] = (D.trofei[w] || 0) + 1));
   D.ranking = Object.values(P).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l));
   // «La mia classifica»: tutti i giocatori, ma contando solo le partite giocate da quando sono entrato io nel gruppo
   const io = D.members.find(m => m.user_id === uid()), dal = io && io.approved_at ? isoLocale(io.approved_at) : null;
@@ -451,8 +453,21 @@ function tabsBar() {
   $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.profilo = false; S.scelta = null; S.pickD = null; draw(); scrollTo(0, 0); });
 }
 // avatar: il disegno scelto (avatars.js) oppure l'iniziale su un colore
+/* ---------- la mossa si potenzia con il livello: cornice bronzo (Lv 3-4), argento (5-6), oro (7-8), aura di fuoco (9) ---------- */
+const aura = p => { if (!p || !p.id || !S.data || !S.data.xp) return ""; const n = livello(p.id).n; return n >= 9 ? " aura4" : n >= 7 ? " aura3" : n >= 5 ? " aura2" : n >= 3 ? " aura1" : ""; };
 const av = (p, sz) => { const A = p && p.avatar && window.AVATARS && AVATARS[p.avatar], dim = sz ? `width:${sz}px;height:${sz}px;` : "";
-  return A ? `<span class="av img" style="${dim}">${A.svg}</span>` : `<span class="av" style="background:${p ? p.color : "#555"};${dim}">${esc(initials(p ? p.name : "?"))}</span>`; };
+  return A ? `<span class="av img${aura(p)}" style="${dim}">${A.svg}</span>` : `<span class="av" style="background:${p ? p.color : "#555"};${dim}">${esc(initials(p ? p.name : "?"))}</span>`; };
+
+/* ---------- rivalità: ogni mossa ha una nemica giurata; batterla vale un trofeo (non cambia i punti) ---------- */
+const RIVALI = [["a05", "a09", "Il ghiaccio contro il vulcano"], ["a01", "a21", "Il fuoco contro il mostro marino"], ["a02", "a10", "Il fulmine contro il muro d'acciaio"],
+  ["a03", "a23", "Il demone contro la fenice"], ["a04", "a24", "Il drago contro il campione leggendario"], ["a06", "a26", "Il tornado contro il titano"],
+  ["a07", "a12", "La pozione contro la strega"], ["a08", "a16", "L'ombra contro il fantasma"], ["a11", "a22", "Il re del tavolo contro la bomba"],
+  ["a13", "a15", "Il samurai contro il ninja"], ["a14", "a19", "Il falco contro il vento"], ["a17", "a20", "Il negromante contro il vampiro"], ["a18", "a25", "Le rune contro il ciclone"]];
+const nemica = a => { const r = RIVALI.find(x => x[0] === a || x[1] === a); return r ? { a: r[0] === a ? r[1] : r[0], motto: r[2] } : null; };
+const mossaDi = id => { const p = S.data.players[id]; return p && p.avatar && window.AVATARS && AVATARS[p.avatar] ? { k: p.avatar, n: AVATARS[p.avatar].n } : null; };
+// la vittoria è contro la propria nemica giurata?
+const vittoriaRivale = m => { const W = m.winner === m.p1 ? (m.doppio ? [m.p1, m.a2] : [m.p1]) : (m.doppio ? [m.p2, m.b2] : [m.p2]), L = gioc(m).filter(x => !W.includes(x));
+  return W.filter(w => { const mw = mossaDi(w), n = mw && nemica(mw.k); return n && L.some(l => (mossaDi(l) || {}).k === n.a); }); };
 
 /* ---------- livelli: esperienza = 10 punti per ogni partita giocata, 30 se vinta (solo partite confermate) ---------- */
 const LIVELLI = [[0, "Garzone della Taverna", "🍺"], [50, "Scudiero del Bastione", "🗡️"], [120, "Mercenario Senza Pietà", "🪓"],
@@ -523,6 +538,11 @@ function draw() {
       <div class="kv"><span>Serie migliore</span><b>${p.best ? p.best + (p.best === 1 ? " vittoria" : " vittorie") : "—"}</b></div>
       <div class="kv"><span>Set decisivi</span><b>${p.dec[1] ? `${p.dec[0]} su ${p.dec[1]} vinti` : "—"}</b></div>
       <div class="kv"><span>Tornei</span><b>${p.tw || p.tf ? [p.tw ? `${p.tw} vint${p.tw === 1 ? "o" : "i"}` : "", p.tf ? `${p.tf} final${p.tf === 1 ? "e" : "i"}` : ""].filter(Boolean).join(" · ") : "—"}</b></div></div>
+      ${(() => { const mo = mossaDi(p.id), ne = mo && nemica(mo.k); if (!ne) return "";
+        const chi = D.members.find(x => x.avatar === ne.a && x.status === "approved"), nT = (D.trofei || {})[p.id] || 0;
+        return `<div class="card"><h3>⚔️ Rivalità</h3><p class="hint" style="margin-top:0">${esc(ne.motto)}</p>
+          <div class="kv"><span>Mossa</span><b>✦ ${esc(mo.n)}</b></div><div class="kv"><span>Nemica giurata</span><b>✦ ${esc(AVATARS[ne.a].n)}${chi ? ` · di ${esc(chi.display_name)}` : " · non la usa nessuno"}</b></div>
+          <div class="kv"><span>Trofei rivalità</span><b>${nT ? "🏆".repeat(Math.min(nT, 5)) + (nT > 5 ? ` ×${nT}` : "") : "nessuno, per ora"}</b></div></div>`; })()}
       <div class="card"><h3>Testa a testa</h3>${others.map(o => { const [a, b] = p.h2h[o.id]; return `<div class="kv"><span>vs ${esc(o.name)}</span><b>${a}–${b}</b></div><div class="bar"><i style="width:${pct(a, a + b)}%"></i></div>`; }).join("") || `<p class="empty">Ancora nessuna partita.</p>`}</div>
       <div class="card"><h3>Ultime partite</h3>${matchList(D.tutte.filter(m => m.status === "confirmed" && gioc(m).includes(p.id)).slice(-8).reverse())}</div>`;
     const mm = D.members.find(x => x.user_id === p.id);
@@ -568,9 +588,18 @@ function draw() {
     const altri = D.ranking.filter(p => p.id !== uid()), dop = S.doppio && D.ranking.length >= 4, pd = S.pickD;
     const tipo = `<div class="seg" id="m-tipo" style="margin:0 14px 10px"><button data-tipo="s" class="${dop ? "" : "on"}">Singolo</button><button data-tipo="d" class="${dop ? "on" : ""}">Doppio</button></div>`;
     if (!dop) h = top("Nuova partita", g.name) + tipo + `<p class="hint" style="margin:0 18px">Contro chi giochi?</p><div class="card">${altri.map(p => rigaScelta(p.id, `data-pick="${p.id}"`)).join("") || `<p class="empty">Serve almeno un altro giocatore nel gruppo.</p>`}</div>`;
-    else if (!pd || !pd.a2) h = top("Nuova partita", g.name) + tipo + `<p class="hint" style="margin:0 18px">Chi è il tuo compagno?</p><div class="card">${altri.map(p => rigaScelta(p.id, `data-comp="${p.id}"`)).join("")}</div>`;
-    else h = top("Nuova partita", g.name) + tipo + `<div class="card"><div class="kv"><span>Il tuo compagno</span><b>${esc(D.name(pd.a2))} <button class="btn sm" id="m-cambia-comp" style="margin-left:6px">Cambia</button></b></div></div>
-      <p class="hint" style="margin:0 18px">Scegli i due avversari (${(pd.avv || []).length}/2)</p><div class="card">${altri.filter(p => p.id !== pd.a2).map(p => rigaScelta(p.id, `data-avv="${p.id}"`, (pd.avv || []).includes(p.id))).join("")}</div>`;
+    else {
+      // doppio in due passi: 1) il tuo compagno  2) la squadra avversaria
+      const avv = (pd && pd.avv) || [], passo2 = pd && pd.a2;
+      const nomeO = id => id ? `<b>${esc(D.name(id))}</b>` : `<i>?</i>`;
+      const squadre = `<div class="card squadre"><div class="sq${passo2 ? "" : " attiva"}"><small>La tua squadra</small><div>${av(P[uid()], 34)}${passo2 ? av(P[pd.a2], 34) : `<span class="av vuoto">?</span>`}</div><span><b>Tu</b> + ${passo2 ? nomeO(pd.a2) : "<i>compagno</i>"}</span></div>
+        <div class="vs">VS</div>
+        <div class="sq${passo2 ? " attiva" : ""}"><small>Squadra avversaria</small><div>${[0, 1].map(i => avv[i] ? av(P[avv[i]], 34) : `<span class="av vuoto">?</span>`).join("")}</div><span>${avv.length ? avv.map(id => nomeO(id)).join(" + ") : "<i>da scegliere</i>"}</span></div></div>`;
+      h = top("Nuova partita", g.name) + tipo + squadre + (!passo2
+        ? `<h3 class="passo">1 · Scegli il tuo compagno</h3><div class="card">${altri.map(p => rigaScelta(p.id, `data-comp="${p.id}"`)).join("")}</div>`
+        : `<h3 class="passo">2 · Scegli la squadra avversaria <span>${avv.length}/2</span></h3><button class="btn wide" id="m-cambia-comp" style="margin:0 14px 4px;width:calc(100% - 28px)">‹ Cambia compagno</button>
+          <div class="card">${altri.filter(p => p.id !== pd.a2).map(p => rigaScelta(p.id, `data-avv="${p.id}"`, avv.includes(p.id))).join("")}</div>`);
+    }
   } else if (S.tab === "nuova") {
     h = top("Nuova partita", g.name) + `<button class="btn wide" id="m-ricomincia" style="margin-top:0">‹ Cambia giocatori</button>` + newMatchForm();
   } else if (S.tab === "tornei" && S.sub === "new") {
@@ -675,8 +704,11 @@ function draw() {
 function matchRow(m, extra, tap) {
   const D = S.data, a = lato(m, 1), b = lato(m, 2), sa = m.sets.filter(([x, y]) => x > y).length, sb = m.sets.length - sa;
   const t = m.tournament_id && D.tournaments.find(x => x.id === m.tournament_id);
+  const vinc = m.status === "confirmed" ? (m.winner === m.p1 ? (m.doppio ? [m.p1, m.a2] : [m.p1]) : (m.doppio ? [m.p2, m.b2] : [m.p2])).map(mossaDi).filter(Boolean) : [];
+  const riv = m.status === "confirmed" && vittoriaRivale(m).length;
+  const l3 = vinc.length ? `<div class="l3">${m.doppio ? "Vincono" : "Vince"} con ${vinc.map(x => `✦ ${esc(x.n)}`).join(" + ")}${riv ? ` · <b>⚔️ rivalità</b>` : ""}</div>` : "";
   return `<div class="match${tap ? " tap" : ""}"${tap ? ` data-mid="${m.id}"` : ""}><div class="l1"><span><span class="${m.winner === m.p1 ? "w" : ""}">${esc(a)}</span> ${m.sets.length ? `${sa}–${sb}` : "–"} <span class="${m.winner === m.p2 ? "w" : ""}">${esc(b)}</span></span><span style="color:var(--muted);font-size:13px">${m.sets.length ? m.sets.map(([x, y]) => `${x}-${y}`).join(" · ") : "senza punteggio"}</span></div>
-    <div class="l2"><span>${dlab(m.played_on)}${m.doppio ? " · doppio" : ""}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : m.proposta ? "correzione in attesa" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${extra || ""}</div>`;
+    <div class="l2"><span>${dlab(m.played_on)}${m.doppio ? " · doppio" : ""}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : m.proposta ? "correzione in attesa" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${l3}${extra || ""}</div>`;
 }
 // riquadro della correzione proposta (con i pulsanti se tocca a me rispondere)
 // chi deve ancora confermare (partita o correzione)

@@ -1,0 +1,957 @@
+/* =====================================================================================
+   Ping Pong — gruppo di amici: classifica, schede giocatore, partite, tornei.
+   Dati in tabelle pp_* con regole di accesso nel database (vedi supabase_pingpong.sql):
+   ognuno vede solo il proprio gruppo, dopo che l'amministratore l'ha accettato.
+   ===================================================================================== */
+"use strict";
+// Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
+// gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
+const VERSIONE = 7;
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+const dlab = iso => { const d = new Date(iso + "T12:00:00"); return `${d.getDate()} ${MESI[d.getMonth()]}`; };
+const isoLocale = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+const COLORS = ["#F9C74F", "#9DB7F2", "#A7E3B9", "#F5B7C5", "#D9C2F5", "#FDE68A", "#BAE6FD", "#FBCFE8", "#C7D2FE", "#FECACA"];
+const initials = n => (n || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 2600); }
+
+/* ---------- stato ---------- */
+const S = { session: null, groups: [], g: null, data: null, tab: "classifica", sub: null };
+try { S.session = JSON.parse(localStorage.getItem("pp-session") || "null"); } catch (e) { }
+// con Face ID «forte» la sessione si salva solo cifrata (vedi FID più sotto)
+const saveSession = () => { try { if (FID.forte()) { localStorage.removeItem("pp-session"); FID.sigilla(S.session).catch(() => { }); } else localStorage.setItem("pp-session", JSON.stringify(S.session)); } catch (e) { } };
+
+/* ---------- rete ---------- */
+class ApiError extends Error { constructor(st, m) { super(m); this.status = st; } }
+async function req(method, path, { body, auth = true, prefer } = {}) {
+  const headers = { apikey: CONFIG.supabaseKey, "Content-Type": "application/json" };
+  headers.Authorization = "Bearer " + (auth && S.session ? await token() : CONFIG.supabaseKey);
+  if (prefer) headers.Prefer = prefer;
+  let r;
+  try { r = await fetch(CONFIG.supabaseUrl + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined }); }
+  catch (e) { throw new ApiError(0, "Serve la connessione a internet"); }
+  const text = await r.text(); let j = null; try { j = text ? JSON.parse(text) : null; } catch (e) { }
+  if (!r.ok) { const e = new ApiError(r.status, (j && (j.message || j.msg || j.error_description || j.error)) || "Errore " + r.status); e.code = j && (j.error_code || j.code); throw e; }
+  return j;
+}
+function setSession(s) { s.exp = Date.now() + (Number(s.expires_in || 3600) - 120) * 1000; S.session = s; saveSession(); }
+async function token() {
+  if (Date.now() >= S.session.exp) {
+    try {
+      const r = await fetch(CONFIG.supabaseUrl + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: CONFIG.supabaseKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: S.session.refresh_token }) });
+      if (!r.ok) throw new Error("x"); setSession(await r.json());
+    } catch (e) { S.session = null; saveSession(); render(); throw new ApiError(401, "Accedi di nuovo"); }
+  }
+  return S.session.access_token;
+}
+const rpc = (fn, args) => req("POST", "/rest/v1/rpc/" + fn, { body: args || {} });
+const uid = () => S.session && S.session.user && S.session.user.id;
+const pageUrl = () => location.origin + location.pathname;
+
+/* ---------- avvio: link con il codice mandato dall'amministratore ---------- */
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { });
+const LINK = (() => { const p = new URLSearchParams(location.search); let l = { u: p.get("u"), c: p.get("c"), r: p.get("r") };
+  if (l.u) {   // il codice non resta nella barra degli indirizzi, ma se la pagina si ricarica non va perso
+    history.replaceState(null, "", location.pathname); try { sessionStorage.setItem("pp-link", JSON.stringify(l)); } catch (e) { }
+  } else { try { l = JSON.parse(sessionStorage.getItem("pp-link")) || l; } catch (e) { } }
+  return l; })();
+const DOMINIO = "@utenti.pingpong.app";
+const toEmail = u => (u.includes("@") ? u : u + DOMINIO).trim().toLowerCase();
+
+/* ---------- Face ID (come nell'app del CdI): la passkey resta solo nell'iPhone ----------
+   Dove l'iPhone lo permette (estensione PRF, iOS 18 o più recente) la passkey dà anche una chiave segreta:
+   da lì si ricava la chiave AES che cifra la sessione salvata nel telefono. Senza volto non si apre.
+   Dove PRF manca, Face ID fa da serratura dell'app. Supabase non c'entra: nessuna impostazione sul server.
+   Se l'app resta in sottofondo più di un minuto, al ritorno chiede di nuovo Face ID. */
+const FID = (() => {
+  const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  const rand = n => crypto.getRandomValues(new Uint8Array(n));
+  let st = null, key = null;
+  try { st = JSON.parse(localStorage.getItem("pp-bio") || "null"); } catch (e) { }
+  const salva = () => { try { st ? localStorage.setItem("pp-bio", JSON.stringify(st)) : localStorage.removeItem("pp-bio"); } catch (e) { } };
+  const nome = () => /iPhone/.test(navigator.userAgent) ? "Face ID" : /iPad|Macintosh/.test(navigator.userAgent) ? "Touch ID o Face ID" : "impronta o volto";
+  async function chiave(out, salt) {
+    const base = await crypto.subtle.importKey("raw", out, "HKDF", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt, info: new TextEncoder().encode("pingpong-sessione") },
+      base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  async function chiedi() {
+    const cred = await navigator.credentials.get({ publicKey: {
+      challenge: rand(32), rpId: location.hostname, userVerification: "required", timeout: 60000,
+      allowCredentials: [{ type: "public-key", id: unb64(st.credId) }],
+      extensions: { prf: { eval: { first: unb64(st.salt) } } } } });
+    const r = cred.getClientExtensionResults && cred.getClientExtensionResults();
+    return r && r.prf && r.prf.results && r.prf.results.first || null;
+  }
+  const F = {
+    ok: !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext && crypto.subtle),
+    nome, sbloccato: false,
+    attivo: () => !!st, forte: () => !!(st && st.prf), utente: () => (st && st.user) || "",
+    async disponibile() { try { return F.ok && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) { return false; } },
+    // con la chiave segreta, la sessione si salva solo cifrata (in chiaro resta solo in memoria)
+    async sigilla(sess) {
+      if (!st || !st.prf || !key || !sess) return;
+      const iv = rand(12), ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(sess)));
+      st.iv = b64(iv); st.ct = b64(ct); salva();
+    },
+    async attiva(sess, user) {
+      if (!(await F.disponibile())) throw new Error("Questo iPhone non ha " + nome() + " attivo (Impostazioni → Face ID e codice)");
+      const salt = rand(32);
+      const cred = await navigator.credentials.create({ publicKey: {
+        challenge: rand(32), rp: { name: "Ping Pong", id: location.hostname },
+        user: { id: rand(16), name: user || "ping pong", displayName: "Ping Pong · " + (user || "") },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "preferred", userVerification: "required" },
+        timeout: 60000, extensions: { prf: { eval: { first: salt } } } } });
+      st = { credId: b64(cred.rawId), salt: b64(salt), prf: false, user };
+      const ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
+      let out = ext.prf && ext.prf.results && ext.prf.results.first;
+      if (!out && ext.prf && ext.prf.enabled) { try { out = await chiedi(); } catch (e) { } }   // alcuni iPhone la danno solo al primo uso
+      if (out) { st.prf = true; key = await chiave(out, salt); await F.sigilla(sess); try { localStorage.removeItem("pp-session"); } catch (e) { } }
+      F.sbloccato = true; salva();
+      try { localStorage.setItem("pp-fid-chiesto", "1"); } catch (e) { }
+    },
+    disattiva() {
+      if (st && st.prf && S.session) { try { localStorage.setItem("pp-session", JSON.stringify(S.session)); } catch (e) { } }   // la sessione torna salvata normale
+      st = null; key = null; F.sbloccato = false; salva();
+    },
+    // restituisce la sessione decifrata (o null se Face ID fa solo da serratura)
+    async sblocca() {
+      const out = await chiedi();
+      let sess = null;
+      if (st.prf) {
+        if (!out) throw new Error("Face ID non ha restituito la chiave: entra con la password");
+        key = await chiave(out, unb64(st.salt));
+        const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(st.iv) }, key, unb64(st.ct));
+        sess = JSON.parse(new TextDecoder().decode(pt));
+      }
+      F.sbloccato = true; return sess;
+    },
+    blocca() { F.sbloccato = false; if (st && st.prf) { key = null; S.session = null; } },
+    errore: e => (e && (e.name === "NotAllowedError" || e.name === "AbortError")) ? "Riconoscimento annullato o non riuscito: riprova"
+      : (e && e.name === "OperationError") ? "Face ID non riconosciuto su questo iPhone: entra con la password" : (e && e.message) || "Non riuscito"
+  };
+  return F;
+})();
+const ICO_FID = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1"/><path d="M9.5 15.5c1.4 1 3.6 1 5 0"/></svg>`;
+
+// Dopo il primo accesso con la password: proposta di attivare Face ID su questo iPhone (una volta sola).
+function viewFidOffer() {
+  $("#tabs").hidden = true; const n = FID.nome();
+  $("#app").innerHTML = `<div class="hero"><div class="fid-big">${ICO_FID}</div><h1>Entra con ${n}</h1><p class="hint">La prossima volta entri guardando l'iPhone, senza scrivere la password. Vale solo per questo telefono.</p></div>
+    <div class="card"><p class="err" id="f-err"></p><button class="btn pri" style="width:100%" id="f-go">Attiva ${n}</button></div>
+    <button class="btn wide" id="f-no">Non ora</button>`;
+  const fine = () => { try { localStorage.setItem("pp-fid-chiesto", "1"); } catch (e) { } render(); };
+  $("#f-no").onclick = fine;
+  $("#f-go").onclick = async () => {    // dal tocco sul pulsante: l'iPhone chiede Face ID solo così
+    $("#f-go").disabled = true; $("#f-err").textContent = "";
+    try { await FID.attiva(S.session, utenteDi(S.session)); toast(n + " attivato"); fine(); }
+    catch (e) { $("#f-err").textContent = FID.errore(e); $("#f-go").disabled = false; }
+  };
+}
+const utenteDi = sess => String((sess && sess.user && sess.user.email) || "").split("@")[0];
+async function offriFid() {
+  let chiesto = false; try { chiesto = !!localStorage.getItem("pp-fid-chiesto"); } catch (e) { }
+  return !chiesto && !FID.attivo() && await FID.disponibile() ? viewFidOffer() : render();
+}
+
+/* ---------- accesso: Entra · Primo accesso (codice) · Nuova password (codice) ---------- */
+function viewLogin(mode) {
+  $("#tabs").hidden = true;
+  mode = mode || (LINK && LINK.c ? "primo" : LINK && LINK.r ? "pw" : "login");
+  const L = LINK || {}, val = (k) => esc(L[k] || "");
+  const hero = (t, sub) => `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>${t}</h1><p class="hint">${sub}</p></div>`;
+  const uField = `<label class="f"><span>Nome utente</span><input id="l-u" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="nome.cognome" value="${val("u")}"></label>`;
+  const conFid = mode === "login" && FID.attivo(), soloFid = conFid && !S.conPw;   // con Face ID attivo: solo Face ID, la password su richiesta
+  if (soloFid) $("#app").innerHTML = `<div class="hero" style="padding-top:8vh"><img src="icons/icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">Bentornato!</p></div>
+      <button class="fid-big" id="l-fid" aria-label="Entra con ${FID.nome()}" style="border:0;cursor:pointer;margin-top:4vh">${ICO_FID}</button>
+      <p style="text-align:center;font-weight:650;margin:14px 0 4px">Tocca per entrare con ${FID.nome()}</p>
+      <p class="err" id="l-ferr" style="text-align:center;margin:0 14px"></p>
+      <button class="btn wide" id="l-conpw" style="background:none;color:var(--muted);margin-top:5vh">Usa la password</button>`;
+  else if (mode === "login") $("#app").innerHTML = hero("Ping Pong", conFid ? "Bentornato!" : "Classifica, partite e tornei tra amici.")
+    + (conFid ? `<button class="btn wide fid pri" id="l-fid">${ICO_FID}<span>Entra con ${FID.nome()}</span></button><p class="err" id="l-ferr" style="text-align:center;margin:0 14px"></p><p class="hint" style="text-align:center">oppure con la password</p>` : "")
+    + `<div class="card">${uField}
+      <label class="f"><span>Password, o codice di 6 cifre</span><input id="l-p" type="password" autocomplete="current-password"></label>
+      <p class="hint" style="margin:-4px 0 8px">Prima volta? Scrivi il codice che ti ha mandato l'amministratore: poi scegli la tua password.</p>
+      <p class="err" id="l-err"></p><button class="btn ${conFid ? "" : "pri"}" style="width:100%" id="l-go">Entra</button></div>
+    <button class="btn wide" id="l-pw" style="background:none;color:var(--muted)">Password dimenticata: ho un codice</button>`;
+  else if (mode === "primo") $("#app").innerHTML = hero("Primo accesso", "Inserisci il nome utente e il codice che ti ha mandato l'amministratore.") + `<div class="card">${uField}
+      <label class="f"><span>Codice</span><input id="l-c" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="6 cifre" value="${val("c")}"></label>
+      <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Avanti</button></div><button class="btn wide" id="l-back">Indietro</button>`;
+  else if (mode === "scegli") $("#app").innerHTML = hero(`Ciao${S.attiva && S.attiva.nome ? " " + esc(S.attiva.nome) : ""}!`, "Il codice è giusto. Ora scegli la tua password: la userai per entrare.") + `<div class="card">
+      <input type="hidden" id="l-u" value="${val("u")}" autocomplete="username">
+      <label class="f"><span>Nome utente</span><input value="${val("u")}" disabled></label>
+      <label class="f"><span>Password (almeno 8 caratteri)</span><input id="l-p" type="password" autocomplete="new-password"></label>
+      <label class="f"><span>Ripeti la password</span><input id="l-p2" type="password" autocomplete="new-password"></label>
+      <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Entra nel gruppo</button></div><button class="btn wide" id="l-back">Indietro</button>`;
+  else $("#app").innerHTML = hero("Nuova password", "Inserisci il codice che ti ha mandato l'amministratore e scegli una password nuova.") + `<div class="card">${uField}
+      <label class="f"><span>Codice</span><input id="l-c" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="6 cifre" value="${val("r")}"></label>
+      <label class="f"><span>Nuova password (almeno 8 caratteri)</span><input id="l-p" type="password" autocomplete="new-password"></label>
+      <label class="f"><span>Ripeti la password</span><input id="l-p2" type="password" autocomplete="new-password"></label>
+      <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Salva e entra</button></div><button class="btn wide" id="l-back">Indietro</button>`;
+  const err = t => { $("#l-err").textContent = t; $("#l-go").disabled = false; };
+  if ($("#l-primo")) $("#l-primo").onclick = () => viewLogin("primo");
+  if ($("#l-pw")) $("#l-pw").onclick = () => viewLogin("pw");
+  if ($("#l-back")) $("#l-back").onclick = () => { S.attiva = null; viewLogin("login"); };
+  if (conFid && $("#l-u") && !$("#l-u").value) $("#l-u").value = FID.utente();
+  if ($("#l-conpw")) $("#l-conpw").onclick = () => { S.conPw = true; viewLogin("login"); };
+  if ($("#l-fid")) $("#l-fid").onclick = async () => {    // dal tocco sul pulsante: l'iPhone chiede Face ID solo così
+    $("#l-fid").disabled = true; $("#l-ferr").textContent = "";
+    try { const sess = await FID.sblocca(); if (sess) S.session = sess; if (!S.session) throw new Error("Entra con la password"); return render(); }
+    catch (e) { $("#l-ferr").textContent = FID.errore(e); $("#l-fid").disabled = false; }
+  };
+  const login = async (u, pw) => { const sess = await req("POST", "/auth/v1/token?grant_type=password", { auth: false, body: { email: toEmail(u), password: pw } });
+    if (FID.forte()) { FID.disattiva(); try { localStorage.removeItem("pp-fid-chiesto"); } catch (e) { } }   // entrato con la password senza Face ID: va riattivato
+    FID.sbloccato = true; setSession(sess); };
+  const go = async () => {
+    const u = ($("#l-u").value || "").trim().toLowerCase(), pw = $("#l-p") ? $("#l-p").value : "", c = $("#l-c") ? $("#l-c").value.trim() : "";
+    if (!u) return err("Scrivi il nome utente");
+    if ((mode === "scegli" || mode === "pw") && pw.length < 8) return err("La password deve avere almeno 8 caratteri");
+    if ((mode === "scegli" || mode === "pw") && pw !== $("#l-p2").value) return err("Le due password non sono uguali");
+    $("#l-go").disabled = true; $("#l-err").textContent = "";
+    try {
+      if (mode === "login") {
+        if (!pw) return err("Scrivi la password o il codice");
+        const cod = pw.replace(/[\s-]/g, "");
+        if (/^\d{6}$/.test(cod)) {   // 6 cifre: non può essere una password (minimo 8 caratteri), è un codice dell'amministratore
+          const [r, nome] = String(await rpc("pp_verifica_attivazione", { u, codice: cod }) || "").split("|");
+          if (r === "ok") { S.attiva = { u, c: cod, nome: nome || "" }; return viewLoginScegli(u); }
+          if (r === "utente") { LINK.u = u; LINK.r = cod; return viewLogin("pw"); }   // non è un primo accesso: forse è un codice per una nuova password
+          return err({ scaduto: "Il codice è scaduto: chiedine uno nuovo all'amministratore.", bloccato: "Troppi tentativi sbagliati: il codice è stato annullato. Chiedine uno nuovo.",
+            sbagliato: "Codice sbagliato. Controlla e riprova." }[r] || "Codice non valido");
+        }
+        try { await login(u, pw); } catch (e) { return err(e.status === 400 ? "Nome utente o password sbagliati" : /rate|limit/i.test(e.message) ? "Troppi tentativi: riprova tra un po'" : e.message); }
+        return offriFid();
+      }
+      if (mode === "primo") {
+        if (!c) return err("Scrivi il codice");
+        const [r, nome] = String(await rpc("pp_verifica_attivazione", { u, codice: c }) || "").split("|");   // «ok|Nome» se il codice è giusto
+        const msg = { utente: "Nome utente non trovato, o account già attivato: in quel caso usa «Entra».", scaduto: "Il codice è scaduto: chiedine uno nuovo all'amministratore.",
+          bloccato: "Troppi tentativi sbagliati: il codice è stato annullato. Chiedine uno nuovo.", sbagliato: "Codice sbagliato. Controlla e riprova." }[r];
+        if (msg) return err(msg);
+        S.attiva = { u, c, nome: nome || "" }; LINK && (LINK.u = u); return viewLoginScegli(u);
+      }
+      if (mode === "scegli") {   // l'account lo crea il database (pp_attiva), poi si entra con la password appena scelta
+        const r = await rpc("pp_attiva", { u: S.attiva.u, codice: S.attiva.c, pw });
+        const msg = { utente: "Account già attivato o nome utente non trovato: entra con la password.", esiste: "Account già attivato: entra con la password.",
+          scaduto: "Il codice è scaduto: chiedine uno nuovo all'amministratore.", bloccato: "Troppi tentativi sbagliati: il codice è stato annullato. Chiedine uno nuovo.",
+          sbagliato: "Il codice non è più valido: torna indietro e riscrivilo." }[r];
+        if (r !== "ok") return err(msg || "Non riuscito, riprova");
+        FID.disattiva(); await login(S.attiva.u, pw); FID.sbloccato = true;
+        S.attiva = null; try { sessionStorage.removeItem("pp-link"); } catch (e) { } LINK.u = LINK.c = LINK.r = null; return offriFid();
+      }
+      // nuova password
+      if (!c) return err("Scrivi il codice");
+      const ok = await rpc("pp_reimposta_password", { u, codice: c, nuova: pw });
+      if (!ok) return err("Nome utente o codice non validi (o codice scaduto). Dopo 5 tentativi il codice viene annullato.");
+      await login(u, pw); try { sessionStorage.removeItem("pp-link"); } catch (e) { } LINK.u = LINK.c = LINK.r = null; toast("Password cambiata"); return render();
+    } catch (e) { err(e.message || "Non riuscito"); }
+  };
+  if ($("#l-go")) $("#l-go").onclick = go;
+  $$("#app input").forEach(i => i.onkeydown = e => { if (e.key === "Enter") go(); });
+  if (mode === "primo" && L.u && L.c && !viewLogin.tried) { viewLogin.tried = true; go(); }   // dal link: verifica subito il codice
+}
+function viewLoginScegli(u) { const keep = LINK; window.__u = u; viewLogin("scegli"); $("#l-u").value = u; $$("#app input[disabled]")[0].value = u; }
+
+/* ---------- caricamento dati ---------- */
+/* ---------- aspetto: tema colore e chiaro/scuro (salvati su questo telefono) ---------- */
+const TEMI = [["oro", "Oro", "#F9C74F"], ["fuoco", "Fuoco", "#FF7A1A"], ["rubino", "Rubino", "#FF3B5C"], ["fucsia", "Fucsia", "#FF4FD8"],
+  ["viola", "Viola", "#A35BFF"], ["oceano", "Oceano", "#1FB6FF"], ["smeraldo", "Smeraldo", "#22D37E"], ["lime", "Lime", "#B6F23A"]];
+const leggiAspetto = () => { let t = "oro", m = "auto"; try { t = localStorage.getItem("pp-tema") || t; m = localStorage.getItem("pp-luce") || m; } catch (e) { } return { t: TEMI.some(x => x[0] === t) ? t : "oro", m }; };
+const scuroIphone = matchMedia("(prefers-color-scheme: dark)");
+function applicaAspetto() {
+  const { t, m } = leggiAspetto(), h = document.documentElement;
+  h.dataset.tema = t; h.dataset.luce = m === "auto" ? (scuroIphone.matches ? "scuro" : "chiaro") : m;
+  h.style.background = "";
+  requestAnimationFrame(() => {   // la barra di stato dell'iPhone prende il colore dello sfondo
+    const bg = getComputedStyle(document.body).backgroundColor, mt = document.querySelector('meta[name="theme-color"]'); if (mt && bg) mt.content = bg; });
+}
+applicaAspetto();
+try { scuroIphone.addEventListener("change", applicaAspetto); } catch (e) { scuroIphone.addListener && scuroIphone.addListener(applicaAspetto); }
+
+/* ---------- modalità sviluppatore ----------
+   pp-dev in questo telefono: "1" = versione in sviluppo, "0" = lo sviluppatore prova la versione degli altri.
+   Restituisce true se serve ricaricare la pagina per passare all'altra versione. */
+async function sviluppo() {
+  let d; try { d = await rpc("pp_sviluppo"); } catch (e) { return false; }
+  if (!d) return false;
+  S.dev = d; if (window.DEMO_HANDLER) return false;   // versione di prova in chat: niente cambi di versione
+  let f = null; try { f = localStorage.getItem("pp-dev"); } catch (e) { }
+  const base = window.PP_BASE || "./";
+  try {
+    if (d.sviluppatore && f === null) { localStorage.setItem("pp-dev", "1"); if (base !== "./") { location.reload(); return true; } }
+    if (!d.sviluppatore && f !== null) { localStorage.removeItem("pp-dev"); if (f === "1" && d.rilasciata && base === "./") { location.reload(); return true; } }
+  } catch (e) { }
+  return false;
+}
+async function loadGroups() {
+  S.groups = await rpc("pp_my_groups") || [];
+  let last = null; try { last = localStorage.getItem("pp-group"); } catch (e) { }
+  const ok = S.groups.filter(g => g.status === "approved");
+  S.g = ok.find(g => g.group_id === last) || ok[0] || null;
+}
+async function loadData() {
+  const g = S.g.group_id, q = s => req("GET", "/rest/v1/" + s);
+  const [grp, mem, mat, tor] = await Promise.all([q(`pp_groups?id=eq.${g}&select=*`), q(`pp_members?group_id=eq.${g}&select=*&order=requested_at`),
+    q(`pp_matches?group_id=eq.${g}&select=*&order=played_on,created_at`), q(`pp_tournaments?group_id=eq.${g}&select=*&order=created_at.desc`)]);
+  const inv = S.g.role === "admin" ? await rpc("pp_inviti", { g }).catch(() => []) : [];
+  const dop = await q(`pp_doppi?group_id=eq.${g}&select=*&order=played_on,created_at`).catch(() => []);
+  S.data = { group: grp[0], members: mem, matches: mat, tournaments: tor, invites: inv || [], doppi: (dop || []).map(doppio) };
+  computeStats();
+}
+
+/* ---------- doppio: la partita 2 contro 2 si presenta come una partita normale
+   (p1/p2 = primo giocatore di ogni coppia, a2/b2 = i compagni, giocatori = tutti e quattro) ---------- */
+function doppio(d) {
+  const w = v => v === "a" ? d.a1 : d.b1;
+  return Object.assign({}, d, { doppio: true, p1: d.a1, p2: d.b1, tournament_id: null, winner: w(d.vince), giocatori: [d.a1, d.a2, d.b1, d.b2],
+    proposta: d.proposta ? Object.assign({}, d.proposta, { winner: w(d.proposta.vince) }) : null });
+}
+const gioc = m => m.giocatori || [m.p1, m.p2];
+const lato = (m, i) => { const D = S.data; return i === 1 ? (m.doppio ? `${D.name(m.p1)} e ${D.name(m.a2)}` : D.name(m.p1)) : (m.doppio ? `${D.name(m.p2)} e ${D.name(m.b2)}` : D.name(m.p2)); };
+const tutte = D => D.matches.concat(D.doppi).sort((x, y) => x.played_on < y.played_on ? -1 : x.played_on > y.played_on ? 1 : (x.created_at < y.created_at ? -1 : 1));
+const fn = (m, singolo, dop) => m.doppio ? dop : singolo;   // nome della funzione del database giusta
+
+/* ---------- statistiche: Elo (1200 di partenza), percentuali, testa a testa ---------- */
+/* ---------- peso di una partita: al meglio dei 3 set vale una volta e mezza una da 1 set ----------
+   (2 o 3 set giocati = partita da 3 set; 1 set, o «solo chi ha vinto» = partita da 1 set)
+   classifica: 30 punti in palio da 3 set, 20 da 1 set — esperienza: 10/30 da 3 set, 7/20 da 1 set; in doppio la metà */
+const peso = m => (m.sets || []).length >= 2 ? 3 : 2;
+const kElo = m => 10 * peso(m);
+
+/* ---------- stagioni: le classifiche valgono per l'anno solare (si azzerano il 31/12), i livelli no ---------- */
+const ANNO = () => new Date().getFullYear();
+const annoDi = d => +String(d || "").slice(0, 4);
+// anni già finiti che hanno partite confermate (dal più recente)
+const stagioniPassate = D => [...new Set(D.matches.concat(D.doppi).filter(m => m.status === "confirmed").map(m => annoDi(m.played_on)))].filter(a => a < ANNO()).sort((a, b) => b - a);
+// classifiche di un anno passato, senza toccare quelle della stagione in corso
+function stagione(anno) {
+  const D = S.data; computeStats(anno);
+  const r = { anno, ranking: D.ranking.filter(p => p.w + p.l), doppioRank: D.doppioRank, players: D.players,
+    partite: D.matches.filter(m => m.status === "confirmed" && annoDi(m.played_on) === anno).length, doppi: D.doppi.filter(m => m.status === "confirmed" && annoDi(m.played_on) === anno).length,
+    tornei: D.tournaments.filter(t => t.status !== "iscrizioni" && annoDi(t.created_at) === anno).map(t => ({ t, st: tourState(t) })) };
+  computeStats(); return r;
+}
+function computeStats(anno) {
+  anno = anno || ANNO();
+  const D = S.data, P = {}; D.anno = anno;
+  // punti esperienza (livelli): contano tutte le partite di sempre, non si azzerano
+  D.xp = {}; const xp = (id, n) => D.xp[id] = (D.xp[id] || 0) + n;
+  D.matches.filter(m => m.status === "confirmed").forEach(m => [m.p1, m.p2].forEach(id => xp(id, (id === m.winner ? 30 : 10) * peso(m) / 3)));
+  D.doppi.filter(m => m.status === "confirmed").forEach(m => m.giocatori.forEach((id, i) => xp(id, ((i < 2) === (m.vince === "a") ? 15 : 5) * peso(m) / 3)));
+  D.members.filter(m => m.status === "approved").forEach((m, i) => P[m.user_id] = { id: m.user_id, name: m.display_name, color: COLORS[i % COLORS.length], role: m.role, avatar: m.avatar,
+    elo: 1200, delta: 0, w: 0, l: 0, dw: 0, dl: 0, ns: 0, sw: 0, sl: 0, pw: 0, pl: 0, form: [], best: 0, cur: 0, dec: [0, 0], h2h: {}, tw: 0, tf: 0 });
+  const name = id => (P[id] || D.members.find(m => m.user_id === id) || { display_name: "?" }).name || (D.members.find(m => m.user_id === id) || {}).display_name || "?";
+  D.name = name;
+  const conf = D.matches.filter(m => m.status === "confirmed" && annoDi(m.played_on) === anno);
+  conf.forEach(m => {
+    const A = P[m.p1], B = P[m.p2]; if (!A || !B) return;
+    const aw = m.winner === m.p1, W = aw ? A : B, L = aw ? B : A;
+    const ea = 1 / (1 + Math.pow(10, (B.elo - A.elo) / 400)), sa = aw ? 1 : 0;
+    const nSet = m.sets.length, k = kElo(m);
+    const d = Math.round(k * (sa - ea)); A.elo += d; B.elo -= d; A.delta = d; B.delta = -d;
+    W.w++; L.l++; if (nSet) { A.ns++; B.ns++; }
+    m.sets.forEach(([x, y]) => { A.pw += x; A.pl += y; B.pw += y; B.pl += x; if (x > y) { A.sw++; B.sl++; } else { B.sw++; A.sl++; } });
+    [W, L].forEach(p => { p.form.push(p === W ? "W" : "L"); });
+    W.cur = W.cur > 0 ? W.cur + 1 : 1; L.cur = L.cur < 0 ? L.cur - 1 : -1; W.best = Math.max(W.best, W.cur);
+    if (nSet >= 3) { const a = m.sets.filter(([x, y]) => x > y).length, b = nSet - a; if (Math.abs(a - b) === 1) { W.dec[0]++; W.dec[1]++; L.dec[1]++; } }
+    const h = (p, o) => p.h2h[o.id] = p.h2h[o.id] || [0, 0]; h(W, L)[0]++; h(L, W)[1]++;
+  });
+  D.tournaments.filter(t => t.status !== "iscrizioni" && annoDi(t.created_at) === anno).forEach(t => { const st = tourState(t); if (st.champion && P[st.champion]) P[st.champion].tw++; if (st.finalists) st.finalists.forEach(f => { if (f !== st.champion && P[f]) P[f].tf++; }); });
+  // classifica del doppio: ogni coppia vale la media dei due, e i compagni guadagnano o perdono gli stessi punti
+  const Dp = {}; Object.values(P).forEach(p => Dp[p.id] = { id: p.id, name: p.name, color: p.color, avatar: p.avatar, elo: 1200, delta: 0, w: 0, l: 0 });
+  D.doppi.filter(m => m.status === "confirmed" && annoDi(m.played_on) === anno).forEach(m => {
+    const A = [Dp[m.a1], Dp[m.a2]], B = [Dp[m.b1], Dp[m.b2]]; if (A.concat(B).some(x => !x)) return;
+    const ra = (A[0].elo + A[1].elo) / 2, rb = (B[0].elo + B[1].elo) / 2, aw = m.vince === "a";
+    const d = Math.round(kElo(m) * ((aw ? 1 : 0) - 1 / (1 + Math.pow(10, (rb - ra) / 400))));
+    A.forEach(x => { x.elo += d; x.delta = d; aw ? x.w++ : x.l++; }); B.forEach(x => { x.elo -= d; x.delta = -d; aw ? x.l++ : x.w++; });
+    [m.a1, m.a2].forEach(id => aw ? P[id].dw++ : P[id].dl++); [m.b1, m.b2].forEach(id => aw ? P[id].dl++ : P[id].dw++);
+  });
+  D.doppioRank = Object.values(Dp).filter(p => p.w + p.l).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l));
+  D.players = P;
+  D.trofei = {};   // vittorie contro la nemica giurata, di sempre
+  D.matches.concat(D.doppi).filter(m => m.status === "confirmed").forEach(m => vittoriaRivale(m).forEach(w => D.trofei[w] = (D.trofei[w] || 0) + 1));
+  D.ranking = Object.values(P).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l));
+  // «La mia classifica»: tutti i giocatori, ma contando solo le partite giocate da quando sono entrato io nel gruppo
+  const io = D.members.find(m => m.user_id === uid()), dal = io && io.approved_at ? isoLocale(io.approved_at) : null;
+  D.mine = null;
+  if (dal && conf.some(m => m.played_on < dal)) {
+    const Q = {}; Object.values(P).forEach(p => Q[p.id] = { id: p.id, name: p.name, color: p.color, elo: 1200, delta: 0, w: 0, l: 0 });
+    conf.filter(m => m.played_on >= dal).forEach(m => {
+      const A = Q[m.p1], B = Q[m.p2]; if (!A || !B) return;
+      const aw = m.winner === m.p1, ea = 1 / (1 + Math.pow(10, (B.elo - A.elo) / 400)), k = kElo(m);
+      const d = Math.round(k * ((aw ? 1 : 0) - ea)); A.elo += d; B.elo -= d; A.delta = d; B.delta = -d; (aw ? A : B).w++; (aw ? B : A).l++;
+    });
+    D.mine = { dal, ranking: Object.values(Q).sort((a, b) => b.elo - a.elo || (b.w - b.l) - (a.w - a.l)) };
+  }
+  // una partita entra in classifica quando l'hanno confermata tutti e due i giocatori: qui quelle che mancano a me
+  D.tutte = tutte(D);
+  D.toConfirm = D.tutte.filter(m => m.status === "pending" && gioc(m).includes(uid()) && !(m.conferme || []).includes(uid()));
+  // correzioni proposte da altri su partite già confermate: le confermo io se sono uno dei due giocatori
+  D.toFix = D.tutte.filter(m => m.proposta && m.status === "confirmed" && gioc(m).includes(uid()) && !(m.proposta_ok || []).includes(uid()));
+  D.daFare = D.toConfirm.length + D.toFix.length;
+  // tornei in cui sono invitato e non ho ancora risposto
+  D.invitiT = D.tournaments.filter(t => t.status === "iscrizioni" && t.players.includes(uid()) && !(t.iscritti || []).includes(uid()) && !(t.rifiutati || []).includes(uid()));
+  D.isAdmin = (D.members.find(m => m.user_id === uid()) || {}).role === "admin";
+}
+
+/* ---------- tornei: girone (classifica) ed eliminazione diretta (tabellone) ---------- */
+function tourState(t) {
+  const ms = S.data.matches.filter(m => m.tournament_id === t.id && m.status === "confirmed");
+  if (t.kind === "girone") {
+    const tab = {}; t.players.forEach(p => tab[p] = { id: p, g: 0, w: 0, sd: 0, pd: 0 });
+    ms.forEach(m => { [m.p1, m.p2].forEach(p => { if (tab[p]) tab[p].g++; }); if (tab[m.winner]) tab[m.winner].w++;
+      const a = m.sets.filter(([x, y]) => x > y).length, b = m.sets.length - a, px = m.sets.reduce((s, [x]) => s + x, 0), py = m.sets.reduce((s, [, y]) => s + y, 0);
+      if (tab[m.p1]) { tab[m.p1].sd += a - b; tab[m.p1].pd += px - py; } if (tab[m.p2]) { tab[m.p2].sd += b - a; tab[m.p2].pd += py - px; } });
+    const rows = Object.values(tab).sort((a, b) => b.w - a.w || b.sd - a.sd || b.pd - a.pd);
+    const total = t.players.length * (t.players.length - 1) / 2, done = new Set(ms.map(m => [m.p1, m.p2].sort().join())).size;
+    const pairs = []; for (let i = 0; i < t.players.length; i++) for (let j = i + 1; j < t.players.length; j++) {
+      const a = t.players[i], b = t.players[j], key = [a, b].sort().join(); if (!ms.some(m => [m.p1, m.p2].sort().join() === key)) pairs.push({ a, b, key: "g:" + key }); }
+    return { rows, total, done, open: pairs, champion: done === total && total ? rows[0].id : null, finalists: null };
+  }
+  // eliminazione diretta: il turno 0 sta in bracket.r0 (coppie; null = turno libero), i turni dopo si ricavano dai risultati
+  const rounds = [];
+  let cur = (t.bracket && t.bracket.r0 || []).map(x => ({ a: x[0], b: x[1] }));
+  for (let r = 0; cur.length; r++) {
+    cur.forEach((m, i) => { m.key = `r${r}m${i}`; const mm = ms.find(x => x.round_key === m.key);
+      // turno libero solo se l'avversario manca davvero (non se deve ancora uscire dal turno prima)
+      if (!m.wait && m.a && !m.b) m.win = m.a; else if (!m.wait && m.b && !m.a) m.win = m.b; else if (mm && m.a && m.b) { m.win = mm.winner; m.match = mm; }
+      if (!m.win && S.data.matches.some(x => x.tournament_id === t.id && x.round_key === m.key && x.status === "pending")) m.pend = true; });
+    rounds.push(cur);
+    if (cur.length === 1) break;
+    const nx = []; for (let i = 0; i < cur.length; i += 2) nx.push({ a: cur[i].win || null, b: cur[i + 1] ? cur[i + 1].win || null : null, wait: !cur[i].win || (cur[i + 1] && !cur[i + 1].win) });
+    nx.forEach(m => { if (m.wait) { m.pa = !m.a; m.pb = !m.b; } });
+    cur = nx;
+  }
+  const fin = rounds[rounds.length - 1] && rounds[rounds.length - 1][0];
+  const open = rounds.flat().filter(m => m.a && m.b && !m.win && !m.wait);
+  return { rounds, open, champion: fin && fin.win && !fin.wait ? fin.win : null, finalists: fin && fin.a && fin.b ? [fin.a, fin.b] : null };
+}
+function seedBracket(players) {
+  const P = S.data.players, ps = [...players].sort((a, b) => (P[b] ? P[b].elo : 0) - (P[a] ? P[a].elo : 0));
+  let n = 1; while (n < ps.length) n *= 2;
+  const order = n => { let o = [1]; while (o.length < n) { const m = o.length * 2 + 1; o = o.flatMap(x => [x, m - x]); } return o; };   // 1-8, 4-5, 2-7, 3-6…
+  const slots = order(n).map(s => ps[s - 1] || null), pairs = [];
+  for (let i = 0; i < n; i += 2) pairs.push([slots[i], slots[i + 1]]);
+  return { r0: pairs };
+}
+
+/* ---------- schermate ---------- */
+const ICONS = { classifica: '<path d="M8 21V10M16 21V4M4 21v-6M12 21v-8M20 21v-3"/>', partite: '<circle cx="12" cy="12" r="9"/><path d="M3.5 9h17M3.5 15h17"/>',
+  nuova: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', tornei: '<path d="M8 4h8v4a4 4 0 0 1-8 0zM6 5H4v1a3 3 0 0 0 3 3M18 5h2v1a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/>',
+  gruppo: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-4-5.6"/>' };
+function tabsBar() {
+  const D = S.data, n = { partite: D.daFare, tornei: D.invitiT.length };
+  $("#tabs").hidden = false;
+  $("#tabs").innerHTML = [["classifica", "Classifica"], ["partite", "Storico"], ["nuova", "Nuova"], ["tornei", "Tornei"], ["gruppo", "Gruppo"]].map(([k, l]) =>
+    `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="tl">${l}</span>${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
+  $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.profilo = false; S.scelta = null; S.pickD = null; draw(); scrollTo(0, 0); });
+}
+// avatar: il disegno scelto (avatars.js) oppure l'iniziale su un colore
+/* ---------- la mossa si potenzia con il livello: cornice bronzo (Lv 3-4), argento (5-6), oro (7-8), aura di fuoco (9) ---------- */
+const aura = p => { if (!p || !p.id || !S.data || !S.data.xp) return ""; const n = livello(p.id).n; return n >= 9 ? " aura4" : n >= 7 ? " aura3" : n >= 5 ? " aura2" : n >= 3 ? " aura1" : ""; };
+const av = (p, sz) => { const A = p && p.avatar && window.AVATARS && AVATARS[p.avatar], dim = sz ? `width:${sz}px;height:${sz}px;` : "";
+  return A ? `<span class="av img${aura(p)}" style="${dim}">${A.svg}</span>` : `<span class="av" style="background:${p ? p.color : "#555"};${dim}">${esc(initials(p ? p.name : "?"))}</span>`; };
+
+/* ---------- rivalità: ogni mossa ha una nemica giurata; batterla vale un trofeo (non cambia i punti) ---------- */
+const RIVALI = [["a05", "a09", "Il ghiaccio contro il vulcano"], ["a01", "a21", "Il fuoco contro il mostro marino"], ["a02", "a10", "Il fulmine contro il muro d'acciaio"],
+  ["a03", "a23", "Il demone contro la fenice"], ["a04", "a24", "Il drago contro il campione leggendario"], ["a06", "a26", "Il tornado contro il titano"],
+  ["a07", "a12", "La pozione contro la strega"], ["a08", "a16", "L'ombra contro il fantasma"], ["a11", "a22", "Il re del tavolo contro la bomba"],
+  ["a13", "a15", "Il samurai contro il ninja"], ["a14", "a19", "Il falco contro il vento"], ["a17", "a20", "Il negromante contro il vampiro"], ["a18", "a25", "Le rune contro il ciclone"]];
+const nemica = a => { const r = RIVALI.find(x => x[0] === a || x[1] === a); return r ? { a: r[0] === a ? r[1] : r[0], motto: r[2] } : null; };
+const mossaDi = id => { const p = S.data.players[id]; return p && p.avatar && window.AVATARS && AVATARS[p.avatar] ? { k: p.avatar, n: AVATARS[p.avatar].n } : null; };
+// la vittoria è contro la propria nemica giurata?
+const vittoriaRivale = m => { const W = m.winner === m.p1 ? (m.doppio ? [m.p1, m.a2] : [m.p1]) : (m.doppio ? [m.p2, m.b2] : [m.p2]), L = gioc(m).filter(x => !W.includes(x));
+  return W.filter(w => { const mw = mossaDi(w), n = mw && nemica(mw.k); return n && L.some(l => (mossaDi(l) || {}).k === n.a); }); };
+
+/* ---------- livelli: esperienza = 10 punti per ogni partita giocata, 30 se vinta (solo partite confermate) ---------- */
+const LIVELLI = [[0, "Garzone della Taverna", "🍺"], [50, "Scudiero del Bastione", "🗡️"], [120, "Mercenario Senza Pietà", "🪓"],
+  [220, "Cacciatore di Troll", "👹"], [360, "Evocatore di Spettri", "💀"], [540, "Arcimago delle Tempeste", "🔮"],
+  [780, "Cavaliere Nero della Rocca", "🏰"], [1100, "Domatore di Draghi", "🐉"], [1500, "Re dei Mille Regni", "👑"]];
+function livello(id) {
+  const p = S.data.players[id] || { w: 0, l: 0, dw: 0, dl: 0 }, xp = (S.data.xp || {})[id] || 0;
+  let n = 0; while (n + 1 < LIVELLI.length && xp >= LIVELLI[n + 1][0]) n++;
+  const da = LIVELLI[n][0], a = LIVELLI[n + 1] ? LIVELLI[n + 1][0] : null;
+  return { n: n + 1, nome: LIVELLI[n][1], ico: LIVELLI[n][2], xp, prossimo: LIVELLI[n + 1] ? LIVELLI[n + 1][1] : null, manca: a ? a - xp : 0, perc: a ? Math.round((xp - da) / (a - da) * 100) : 100 };
+}
+const lvBadge = id => { const L = livello(id); return `<span class="lv t${L.n <= 3 ? 1 : L.n <= 6 ? 2 : 3}">Lv ${L.n}</span>`; };
+
+/* ---------- mosse (avatar): una per giocatore nel gruppo, obbligatoria ---------- */
+function gridAvatar() {
+  const D = S.data, mio = (D.members.find(m => m.user_id === uid()) || {}).avatar, presi = {};
+  D.members.forEach(m => { if (m.avatar && m.user_id !== uid() && m.status === "approved") presi[m.avatar] = m.display_name; });
+  return `<div class="avs">${Object.entries(window.AVATARS || {}).map(([k, a]) => `<button type="button" class="${mio === k ? "on" : ""}${presi[k] ? " preso" : ""}" ${presi[k] ? "disabled" : ""} data-avatar="${k}" aria-label="${esc(a.n)}"><i class="ic">${a.svg}</i><small>${esc(a.n)}${presi[k] ? `<em>di ${esc(presi[k])}</em>` : ""}</small></button>`).join("")}</div>`;
+}
+// riga di un giocatore da scegliere: immagine, nome, livello e mossa
+function rigaScelta(id, attr, on) {
+  const D = S.data, p = D.players[id] || {}, L = livello(id), mossa = p.avatar && window.AVATARS && AVATARS[p.avatar] ? AVATARS[p.avatar].n : "";
+  return `<div class="row tap scelta${on ? " on" : ""}" ${attr}>${av(p, 48)}<span class="n"><b>${esc(p.name || D.name(id))} ${lvBadge(id)}</b><em class="lvn">${L.ico} ${esc(L.nome)}</em>${mossa ? `<em>✦ ${esc(mossa)}</em>` : ""}</span>${on ? `<b class="chev" style="color:var(--accInk)">✓</b>` : `<b class="chev">›</b>`}</div>`;
+}
+function draw() {
+  tabsBar();
+  const D = S.data, P = D.players, g = D.group;
+  const mioM = D.members.find(m => m.user_id === uid());
+  if (mioM && mioM.status === "approved" && !mioM.avatar && window.AVATARS) {   // senza mossa non si entra: va scelta per prima cosa
+    $("#tabs").hidden = true;
+    $("#app").innerHTML = `<div class="top"><small>${esc(g.name)}</small><h1>Scegli la tua mossa</h1></div>
+      <p class="hint" style="margin:0 18px 6px">È la tua immagine nel gruppo e la vedono tutti. Ognuno ha la sua: quelle già prese da altri non si possono scegliere. Potrai cambiarla quando vuoi da Gruppo › Il tuo profilo.</p>
+      <div class="card">${gridAvatar()}</div>`;
+    $$("[data-avatar]").forEach(b => b.onclick = () => { if (b.disabled) return; act(() => rpc("pp_set_avatar", { a: b.dataset.avatar }), "Mossa scelta: benvenuto!"); });
+    return;
+  }
+  $("#tabs").hidden = false;
+  const top = (t, small, back) => `<div class="top">${back ? `<button class="back" id="back">‹ ${esc(back)}</button>` : `<small>${esc(small || "")}</small>`}<h1>${esc(t)}</h1></div>`;
+  let h = "";
+  const daGruppo = S.tab === "gruppo" && String(S.sub || "").startsWith("g:");
+  const arch = S.tab === "classifica" && String(S.sub || "").startsWith("arch");
+  const riga = (p, i) => `<div class="row"><span class="pos">${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>${av(P[p.id] || p)}<span class="n"><b>${esc(p.name)}</b><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span><span class="pts">${p.elo}</span></div>`;
+  if (arch && S.sub === "arch") {   // archivio: elenco delle stagioni passate
+    const anni = stagioniPassate(D);
+    h = top("Archivio", "", "Classifica") + `<p class="hint" style="margin:0 18px 8px">Le classifiche si azzerano il 31 dicembre: qui restano quelle finali di ogni anno.</p>
+      <div class="card">${anni.length ? anni.map(a => { const st = stagione(a), c = st.ranking[0];
+        return `<div class="row tap" data-arch="${a}"><span class="pos">📜</span><span class="n"><b>Stagione ${a}</b><em>${c ? `🏆 ${esc(c.name)} · ` : ""}${st.partite + st.doppi} partite</em></span><b class="chev">›</b></div>`; }).join("")
+        : `<p class="empty">Ancora nessuna stagione conclusa. La prima finisce il 31 dicembre ${ANNO()}.</p>`}</div>`;
+  } else if (arch) {   // una stagione passata
+    const st = stagione(+S.sub.slice(5)), pod = st.ranking.slice(0, 3);
+    h = top(`Stagione ${st.anno}`, "", "Archivio") +
+      (pod.length ? `<div class="card podio"><h3>Podio</h3>${pod.map((p, i) => `<div class="row"><span class="pos med">${["🥇", "🥈", "🥉"][i]}</span>${av(P[p.id] || p, 44)}<span class="n"><b>${esc(p.name)}</b><em>${p.elo} punti · ${p.w}V · ${p.l}P</em></span></div>`).join("")}</div>` : "") +
+      `<div class="card"><h3>Classifica finale</h3>${st.ranking.length ? st.ranking.map(riga).join("") : `<p class="empty">Nessuna partita in singolo.</p>`}</div>` +
+      (st.doppioRank.length ? `<div class="card"><h3>Classifica del doppio</h3>${st.doppioRank.map(riga).join("")}</div>` : "") +
+      (st.tornei.length ? `<div class="card"><h3>Tornei</h3>${st.tornei.map(({ t, st: x }) => `<div class="kv"><span>${esc(t.name)}</span><b>${x.champion ? "🏆 " + esc(D.name(x.champion)) : "non concluso"}</b></div>`).join("")}</div>` : "") +
+      `<p class="hint" style="text-align:center">${st.partite} partite in singolo${st.doppi ? ` e ${st.doppi} in doppio` : ""} nel ${st.anno}.</p>`;
+  } else if ((S.tab === "classifica" && S.sub) || daGruppo) {   // scheda giocatore (dalla Classifica o da Gruppo › Statistiche giocatori)
+    const p = P[daGruppo ? S.sub.slice(2) : S.sub]; if (!p) { S.sub = daGruppo ? "giocatori" : null; return draw(); }
+    const n = p.w + p.l, others = D.ranking.filter(o => o.id !== p.id && p.h2h[o.id]);
+    const L = livello(p.id);
+    h = top(p.name, "", daGruppo ? "Giocatori" : "Classifica") + `<p class="hint" style="margin:-2px 18px 8px">Numeri della stagione ${D.anno}: si azzerano il 31 dicembre. Il livello invece resta.</p><div class="card"><div class="row" style="border:0;padding:0 0 10px">${av(p, 52)}<span class="n"><b>${lvBadge(p.id)} ${L.ico} ${esc(L.nome)}</b><em>${Math.round(L.xp)} punti esperienza${L.prossimo ? ` · mancano ${Math.ceil(L.manca)} per «${esc(L.prossimo)}»` : " · livello massimo"}</em></span></div>
+      <div class="bar"><i style="width:${L.perc}%"></i></div></div><div class="card"><div class="big"><div><b>${pct(p.w, n)}%</b><span>partite vinte</span></div><div><b>${p.ns ? pct(p.sw, p.sw + p.sl) + "%" : "—"}</b><span>set vinti</span></div><div><b>${p.ns ? pct(p.pw, p.pw + p.pl) + "%" : "—"}</b><span>punti vinti</span></div></div>
+      ${p.ns < n ? `<p class="hint" style="margin:8px 0 0">Set e punti contano solo ${p.ns === 1 ? "la partita" : "le " + p.ns + " partite"} con il punteggio; ${n - p.ns === 1 ? "l'altra vale" : "le altre " + (n - p.ns) + " valgono"} solo come vittoria o sconfitta.</p>` : ""}
+      <div class="kv" style="margin-top:10px"><span>Punteggio</span><b>${p.elo}${p.delta ? ` <small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</b></div>
+      <div class="kv"><span>Partite</span><b>${p.w} vinte · ${p.l} perse</b></div>
+      ${p.dw + p.dl ? `<div class="kv"><span>In doppio</span><b>${p.dw} vinte · ${p.dl} perse</b></div>` : ""}
+      <div class="kv"><span>Ultime ${Math.min(6, p.form.length)}</span><span class="form">${p.form.slice(-6).map(f => `<span class="${f}">${f === "W" ? "V" : "P"}</span>`).join("") || "—"}</span></div>
+      <div class="kv"><span>Serie migliore</span><b>${p.best ? p.best + (p.best === 1 ? " vittoria" : " vittorie") : "—"}</b></div>
+      <div class="kv"><span>Set decisivi</span><b>${p.dec[1] ? `${p.dec[0]} su ${p.dec[1]} vinti` : "—"}</b></div>
+      <div class="kv"><span>Tornei</span><b>${p.tw || p.tf ? [p.tw ? `${p.tw} vint${p.tw === 1 ? "o" : "i"}` : "", p.tf ? `${p.tf} final${p.tf === 1 ? "e" : "i"}` : ""].filter(Boolean).join(" · ") : "—"}</b></div></div>
+      ${(() => { const mo = mossaDi(p.id), ne = mo && nemica(mo.k); if (!ne) return "";
+        const chi = D.members.find(x => x.avatar === ne.a && x.status === "approved"), nT = (D.trofei || {})[p.id] || 0;
+        return `<div class="card"><h3>⚔️ Rivalità</h3><p class="hint" style="margin-top:0">${esc(ne.motto)}</p>
+          <div class="kv"><span>Mossa</span><b>✦ ${esc(mo.n)}</b></div><div class="kv"><span>Nemica giurata</span><b>✦ ${esc(AVATARS[ne.a].n)}${chi ? ` · di ${esc(chi.display_name)}` : " · non la usa nessuno"}</b></div>
+          <div class="kv"><span>Trofei rivalità</span><b>${nT ? "🏆".repeat(Math.min(nT, 5)) + (nT > 5 ? ` ×${nT}` : "") : "nessuno, per ora"}</b></div></div>`; })()}
+      <div class="card"><h3>Testa a testa</h3>${others.map(o => { const [a, b] = p.h2h[o.id]; return `<div class="kv"><span>vs ${esc(o.name)}</span><b>${a}–${b}</b></div><div class="bar"><i style="width:${pct(a, a + b)}%"></i></div>`; }).join("") || `<p class="empty">Ancora nessuna partita.</p>`}</div>
+      <div class="card"><h3>Ultime partite</h3>${matchList(D.tutte.filter(m => m.status === "confirmed" && gioc(m).includes(p.id)).slice(-8).reverse())}</div>`;
+    const mm = D.members.find(x => x.user_id === p.id);
+    if (daGruppo && D.isAdmin && p.id !== uid() && mm) h += `<div class="card"><h3>Amministrazione</h3>
+        <button class="btn wide" style="margin:0 0 10px;width:100%" data-pw="${p.id}">Codice per una nuova password</button>
+        <button class="btn wide" style="margin:0 0 10px;width:100%" data-adm="${p.id}|${mm.role === "admin" ? "player" : "admin"}">${mm.role === "admin" ? "Togli da amministratore" : "Rendi amministratore"}</button>
+        <button class="btn danger wide" style="margin:0;width:100%" data-rem="${p.id}">Togli dal gruppo</button></div>`;
+  } else if (S.tab === "classifica") {
+    const dop = S.vista === "doppio" && D.doppi.length, mia = !dop && S.vista === "mia" && D.mine, R = dop ? D.doppioRank : mia ? D.mine.ranking : D.ranking;
+    const passate = stagioniPassate(D), vuota = !D.ranking.some(p => p.w + p.l);
+    h = top("Classifica", `${g.name} · stagione ${D.anno}`) +
+      (vuota && passate.length ? `<p class="hint" style="margin:0 18px 8px">🎉 Nuova stagione: si riparte tutti da 1200. La classifica del ${passate[0]} è nell'Archivio.</p>` : "") +
+      (D.mine || D.doppi.length ? `<div class="seg" id="c-vista" style="margin:0 14px 4px"><button data-v="generale" class="${mia || dop ? "" : "on"}">Generale</button>${D.mine ? `<button data-v="mia" class="${mia ? "on" : ""}">Dal mio ingresso</button>` : ""}${D.doppi.length ? `<button data-v="doppio" class="${dop ? "on" : ""}">Doppio</button>` : ""}</div>
+        <p class="hint" style="margin:6px 18px 0">${dop ? "Solo le partite in doppio: la coppia vale la media dei due, e i compagni prendono gli stessi punti." : mia ? `Conta solo le partite in singolo dal ${dlab(D.mine.dal)}, da quando fai parte del gruppo.` : "Conta tutte le partite in singolo del gruppo."}</p>` : "") +
+      `<div class="card">${dop && !R.length ? `<p class="empty">Ancora nessun doppio confermato.</p>` : ""}${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)} ${lvBadge(p.id)}</b><em class="lvn">${livello(p.id).ico} ${esc(livello(p.id).nome)}</em><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
+        <span class="pts">${p.elo}${p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</span></div>`).join("")}</div>
+      <div class="card"><div class="row tap" data-arch="" style="border:0;padding:2px 0"><span class="pos">📜</span><span class="n"><b>Archivio delle stagioni</b><em>${passate.length ? `Classifiche finali: ${passate.join(", ")}` : `La stagione ${D.anno} si chiude il 31 dicembre`}</em></span><b class="chev">›</b></div></div>
+      ${D.daFare ? `<button class="btn pri wide" id="go-conf">${D.daFare === 1 ? (D.toFix.length ? "1 correzione da confermare" : "1 partita da confermare") : D.daFare + " cose da confermare"}</button>` : ""}
+      <div class="card"><h3>Ultime partite</h3>${matchList(D.tutte.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
+      <p class="hint" style="text-align:center">Ogni anno la classifica riparte da capo: il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te. Una partita al meglio dei 3 set vale una volta e mezza una da 1 set, sia per la classifica sia per l'esperienza. Il livello sale con l'esperienza: in una partita da 3 set 10 punti se la giochi, 30 se la vinci; in doppio vale la metà.</p>`;
+  } else if (S.tab === "partite" && S.sub) {   // dettaglio di una partita, oppure la sua correzione
+    const edit = S.sub.startsWith("edit:"), m = D.tutte.find(x => x.id === (edit ? S.sub.slice(5) : S.sub));
+    if (!m) { S.sub = null; return draw(); }
+    const gioca = gioc(m).includes(uid()), pend = m.status === "pending";
+    const puoCorr = gioca, puoDel = gioca && pend;
+    const puoConf = D.toConfirm.includes(m);
+    if (edit && puoCorr) h = top("Correggi", "", "Partita") + newMatchForm({ a: m.p1, b: m.p2, a2: m.a2, b2: m.b2, tour: m.tournament_id, edit: m });
+    else h = top("Partita", "", "Storico partite") + `<div class="card">${matchRow(m)}
+        <p class="hint" style="margin:10px 0 0">${pend ? `In attesa di conferma: ${mancano(m.conferme, m)}.` : (m.doppio ? "Confermata da tutti e quattro: conta nella classifica del doppio." : "Confermata da tutti e due: conta in classifica.")} Registrata da ${esc(D.name(m.created_by))}.</p>
+        ${m.proposta ? propostaBox(m, D.toFix.includes(m)) : ""}</div>
+      ${puoConf ? `<div class="btns" style="margin:0 14px"><button class="btn ok" data-ok="${m.id}">Confermo</button><button class="btn no" data-ko="${m.id}">Non è andata così</button></div>` : ""}
+      ${puoCorr ? `<button class="btn wide" id="m-edit">${m.proposta ? "Cambia la correzione" : "Correggi"}</button>` : ""}
+      ${puoDel ? `<button class="btn danger wide" data-del="${m.id}">Elimina</button>` : ""}
+      ${!puoCorr && !puoDel ? `<p class="hint" style="text-align:center">La possono correggere solo i giocatori che l'hanno giocata.</p>` : ""}`;
+  } else if (S.tab === "partite") {
+    const mine = D.toConfirm, pend = D.tutte.filter(m => m.status === "pending" && !mine.includes(m)), conf = D.tutte.filter(m => m.status === "confirmed").reverse();
+    h = top("Storico partite", g.name) + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
+      ${D.toFix.map(m => matchRow(m, propostaBox(m, true))).join("")}</div>` : "") +
+      (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, "", true)).join("")}</div>` : "") +
+      `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, "", true)).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>` +
+      `<p class="hint" style="text-align:center">Tocca una partita per correggerla: la correzione vale quando l'hanno confermata tutti i giocatori.</p>`;
+  } else if (S.tab === "nuova" && !S.scelta) {   // prima si sceglie con chi si gioca
+    const altri = D.ranking.filter(p => p.id !== uid()), dop = S.doppio && D.ranking.length >= 4, pd = S.pickD;
+    const tipo = `<div class="seg" id="m-tipo" style="margin:0 14px 10px"><button data-tipo="s" class="${dop ? "" : "on"}">Singolo</button><button data-tipo="d" class="${dop ? "on" : ""}">Doppio</button></div>`;
+    if (!dop) h = top("Nuova partita", g.name) + tipo + `<p class="hint" style="margin:0 18px">Contro chi giochi?</p><div class="card">${altri.map(p => rigaScelta(p.id, `data-pick="${p.id}"`)).join("") || `<p class="empty">Serve almeno un altro giocatore nel gruppo.</p>`}</div>`;
+    else {
+      // doppio in due passi: 1) il tuo compagno  2) la squadra avversaria
+      const avv = (pd && pd.avv) || [], passo2 = pd && pd.a2;
+      const nomeO = id => id ? `<b>${esc(D.name(id))}</b>` : `<i>?</i>`;
+      const squadre = `<div class="card squadre"><div class="sq${passo2 ? "" : " attiva"}"><small>La tua squadra</small><div>${av(P[uid()], 34)}${passo2 ? av(P[pd.a2], 34) : `<span class="av vuoto">?</span>`}</div><span><b>Tu</b> + ${passo2 ? nomeO(pd.a2) : "<i>compagno</i>"}</span></div>
+        <div class="vs">VS</div>
+        <div class="sq${passo2 ? " attiva" : ""}"><small>Squadra avversaria</small><div>${[0, 1].map(i => avv[i] ? av(P[avv[i]], 34) : `<span class="av vuoto">?</span>`).join("")}</div><span>${avv.length ? avv.map(id => nomeO(id)).join(" + ") : "<i>da scegliere</i>"}</span></div></div>`;
+      h = top("Nuova partita", g.name) + tipo + squadre + (!passo2
+        ? `<h3 class="passo">1 · Scegli il tuo compagno</h3><div class="card">${altri.map(p => rigaScelta(p.id, `data-comp="${p.id}"`)).join("")}</div>`
+        : `<h3 class="passo">2 · Scegli la squadra avversaria <span>${avv.length}/2</span></h3><button class="btn wide" id="m-cambia-comp" style="margin:0 14px 4px;width:calc(100% - 28px)">‹ Cambia compagno</button>
+          <div class="card">${altri.filter(p => p.id !== pd.a2).map(p => rigaScelta(p.id, `data-avv="${p.id}"`, avv.includes(p.id))).join("")}</div>`);
+    }
+  } else if (S.tab === "nuova") {
+    h = top("Nuova partita", g.name) + `<button class="btn wide" id="m-ricomincia" style="margin-top:0">‹ Cambia giocatori</button>` + newMatchForm();
+  } else if (S.tab === "tornei" && S.sub === "new") {
+    h = top("Nuovo torneo", "", "Tornei") + `<div class="card"><label class="f"><span>Nome</span><input id="t-n" maxlength="60" placeholder="es. Torneo di Natale"></label>
+      <label class="f"><span>Formula</span><div class="seg" id="t-k"><button data-k="girone" class="on">Girone all'italiana</button><button data-k="eliminazione">Eliminazione diretta</button></div></label>
+      <label class="f"><span>Partite al meglio dei</span><div class="seg" id="t-bo">${[1, 3].map(n => `<button type="button" data-bo="${n}" class="${n === setMemo() ? "on" : ""}">${n} set</button>`).join("")}</div></label>
+      <h3 style="margin-top:14px">Chi inviti</h3>${D.ranking.map(p => `<label class="chk"><input type="checkbox" value="${p.id}" checked>${av(p, 30)}<span>${esc(p.name)}${p.id === uid() ? " (tu)" : ""}</span></label>`).join("")}
+      <p class="hint">Gli invitati entrano nel torneo solo se confermano (tu, se ti inviti, sei già dentro). Quando hanno risposto, avvii il torneo con chi ha detto sì. Nell'eliminazione diretta il tabellone si fa all'avvio, in base alla classifica: i più forti si incontrano il più tardi possibile.</p><p class="err" id="t-err"></p></div>
+      <button class="btn pri wide" id="t-go">Crea e manda gli inviti</button>`;
+  } else if (S.tab === "tornei" && S.sub && (D.tournaments.find(x => x.id === S.sub) || {}).status === "iscrizioni") {   // iscrizioni aperte
+    const t = D.tournaments.find(x => x.id === S.sub), isc = t.iscritti || [], rif = t.rifiutati || [], capo = D.isAdmin || t.created_by === uid();
+    const stato = p => isc.includes(p) ? `<span class="badge ok">partecipa</span>` : rif.includes(p) ? `<span class="badge no">non partecipa</span>` : `<span class="badge">in attesa</span>`;
+    h = top(t.name, "", "Tornei") + `<div class="card"><div class="kv"><span>${t.kind === "girone" ? "Girone all'italiana" : "Eliminazione diretta"} · al meglio dei ${t.best_of}</span><b>iscrizioni aperte</b></div>
+        <p class="hint" style="margin:6px 0 0">Creato da ${esc(D.name(t.created_by))}. Entra solo chi conferma.</p></div>
+      ${t.players.includes(uid()) ? `<div class="card"><h3>${isc.includes(uid()) ? "Partecipi" : rif.includes(uid()) ? "Hai detto di no" : "Sei invitato"}</h3><div class="btns">
+        ${isc.includes(uid()) ? "" : `<button class="btn ok" data-tsi="${t.id}">Partecipo</button>`}${rif.includes(uid()) ? "" : `<button class="btn no" data-tno="${t.id}">${isc.includes(uid()) ? "Non partecipo più" : "No grazie"}</button>`}</div></div>` : ""}
+      <div class="card"><h3>Invitati (${isc.length} su ${t.players.length} confermati)</h3>${t.players.map(p => `<div class="row">${av(P[p] || { name: D.name(p), color: "#888" })}<span class="n"><b>${esc(D.name(p))}${p === uid() ? " (tu)" : ""}</b></span>${stato(p)}</div>`).join("")}</div>
+      ${capo ? `<button class="btn pri wide" id="t-avvia" ${isc.length < 2 ? "disabled" : ""}>${isc.length < 2 ? "Servono almeno 2 iscritti per avviarlo" : `Avvia il torneo con ${isc.length} giocatori`}</button>
+        <button class="btn danger wide" id="t-del">Elimina torneo</button>` : `<p class="hint" style="text-align:center">Lo avvia ${esc(D.name(t.created_by))} quando hanno risposto tutti.</p>`}`;
+  } else if (S.tab === "tornei" && S.sub) {
+    const t = D.tournaments.find(x => x.id === S.sub); if (!t) { S.sub = null; return draw(); }
+    const st = tourState(t);
+    h = top(t.name, "", "Tornei") + `<div class="card"><div class="kv"><span>${t.kind === "girone" ? "Girone all'italiana" : "Eliminazione diretta"} · al meglio dei ${t.best_of}</span><b>${st.champion ? "🏆 " + esc(D.name(st.champion)) : t.status === "concluso" ? "concluso" : "in corso"}</b></div></div>`;
+    if (t.kind === "girone") {
+      h += `<div class="card"><h3>Classifica del girone</h3><table class="st"><tr><th></th><th>Giocatore</th><th>G</th><th>V</th><th>Set</th><th>Punti</th></tr>${st.rows.map((r, i) =>
+        `<tr><td>${i + 1}</td><td>${esc(D.name(r.id))}</td><td>${r.g}</td><td><b>${r.w}</b></td><td>${r.sd > 0 ? "+" : ""}${r.sd}</td><td>${r.pd > 0 ? "+" : ""}${r.pd}</td></tr>`).join("")}</table>
+        <p class="hint" style="margin-top:8px">${st.done} partite giocate su ${st.total}. A pari vittorie contano la differenza set e poi quella punti.</p></div>
+        ${st.open.length ? `<div class="card"><h3>Da giocare</h3>${st.open.map(o => `<div class="row tap" data-play="${o.a}|${o.b}|${o.key}"><span class="n"><b>${esc(D.name(o.a))} – ${esc(D.name(o.b))}</b></span><span class="badge">Segna</span></div>`).join("")}</div>` : ""}`;
+    } else {
+      const names = ["Finale", "Semifinali", "Quarti", "Ottavi", "Sedicesimi"];
+      // ogni turno nella sua bolla (Ottavi, Quarti, Semifinali, Finale), una sotto l'altra: si adatta alle partite che contiene
+      h += st.rounds.map((rd, r) => {
+        const bye = rd.filter(m => !m.wait && !(m.a && m.b) && (m.a || m.b)), vere = rd.filter(m => !bye.includes(m));
+        const nome = names[st.rounds.length - 1 - r] || "Turno " + (r + 1), fin = r === st.rounds.length - 1;
+        const fatte = vere.filter(m => m.win).length;
+        const pl = (m, id, w) => `<div class="${w ? "w" : ""}"><span>${id ? esc(D.name(id)) : "da decidere"}</span><span>${m.match && m.match.sets.length ? (id === m.match.p1 ? m.match.sets.filter(([x, y]) => x > y).length : m.match.sets.filter(([x, y]) => y > x).length) : ""}</span></div>`;
+        return `<div class="card turno${fin ? " finale" : ""}"><h3>${fin ? "🏆 " : ""}${nome}<small>${vere.length ? `${fatte} su ${vere.length} ${vere.length === 1 ? "giocata" : "giocate"}` : ""}</small></h3>
+          <div class="rd">${vere.map(m => { const canPlay = m.a && m.b && !m.win && !m.wait && !m.pend;
+            return `<div class="m2 ${canPlay ? "tap" : ""}" ${canPlay ? `data-play="${m.a}|${m.b}|${m.key}"` : ""}>${pl(m, m.a, m.win && m.win === m.a)}${pl(m, m.b, m.win && m.win === m.b)}${m.pend ? `<span class="pend">risultato da confermare</span>` : canPlay ? `<span class="pend">tocca per segnare il risultato</span>` : ""}</div>`; }).join("")}</div>
+          ${bye.length ? `<p class="hint" style="margin:8px 0 0">Passa${bye.length > 1 ? "no" : ""} direttamente al turno dopo: ${bye.map(m => esc(D.name(m.a || m.b))).join(", ")}</p>` : ""}</div>`; }).join("");
+    }
+    if (D.isAdmin || t.created_by === uid()) h += `<div class="card"><div class="btns">${t.status !== "concluso" ? `<button class="btn" id="t-close">Segna come concluso</button>` : `<button class="btn" id="t-open">Riapri</button>`}<button class="btn danger" id="t-del">Elimina torneo</button></div></div>`;
+  } else if (S.tab === "tornei") {
+    h = top("Tornei", g.name) + (D.invitiT.length ? `<div class="card"><h3>Ti hanno invitato</h3>${D.invitiT.map(t => `<div class="match"><div class="l1 tap" data-t="${t.id}"><span><b>${esc(t.name)}</b></span><b class="chev">›</b></div>
+        <div class="l2"><span>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · invito di ${esc(D.name(t.created_by))}</span></div>
+        <div class="btns"><button class="btn ok sm" data-tsi="${t.id}">Partecipo</button><button class="btn no sm" data-tno="${t.id}">No grazie</button></div></div>`).join("")}</div>` : "") +
+      `<button class="btn pri wide" id="t-new">+ Nuovo torneo</button>` +
+      `<div class="card">${D.tournaments.length ? D.tournaments.map(t => { const isc = t.status === "iscrizioni", st = isc ? {} : tourState(t);
+        return `<div class="row tap" data-t="${t.id}"><span class="n"><b>${esc(t.name)}</b><em>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · ${isc ? `${(t.iscritti || []).length} su ${t.players.length} confermati` : t.players.length + " giocatori"} · ${dlab(t.created_at.slice(0, 10))}</em></span>
+          <span class="badge">${isc ? "iscrizioni" : st.champion ? "🏆 " + esc(D.name(st.champion)) : t.status === "concluso" ? "concluso" : "in corso"}</span></div>`; }).join("")
+        : `<p class="empty">Nessun torneo. Creane uno con il tasto qui sopra.</p>`}</div>`;
+  } else if (S.tab === "gruppo" && S.sub === "giocatori") {   // sottopagina: tutti i giocatori
+    const mem = D.members.filter(m => m.status === "approved").sort((a, b) => (b.user_id === uid()) - (a.user_id === uid()) || a.display_name.localeCompare(b.display_name));
+    h = top(`Statistiche giocatori`, `${mem.length} nel gruppo`, "Gruppo") + `<div class="card">${mem.map(m => `<div class="row tap" data-gp="${m.user_id}">${av(P[m.user_id])}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "amministratore" : "giocatore"}</em></span><b class="chev">›</b></div>`).join("")}</div>
+      <p class="hint" style="text-align:center">Tocca un giocatore per vedere le sue statistiche.</p>`;
+  } else if (S.tab === "gruppo" && S.sub === "inviti") {   // sottopagina: inviti in attesa
+    h = top("Inviti in attesa", "", "Gruppo") + `<div class="card">${D.invites.length ? D.invites.map(i => `<div class="match"><div class="l1"><b>${esc(i.display_name)}</b></div>
+        <div class="l2"><span>${esc(i.username)} · ${new Date(i.scade) < new Date() ? "scaduto" : "vale fino al " + dlab(i.scade.slice(0, 10))}</span></div>
+        <div class="btns"><button class="btn sm" data-reinv="${esc(i.username)}">Nuovo codice</button><button class="btn danger sm" data-delinv="${esc(i.username)}">Annulla</button></div></div>`).join("") : `<p class="empty">Nessun invito in attesa.</p>`}</div>`;
+  } else if (S.tab === "gruppo") {
+    const me = D.members.find(m => m.user_id === uid()), nG = D.members.filter(m => m.status === "approved").length;
+    h = top("Gruppo", D.isAdmin ? "Sei l'amministratore" : g.name);
+    if (D.isAdmin && S.newCred) h += `<div class="card"><h3>${S.newCred.tipo === "password" ? "Codice per la nuova password" : "Invito pronto"}</h3>
+        <p class="hint">Manda il messaggio a ${esc(S.newCred.nome)} con «Condividi» (WhatsApp, Messaggi…). Il codice vale 7 giorni e non si potrà rileggere.</p>
+        <div class="code" style="white-space:pre-wrap">${esc(credMsg(S.newCred, g))}</div>
+        <div class="btns"><button class="btn pri" id="g-share">Condividi</button><button class="btn" id="g-copy">Copia</button><button class="btn" id="g-done">Fatto</button></div></div>`;
+    // per tutti: giocatori (sottomenu), il tuo nome, Face ID
+    h += `<div class="card menu"><div class="row tap" data-gsub="giocatori"><span class="n"><b>Statistiche giocatori</b><em>${nG} nel gruppo</em></span><b class="chev">›</b></div>
+        ${D.isAdmin ? `<div class="row tap" data-gsub="inviti"><span class="n"><b>Inviti in attesa</b><em>${D.invites.length ? D.invites.length + (D.invites.length === 1 ? " invito" : " inviti") : "nessuno"}</em></span><b class="chev">›</b></div>` : ""}</div>
+      <div class="card"><h3>Il tuo profilo</h3><div class="row" style="border:0;padding-top:0">${av(P[uid()], 56)}<span class="n"><b>${esc(me ? me.display_name : "")}</b><em>${me && me.avatar && window.AVATARS && AVATARS[me.avatar] ? `La tua mossa: <b style="display:inline;color:var(--accInk)">${esc(AVATARS[me.avatar].n)}</b>` : "Nessuna immagine scelta"}</em></span>
+          <button class="btn sm" id="g-prof">${S.profilo ? "Fatto" : "Modifica"}</button></div>
+        ${S.profilo ? `<p class="hint" style="margin:2px 0 8px">Scegli la tua mossa: è l'immagine che vedono gli altri. Ognuno ha la sua: quelle già prese non si possono scegliere.</p>${gridAvatar()}
+        <label class="f" style="margin-top:12px"><span>Il tuo nome</span><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva il nome</button>` : ""}</div>
+      <div class="card"><h3>Aspetto</h3><div class="temi">${TEMI.map(([k, n, c]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="background:radial-gradient(circle at 32% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 55%, color-mix(in srgb, ${c} 70%, #000))"></i>${n}</button>`).join("")}</div>
+        <div class="seg" id="g-luce">${[["auto", "Automatico"], ["scuro", "Scuro"], ["chiaro", "Chiaro"]].map(([k, n]) => `<button type="button" data-lu="${k}" class="${leggiAspetto().m === k ? "on" : ""}">${n}</button>`).join("")}</div>
+        <p class="hint" style="margin:8px 0 0">Automatico segue l'aspetto chiaro o scuro scelto sull'iPhone. Vale solo su questo telefono.</p></div>
+      ${FID.ok ? `<div class="card" id="g-fid"><h3>${FID.nome()}</h3>${FID.attivo()
+        ? `<p class="hint">Attivo su questo iPhone.${FID.forte() ? " La sessione è cifrata e si apre solo con il tuo volto." : " Face ID fa da serratura dell'app."} Se lasci l'app in sottofondo per più di un minuto, al ritorno chiede di nuovo ${FID.nome()}.</p><button class="btn" id="g-fid-off">Togli ${FID.nome()} da questo iPhone</button>`
+        : `<p class="hint">Entra guardando l'iPhone, senza scrivere la password. Vale solo per questo telefono.</p><button class="btn pri" id="g-fid-on">Attiva ${FID.nome()}</button>`}<p class="err" id="g-fid-err"></p></div>` : ""}`;
+    // solo amministratore
+    if (D.isAdmin) h += `${S.newCred ? "" : `<div class="card"><h3>Invita un giocatore</h3><p class="hint">Nessuno può registrarsi da solo: gli mandi tu un link con il codice e lui sceglie la sua password.</p>
+        <div class="two"><input id="a-n" maxlength="30" placeholder="Nome" autocapitalize="words"><input id="a-c" maxlength="30" placeholder="Cognome" autocapitalize="words"></div>
+        <button class="btn pri" style="width:100%;margin-top:6px" id="a-go">Crea l'invito</button><p class="err" id="a-err"></p></div>`}
+      <div class="card"><h3>Nome del gruppo</h3><label class="f"><input id="g-n" value="${esc(g.name)}" maxlength="60"></label><button class="btn" id="g-save">Salva</button></div>`;
+    if (S.dev && S.dev.sviluppatore) {
+      const base = window.PP_BASE || "./", inDev = base === "./", ril = S.dev.rilasciata || 0;
+      h += `<div class="card dev"><h3>🛠️ Sviluppatore</h3>
+        <div class="kv"><span>Stai usando</span><b>${inDev ? `versione in sviluppo ${VERSIONE}` : `versione degli altri ${VERSIONE}`}</b></div>
+        <div class="kv"><span>Gli altri usano</span><b>${ril ? "versione " + ril : "nessuna rilasciata"}</b></div>
+        ${inDev ? (VERSIONE > ril ? `<p class="hint" style="margin:10px 0 8px">Gli aggiornamenti arrivano prima solo a te. Quando la versione ${VERSIONE} ti va bene, rilasciala: gli altri la ricevono alla prossima apertura dell'app.</p>
+            <button class="btn pri" style="width:100%" id="dev-ril">Rilascia la versione ${VERSIONE} a tutti</button>`
+          : `<p class="hint" style="margin:10px 0 0">Gli altri hanno già l'ultima versione.</p>`) : ""}
+        ${window.DEMO_HANDLER ? "" : `<button class="btn" style="width:100%;margin-top:10px" id="dev-vista">${inDev ? "Prova la versione degli altri" : "Torna alla versione in sviluppo"}</button>`}
+        <p class="err" id="dev-err"></p></div>`;
+    }
+    h += `${S.groups.length > 1 ? `<div class="card"><h3>I tuoi gruppi</h3>${S.groups.map(x => `<div class="row tap" data-grp="${x.group_id}"><span class="n"><b>${esc(x.name)}</b><em>${x.role === "admin" ? "amministratore" : "giocatore"}</em></span>${x.group_id === g.id ? `<span class="badge">aperto</span>` : ""}</div>`).join("")}</div>` : ""}
+      <button class="btn danger wide" id="g-out">Esci da questo telefono</button>`;
+  }
+  $("#app").innerHTML = h;
+  bind();
+}
+function matchRow(m, extra, tap) {
+  const D = S.data, a = lato(m, 1), b = lato(m, 2), sa = m.sets.filter(([x, y]) => x > y).length, sb = m.sets.length - sa;
+  const t = m.tournament_id && D.tournaments.find(x => x.id === m.tournament_id);
+  const vinc = m.status === "confirmed" ? (m.winner === m.p1 ? (m.doppio ? [m.p1, m.a2] : [m.p1]) : (m.doppio ? [m.p2, m.b2] : [m.p2])).map(mossaDi).filter(Boolean) : [];
+  const riv = m.status === "confirmed" && vittoriaRivale(m).length;
+  const l3 = vinc.length ? `<div class="l3">${m.doppio ? "Vincono" : "Vince"} con ${vinc.map(x => `✦ ${esc(x.n)}`).join(" + ")}${riv ? ` · <b>⚔️ rivalità</b>` : ""}</div>` : "";
+  return `<div class="match${tap ? " tap" : ""}"${tap ? ` data-mid="${m.id}"` : ""}><div class="l1"><span><span class="${m.winner === m.p1 ? "w" : ""}">${esc(a)}</span> ${m.sets.length ? `${sa}–${sb}` : "–"} <span class="${m.winner === m.p2 ? "w" : ""}">${esc(b)}</span></span><span style="color:var(--muted);font-size:13px">${m.sets.length ? m.sets.map(([x, y]) => `${x}-${y}`).join(" · ") : "senza punteggio"}</span></div>
+    <div class="l2"><span>${dlab(m.played_on)}${m.doppio ? " · doppio" : ""}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : m.proposta ? "correzione in attesa" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${l3}${extra || ""}</div>`;
+}
+// riquadro della correzione proposta (con i pulsanti se tocca a me rispondere)
+// chi deve ancora confermare (partita o correzione)
+function mancano(ok, m, soloNomi) {
+  const D = S.data, man = gioc(m).filter(p => !(ok || []).includes(p)).map(p => p === uid() ? "te" : D.name(p));
+  const n = man.length > 1 ? `${man.slice(0, -1).map(esc).join(", ")} e ${esc(man[man.length - 1])}` : esc(man[0] || "");
+  return soloNomi ? n : `${man.length > 1 ? "mancano" : "manca"} ${n}`;
+}
+function propostaBox(m, rispondo) {
+  const D = S.data, P = m.proposta, st = P.sets || [], sa = st.filter(([x, y]) => x > y).length;
+  const ris = st.length ? `${sa}–${st.length - sa} (${st.map(([x, y]) => `${x}-${y}`).join(" · ")})` : `vince ${esc(P.winner === m.p1 ? lato(m, 1) : lato(m, 2))}`;
+  return `<div class="prop"><b>Correzione proposta da ${esc(D.name(m.proposta_da))}</b><span>${ris}${P.played_on !== m.played_on ? " · " + dlab(P.played_on) : ""}</span>
+    ${rispondo ? `<div class="btns"><button class="btn ok sm" data-cok="${m.id}">Confermo la correzione</button><button class="btn no sm" data-cko="${m.id}">Rifiuto</button></div>`
+      : `<em>Manca la conferma di ${mancano(m.proposta_ok, m, true)}. Fino ad allora vale il risultato di prima.</em>`}</div>`;
+}
+const matchList = ms => ms.length ? ms.map(m => matchRow(m)).join("") : `<p class="empty">Ancora nessuna partita.</p>`;
+const setMemo = () => { let n = 3; try { n = +localStorage.getItem("pp-set") || 3; } catch (e) { } return [1, 3].includes(n) ? n : 3; };
+const setRows = (n, sv) => Array.from({ length: n }, (_, i) => `<div class="sets"><span>Set ${i + 1}</span><input inputmode="numeric" pattern="[0-9]*" data-s="${i}a" value="${sv(i, 0)}"><input inputmode="numeric" pattern="[0-9]*" data-s="${i}b" value="${sv(i, 1)}"></div>`).join("");
+function newMatchForm(pre) {
+  const D = S.data, me = uid(), ppl = D.ranking, t = pre && pre.tour && D.tournaments.find(x => x.id === pre.tour), E = pre && pre.edit;
+  // numero di set: nei tornei lo decide il torneo; altrimenti 3, oppure l'ultima scelta fatta su questo telefono
+  const bo = t ? t.best_of : Math.max(setMemo(), E ? E.sets.length : 0), soloV = E && !E.sets.length, sv = (i, j) => E && E.sets[i] ? E.sets[i][j] : "";
+  const opt = sel => ppl.map(p => `<option value="${p.id}" ${p.id === sel ? "selected" : ""}>${esc(p.name)}${p.id === me ? " (tu)" : ""}</option>`).join("");
+  const dop = E ? !!E.doppio : !pre && S.doppio && ppl.length >= 4, altri = ppl.filter(p => p.id !== me).map(p => p.id);
+  const Sc = !pre && S.scelta || {};
+  const a = pre ? pre.a : me, b = pre ? pre.b : Sc.b || altri[dop ? 1 : 0], a2 = pre ? pre.a2 : Sc.a2 || altri[0], b2 = pre ? pre.b2 : Sc.b2 || altri[2];
+  if (ppl.length < 2) return `<div class="card"><p class="empty">Serve almeno un altro giocatore nel gruppo.</p></div>`;
+  const chi = dop ? "tutti e quattro i giocatori" : "tutti e due i giocatori";
+  return `${!pre && !S.scelta ? `<div class="seg" id="m-tipo" style="margin:0 14px 10px"><button data-tipo="s" class="${dop ? "" : "on"}">Singolo</button><button data-tipo="d" class="${dop ? "on" : ""}">Doppio</button></div>` : ""}
+    <div class="card">${t ? `<p class="hint" style="margin-top:0">Torneo: <b>${esc(t.name)}</b></p>` : ""}${!pre && S.doppio && ppl.length < 4 ? `<p class="hint" style="margin-top:0">Per il doppio servono almeno 4 giocatori nel gruppo.</p>` : ""}
+    <div class="seg" id="m-mode" style="margin-bottom:10px"><button data-mm="set" class="${soloV ? "" : "on"}">Con i punteggi</button><button data-mm="win" class="${soloV ? "on" : ""}">Solo chi ha vinto</button></div>
+    ${dop ? `<div class="sets cop"><span></span><b>Coppia 1</b><b>Coppia 2</b></div>
+      <div class="sets"><span></span><select id="m-a" ${pre ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${opt(b)}</select></div>
+      <div class="sets"><span></span><select id="m-a2" ${pre ? "disabled" : ""}>${opt(a2)}</select><select id="m-b2" ${pre ? "disabled" : ""}>${opt(b2)}</select></div>`
+      : `<div class="sets"><span></span><select id="m-a" ${pre ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${opt(b)}</select></div>`}
+    ${t ? "" : `<label class="f" id="m-bo-row" ${soloV ? "hidden" : ""}><span>Al meglio dei</span><div class="seg" id="m-bo">${[1, 3].map(n => `<button type="button" data-bo="${n}" class="${n === bo ? "on" : ""}">${n} set</button>`).join("")}</div></label>`}
+    <div id="m-sets" ${soloV ? "hidden" : ""}>${setRows(bo, sv)}</div>
+    <div id="m-win" class="sets" ${soloV ? "" : "hidden"}><span>Vince</span><button type="button" class="btn ${soloV && E.winner === E.p1 ? "pri" : ""}" data-w="a">Sinistra</button><button type="button" class="btn ${soloV && E.winner === E.p2 ? "pri" : ""}" data-w="b">Destra</button></div>
+    <label class="f"><span>Giorno</span><input type="date" id="m-d" value="${E ? E.played_on : todayIso()}"></label>
+    <p class="hint" id="m-hint" data-chi="${chi}">${E && E.status === "pending" ? `Scrivi il punteggio giusto e salva: poi lo devono confermare ${chi.replace("tutti e due i giocatori", "gli altri giocatori").replace("tutti e quattro i giocatori", "gli altri giocatori")}. I giocatori non si cambiano.` : E ? `Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'hanno confermata ${chi}; fino ad allora resta il risultato di prima. I giocatori non si cambiano.` : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata ${chi}.`}</p><p class="err" id="m-err"></p></div>
+    <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}">${E ? "Salva correzione" : "Salva partita"}</button>
+    ${E && E.status === "pending" && gioc(E).includes(uid()) && !(E.conferme || []).includes(uid()) ? `<button class="btn danger wide" data-rifiuta="${E.id}">La partita non si è giocata: rifiutala</button>` : ""}`;
+}
+
+function credMsg(c, g) {
+  const link = pageUrl() + "?u=" + encodeURIComponent(c.utente) + (c.tipo === "password" ? "&r=" : "&c=") + encodeURIComponent(c.codice);
+  return c.tipo === "password"
+    ? `Ciao ${c.nome}! Ecco il codice per scegliere una nuova password del ping pong:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)`
+    : `Ciao ${c.nome}! Ti ho aggiunto al gruppo di ping pong «${g.name}» 🏓\nApri questo link e scegli la tua password:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)\n\nPuoi entrare anche direttamente dall'app (${pageUrl()}): scrivi il nome utente e, al posto della password, il codice.\nSu iPhone: Condividi › Aggiungi alla schermata Home, così la trovi come un'app.`;
+}
+
+/* ---------- azioni ---------- */
+async function act(fn, ok) {
+  try { await fn(); if (ok) toast(ok); await loadData(); draw(); }
+  catch (e) { toast(e.message || "Non riuscito"); }
+}
+function bind() {
+  const D = S.data, g = D.group;
+  if ($("#back")) $("#back").onclick = () => { const x = String(S.sub || ""); S.sub = x.startsWith("edit:") ? x.slice(5) : x.startsWith("g:") ? "giocatori" : x.startsWith("arch:") ? "arch" : null; draw(); scrollTo(0, 0); };
+  $$("[data-arch]").forEach(r => r.onclick = () => { S.sub = r.dataset.arch ? "arch:" + r.dataset.arch : "arch"; draw(); scrollTo(0, 0); });
+  $$("[data-p]").forEach(r => r.onclick = () => { S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
+  $$("#c-vista button").forEach(b => b.onclick = () => { S.vista = b.dataset.v; draw(); });
+  if ($("#go-conf")) $("#go-conf").onclick = () => { S.tab = "partite"; draw(); };
+  const ultimo = (ok, m) => gioc(m).every(p => p === uid() || (ok || []).includes(p));   // dopo di me l'hanno confermata tutti?
+  const manca = m => m.doppio ? "mancano gli altri giocatori" : "manca l'altro giocatore";
+  const trova = id => D.tutte.find(x => x.id === id);
+  $$("[data-ok]").forEach(b => b.onclick = () => { const m = trova(b.dataset.ok);
+    act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: true }), ultimo(m.conferme, m) ? "Confermata: entra in classifica" : "Conferma registrata: " + manca(m)); });
+  // «Non è andata così»: si apre la correzione del punteggio (il nuovo risultato lo confermano gli altri); rifiutarla del tutto resta possibile da lì
+  $$("[data-ko]").forEach(b => b.onclick = () => { S.tab = "partite"; S.sub = "edit:" + b.dataset.ko; draw(); scrollTo(0, 0); });
+  $$("[data-rifiuta]").forEach(b => b.onclick = () => { const m = trova(b.dataset.rifiuta); if (confirm("Rifiutare del tutto questa partita? Sparisce dalle partite da confermare.")) { S.sub = null; act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: false }), "Partita rifiutata"); } });
+  $$("[data-del]").forEach(b => b.onclick = () => { const m = trova(b.dataset.del); if (confirm("Eliminare questa partita?")) { S.sub = null; act(() => rpc(fn(m, "pp_delete_match", "pp_delete_doppio"), { mid: m.id }), "Partita eliminata"); } });
+  $$("[data-cok]").forEach(b => b.onclick = () => { const m = trova(b.dataset.cok);
+    act(() => rpc(fn(m, "pp_rispondi_correzione", "pp_rispondi_correzione_doppio"), { mid: m.id, ok: true }), ultimo(m.proposta_ok, m) ? "Correzione applicata" : "Conferma registrata: " + manca(m)); });
+  $$("[data-cko]").forEach(b => b.onclick = () => { const m = trova(b.dataset.cko); if (confirm("Rifiutare la correzione? Resta il risultato di prima.")) act(() => rpc(fn(m, "pp_rispondi_correzione", "pp_rispondi_correzione_doppio"), { mid: m.id, ok: false }), "Correzione rifiutata"); });
+  $$("[data-mid]").forEach(r => r.onclick = () => { S.tab = "partite"; S.sub = r.dataset.mid; draw(); scrollTo(0, 0); });
+  if ($("#m-edit")) $("#m-edit").onclick = () => { S.sub = "edit:" + S.sub; draw(); scrollTo(0, 0); };
+  if ($("#m-mode")) {
+    const tx = id => { const x = $(id); return x ? x.options[x.selectedIndex].text.replace(" (tu)", "") : ""; };
+    const nm = () => { $('[data-w="a"]').textContent = tx("#m-a") + ($("#m-a2") ? " e " + tx("#m-a2") : ""); $('[data-w="b"]').textContent = tx("#m-b") + ($("#m-b2") ? " e " + tx("#m-b2") : ""); };
+    nm(); ["#m-a", "#m-b", "#m-a2", "#m-b2"].forEach(i => { if ($(i)) $(i).onchange = nm; });
+    $$("#m-mode button").forEach(x => x.onclick = () => { $$("#m-mode button").forEach(y => y.classList.toggle("on", y === x)); const w = x.dataset.mm === "win";
+      $("#m-sets").hidden = w; $("#m-win").hidden = !w; if ($("#m-bo-row")) $("#m-bo-row").hidden = w; const chi = $("#m-hint").dataset.chi; $("#m-hint").textContent = w ? `Conta come vittoria in classifica (vale come una partita da 1 set), ma non entra nelle percentuali di set e punti. Entra in classifica quando l'hanno confermata ${chi}.` : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata ${chi}.`; });
+    $$("[data-w]").forEach(x => x.onclick = () => $$("[data-w]").forEach(y => y.classList.toggle("pri", y === x)));
+    $$("#m-bo button").forEach(x => x.onclick = () => {   // cambia il numero di set (e lo ricorda su questo telefono), tenendo i punteggi già scritti
+      const n = +x.dataset.bo, old = {}; $$("#m-sets input").forEach(i => old[i.dataset.s] = i.value);
+      $$("#m-bo button").forEach(y => y.classList.toggle("on", y === x)); try { localStorage.setItem("pp-set", n); } catch (e) { }
+      $("#m-sets").innerHTML = setRows(n, (i, j) => old[i + (j ? "b" : "a")] || "");
+    });
+  }
+  $$("#m-tipo button").forEach(x => x.onclick = () => { S.doppio = x.dataset.tipo === "d"; S.pickD = null; draw(); });
+  $$("[data-pick]").forEach(r => r.onclick = () => { S.scelta = { b: r.dataset.pick }; draw(); scrollTo(0, 0); });
+  $$("[data-comp]").forEach(r => r.onclick = () => { S.pickD = { a2: r.dataset.comp, avv: [] }; draw(); scrollTo(0, 0); });
+  $$("[data-avv]").forEach(r => r.onclick = () => { const v = S.pickD.avv, id = r.dataset.avv; S.pickD.avv = v.includes(id) ? v.filter(x => x !== id) : v.concat(id).slice(-2);
+    if (S.pickD.avv.length === 2) { S.scelta = { a2: S.pickD.a2, b: S.pickD.avv[0], b2: S.pickD.avv[1] }; scrollTo(0, 0); } draw(); });
+  if ($("#m-cambia-comp")) $("#m-cambia-comp").onclick = () => { S.pickD = null; draw(); };
+  if ($("#m-ricomincia")) $("#m-ricomincia").onclick = () => { S.scelta = null; S.pickD = null; draw(); };
+  if ($("#m-go")) $("#m-go").onclick = async () => {
+    const a = $("#m-a").value, b = $("#m-b").value, sets = [], onlyWin = $("#m-mode .on").dataset.mm === "win";
+    const dop = !!$("#m-a2"), a2 = dop ? $("#m-a2").value : null, b2 = dop ? $("#m-b2").value : null;
+    if (dop ? new Set([a, a2, b, b2]).size < 4 : a === b) return $("#m-err").textContent = dop ? "Scegli quattro giocatori diversi" : "Scegli due giocatori diversi";
+    let win = null;
+    if (onlyWin) { const w = $("#m-win .btn.pri"); if (!w) return $("#m-err").textContent = "Tocca chi ha vinto"; win = dop ? w.dataset.w : w.dataset.w === "a" ? a : b; }
+    else for (let i = 0; i < 7; i++) { const x = $(`[data-s="${i}a"]`), y = $(`[data-s="${i}b"]`); if (!x) break;
+      if (x.value === "" && y.value === "") continue; const sx = +x.value, sy = +y.value;
+      if (x.value === "" || y.value === "" || sx === sy) return $("#m-err").textContent = `Controlla il set ${i + 1}`; sets.push([sx, sy]); }
+    if (!onlyWin && !sets.length) return $("#m-err").textContent = "Inserisci almeno un set, oppure scegli «Solo chi ha vinto»";
+    const wa = sets.filter(([x, y]) => x > y).length; if (!onlyWin && wa * 2 === sets.length) return $("#m-err").textContent = "La partita deve avere un vincitore";
+    $("#m-go").disabled = true;
+    if ($("#m-go").dataset.edit) {
+      const mid = $("#m-go").dataset.edit;
+      try { const r = await rpc(dop ? "pp_update_doppio" : "pp_update_match", { mid, s: sets, day: $("#m-d").value || todayIso(), win });
+        toast(r === "proposta" ? "Correzione inviata: aspetta la conferma" : "Partita corretta: aspetta la conferma"); await loadData(); S.sub = mid; draw(); }
+      catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
+      return;
+    }
+    if (dop) {
+      try { await rpc("pp_add_doppio", { g: g.id, a1: a, a2, b1: b, b2, s: sets, day: $("#m-d").value || todayIso(), win });
+        toast("Salvata: aspetta la conferma degli altri giocatori"); await loadData(); S.tab = "partite"; S.sub = null; S.scelta = null; S.pickD = null; draw(); }
+      catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
+      return;
+    }
+    try { await rpc("pp_add_match", { g: g.id, a, b, s: sets, day: $("#m-d").value || todayIso(), tour: $("#m-go").dataset.tour || null, rkey: $("#m-go").dataset.key || null, win });
+      toast([a, b].includes(uid()) ? "Salvata: aspetta la conferma dell'avversario" : "Salvata: aspetta la conferma dei due giocatori"); await loadData(); S.tab = "partite"; S.sub = null; S.scelta = null; S.pickD = null; draw(); }
+    catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
+  };
+  $$("[data-play]").forEach(r => r.onclick = () => { const [a, b, key] = r.dataset.play.split("|");
+    $("#app").innerHTML = `<div class="top"><button class="back" id="back">‹ Torneo</button><h1>Risultato</h1></div>` + newMatchForm({ a, b, tour: S.sub, key }); bind(); });
+  $$("[data-t]").forEach(r => r.onclick = () => { S.sub = r.dataset.t; draw(); scrollTo(0, 0); });
+  if ($("#t-new")) $("#t-new").onclick = () => { S.sub = "new"; draw(); };
+  if ($("#t-k")) $$("#t-k button").forEach(b => b.onclick = () => $$("#t-k button").forEach(x => x.classList.toggle("on", x === b)));
+  if ($("#t-go")) $("#t-go").onclick = async () => {
+    const name = $("#t-n").value.trim(), kind = $("#t-k .on").dataset.k, bo = +$("#t-bo .on").dataset.bo, pl = $$(".chk input:checked").map(x => x.value);
+    if (!name) return $("#t-err").textContent = "Dai un nome al torneo"; if (pl.length < 2) return $("#t-err").textContent = "Servono almeno 2 giocatori";
+    $("#t-go").disabled = true;
+    try { const id = await rpc("pp_crea_torneo", { g: g.id, tname: name, tkind: kind, bo, invitati: pl });
+      await loadData(); S.sub = id; draw(); toast("Torneo creato: inviti mandati"); } catch (e) { $("#t-go").disabled = false; $("#t-err").textContent = e.message; }
+  };
+  const t = S.tab === "tornei" && S.sub && D.tournaments.find(x => x.id === S.sub);
+  const saveT = (st, win) => rpc("pp_save_tournament", { g: g.id, tid: t.id, tname: t.name, tkind: t.kind, bo: t.best_of, plist: t.players, br: t.bracket, st, win });
+  if ($("#t-close")) $("#t-close").onclick = () => act(() => saveT("concluso", tourState(t).champion), "Torneo concluso");
+  if ($("#t-open")) $("#t-open").onclick = () => act(() => saveT("in_corso", null), "Torneo riaperto");
+  $$("#t-bo button").forEach(x => x.onclick = () => $$("#t-bo button").forEach(y => y.classList.toggle("on", y === x)));
+  $$("[data-tsi]").forEach(b => b.onclick = (e) => { e.stopPropagation(); act(() => rpc("pp_rispondi_torneo", { tid: b.dataset.tsi, ok: true }), "Sei iscritto"); });
+  $$("[data-tno]").forEach(b => b.onclick = (e) => { e.stopPropagation(); act(() => rpc("pp_rispondi_torneo", { tid: b.dataset.tno, ok: false }), "Risposta mandata"); });
+  if ($("#t-avvia")) $("#t-avvia").onclick = () => { const isc = t.iscritti || [];
+    if (!confirm(`Avviare «${t.name}» con ${isc.length} giocatori? Chi non ha confermato resta fuori.`)) return;
+    act(() => rpc("pp_avvia_torneo", { tid: t.id, plist: isc, br: t.kind === "eliminazione" ? seedBracket(isc) : null }), "Torneo avviato"); };
+  if ($("#t-del")) $("#t-del").onclick = () => { if (confirm(`Eliminare il torneo «${t.name}»? Le partite restano nella classifica.`)) act(async () => { await rpc("pp_delete_tournament", { tid: t.id }); S.sub = null; }, "Torneo eliminato"); };
+  if ($("#a-go")) $("#a-go").onclick = async () => {
+    const n = $("#a-n").value.trim(), c = $("#a-c").value.trim();
+    if (!n || !c) return $("#a-err").textContent = "Scrivi nome e cognome";
+    $("#a-go").disabled = true;
+    try { S.newCred = { ...(await rpc("pp_invita", { g: g.id, nome: n, cognome: c })), tipo: "invito" }; await loadData(); draw(); scrollTo(0, 0); }
+    catch (e) { $("#a-go").disabled = false; $("#a-err").textContent = e.message; }
+  };
+  const share = () => { const txt = credMsg(S.newCred, g); if (navigator.share) navigator.share({ text: txt }).catch(() => { }); else { navigator.clipboard.writeText(txt); toast("Messaggio copiato"); } };
+  if ($("#g-share")) $("#g-share").onclick = share;
+  if ($("#g-copy")) $("#g-copy").onclick = () => { navigator.clipboard.writeText(credMsg(S.newCred, g)); toast("Messaggio copiato"); };
+  if ($("#g-done")) $("#g-done").onclick = () => { S.newCred = null; draw(); };
+  const codice = async args => { try { S.newCred = await rpc("pp_genera_codice", { g: g.id, ...args }); S.sub = null; await loadData(); draw(); scrollTo(0, 0); } catch (e) { toast(e.message); } };
+  $$("[data-reinv]").forEach(b => b.onclick = () => codice({ u: b.dataset.reinv, member: null }));
+  $$("[data-delinv]").forEach(b => b.onclick = () => { if (confirm("Annullare l'invito? Il codice smette di funzionare.")) act(() => rpc("pp_annulla_invito", { g: g.id, u: b.dataset.delinv }), "Invito annullato"); });
+  $$("[data-pw]").forEach(b => b.onclick = () => { const m = D.members.find(x => x.user_id === b.dataset.pw);
+    if (confirm(`Creare per ${m.display_name} un codice per scegliere una nuova password? La password attuale funziona finché non la cambia.`)) codice({ u: null, member: m.user_id }); });
+  $$("[data-rem]").forEach(b => b.onclick = () => { if (confirm("Togliere questo giocatore? Le sue partite restano in classifica, ma con il suo account non si entra più.")) { S.sub = "giocatori"; act(() => rpc("pp_admin_elimina", { g: g.id, member: b.dataset.rem }), "Giocatore tolto"); } });
+  $$("[data-adm]").forEach(b => b.onclick = () => { const [m, r] = b.dataset.adm.split("|"); act(() => rpc("pp_set_member", { g: g.id, member: m, new_status: "approved", new_role: r }), "Fatto"); });
+  if ($("#g-fid-on")) $("#g-fid-on").onclick = async () => { $("#g-fid-on").disabled = true; $("#g-fid-err").textContent = "";
+    try { await FID.attiva(S.session, utenteDi(S.session)); toast(FID.nome() + " attivato"); draw(); } catch (e) { $("#g-fid-err").textContent = FID.errore(e); $("#g-fid-on").disabled = false; } };
+  if ($("#g-fid-off")) $("#g-fid-off").onclick = () => { if (!confirm("Togliere " + FID.nome() + " da questo iPhone? Per entrare userai la password.")) return;
+    FID.disattiva(); FID.sbloccato = true; toast(FID.nome() + " tolto"); draw(); };
+  if ($("#dev-ril")) $("#dev-ril").onclick = async () => {
+    if (!confirm(`Rilasciare la versione ${VERSIONE} a tutti? Gli altri la ricevono alla prossima apertura dell'app.`)) return;
+    try {
+      const c = window.DEMO_HANDLER ? { ok: true } : await fetch(`v/${VERSIONE}/app.js`, { method: "HEAD", cache: "no-store" }).catch(() => null);
+      if (!c || !c.ok) throw new Error(`La copia della versione ${VERSIONE} non è ancora online: riprova tra qualche minuto.`);
+      await rpc("pp_rilascia", { v: VERSIONE }); S.dev.rilasciata = VERSIONE; toast(`Versione ${VERSIONE} rilasciata`); draw(); }
+    catch (e) { $("#dev-err").textContent = e.message; }
+  };
+  if ($("#dev-vista")) $("#dev-vista").onclick = () => { try { localStorage.setItem("pp-dev", (window.PP_BASE || "./") === "./" ? "0" : "1"); } catch (e) { } location.reload(); };
+  $$("[data-tm]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-tema", b.dataset.tm); } catch (e) { } applicaAspetto(); draw(); });
+  $$("[data-lu]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-luce", b.dataset.lu); } catch (e) { } applicaAspetto(); draw(); });
+  if ($("#g-prof")) $("#g-prof").onclick = () => { S.profilo = !S.profilo; draw(); };
+  $$("[data-avatar]").forEach(b => b.onclick = () => { if (b.disabled || !b.dataset.avatar) return; act(() => rpc("pp_set_avatar", { a: b.dataset.avatar }), "Mossa scelta"); });
+  if ($("#g-me-s")) $("#g-me-s").onclick = () => act(() => rpc("pp_rename_me", { g: g.id, my_name: $("#g-me").value }), "Nome salvato");
+  if ($("#g-save")) $("#g-save").onclick = () => act(() => rpc("pp_group_settings", { g: g.id, gname: $("#g-n").value, bo: null }), "Nome salvato");
+  $$("[data-grp]").forEach(r => r.onclick = async () => { const x = S.groups.find(y => y.group_id === r.dataset.grp); if (!x || x.status !== "approved") return toast("Non sei ancora stato accettato");
+    S.g = x; try { localStorage.setItem("pp-group", x.group_id); } catch (e) { } S.tab = "classifica"; S.sub = null; await loadData(); draw(); });
+  $$("[data-gsub]").forEach(r => r.onclick = () => { S.sub = r.dataset.gsub; draw(); scrollTo(0, 0); });
+  $$("[data-gp]").forEach(r => r.onclick = () => { S.sub = "g:" + r.dataset.gp; draw(); scrollTo(0, 0); });
+  if ($("#g-stat")) $("#g-stat").onclick = () => { S.tab = "classifica"; S.sub = $("#g-stat").dataset.stat; draw(); scrollTo(0, 0); };
+  if ($("#g-out")) $("#g-out").onclick = () => { if (!confirm("Uscire da questo telefono?")) return; FID.disattiva(); S.session = null; saveSession(); render(); };
+}
+
+/* ---------- nessun gruppo: crea, oppure attesa dell'approvazione ---------- */
+function viewCreate(back) {
+  $("#tabs").hidden = true;
+  if (!back) {   // nessun gruppo: i gruppi li crea solo l'amministratore, dalla scheda Gruppo
+    $("#app").innerHTML = `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">Non sei in nessun gruppo. Chiedi all'amministratore di invitarti.</p></div>
+      <button class="btn pri wide" id="c-retry">Riprova</button><button class="btn danger wide" id="c-out">Esci</button>`;
+    $("#c-retry").onclick = render;
+    $("#c-out").onclick = () => { FID.disattiva(); S.session = null; saveSession(); render(); };
+    return;
+  }
+  $("#app").innerHTML = `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>Ping Pong</h1>${back ? "" : `<p class="hint">Non sei ancora in nessun gruppo.</p>`}</div>
+    <div class="card"><h3>Crea un gruppo</h3><p class="hint">Ne diventi l'amministratore: inviti tu gli amici.</p>
+      <label class="f"><span>Nome del gruppo</span><input id="c-g" maxlength="60" placeholder="es. Ping Pong del giovedì"></label>
+      <label class="f"><span>Il tuo nome</span><input id="c-n" maxlength="40"></label>
+      <p class="err" id="c-err"></p><button class="btn pri" style="width:100%" id="c-go">Crea il gruppo</button></div>
+    ${back ? `<button class="btn wide" id="c-back">Annulla</button>` : `<button class="btn danger wide" id="c-out">Esci</button>`}`;
+  if ($("#c-back")) $("#c-back").onclick = () => draw();
+  if ($("#c-out")) $("#c-out").onclick = () => { FID.disattiva(); S.session = null; saveSession(); render(); };
+  $("#c-go").onclick = async () => {
+    const gn = $("#c-g").value.trim(), n = $("#c-n").value.trim();
+    if (!gn || !n) return $("#c-err").textContent = "Scrivi il nome del gruppo e il tuo";
+    try { const id = await rpc("pp_create_group", { gname: gn, my_name: n }); try { localStorage.setItem("pp-group", id); } catch (e) { } S.tab = "gruppo"; render(); }
+    catch (e) { $("#c-err").textContent = /Solo l'amministratore/.test(e.message) ? "Chiedi a chi gestisce il gruppo di aggiungerti." : e.message; }
+  };
+}
+
+/* ---------- giro principale ---------- */
+async function render() {
+  if (!S.session || (FID.attivo() && !FID.sbloccato)) return viewLogin();
+  if (LINK && LINK.u && !viewLogin.tried && S.session.user && S.session.user.email !== toEmail(LINK.u)) { S.session = null; saveSession(); return viewLogin(); }
+  $("#app").innerHTML = `<p class="empty" style="padding-top:40vh">Un attimo…</p>`;
+  try {
+    if (!S.session.user) { const u = await req("GET", "/auth/v1/user"); S.session.user = u; saveSession(); }
+    if (!String(S.session.user.email || "").toLowerCase().endsWith(DOMINIO)) { S.session = null; saveSession(); return viewLogin(); }   // solo account del ping pong
+    if (await sviluppo()) return;   // ricarica sulla versione giusta
+    await loadGroups();
+    if (!S.g) return viewCreate(false);
+    try { localStorage.setItem("pp-group", S.g.group_id); } catch (e) { }
+    await loadData(); draw();
+  } catch (e) {
+    if (e.status === 401) return;
+    $("#app").innerHTML = `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">${esc(e.message)}</p></div><button class="btn pri wide" id="retry">Riprova</button>`;
+    $("#retry").onclick = render;
+  }
+}
+let nascostaDa = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { nascostaDa = Date.now(); return; }
+  if (FID.attivo() && FID.sbloccato && nascostaDa && Date.now() - nascostaDa > 60000) { FID.blocca(); S.data = null; S.conPw = false; return render(); }   // richiusa dopo 1 minuto in sottofondo
+  if (S.data && S.session) loadData().then(draw).catch(() => { });
+});
+render();
