@@ -1552,7 +1552,7 @@ function bind() {
   $$("[data-t]").forEach(r => r.onclick = () => { S.sub = r.dataset.t; draw(); scrollTo(0, 0); });
   if ($("#t-new")) $("#t-new").onclick = () => { S.sub = "new"; draw(); };
   if ($("#t-k")) $$("#t-k button").forEach(b => b.onclick = () => $$("#t-k button").forEach(x => x.classList.toggle("on", x === b)));
-  if ($("#t-pt")) $$("#t-pt button").forEach(b => b.onclick = () => $$("#t-pt button").forEach(x => x.classList.toggle("on", x === b)));
+  if ($("#t-pt")) $$("#t-pt button").forEach(b => b.onclick = () => { $$("#t-pt button").forEach(x => x.classList.toggle("on", x === b)); try { localStorage.setItem("pp-pt", b.dataset.pt); } catch (e) { } });
   if ($("#t-go")) $("#t-go").onclick = async () => {
     const name = $("#t-n").value.trim(), kind = $("#t-k .on").dataset.k, bo = +$("#t-bo .on").dataset.bo, pl = $$(".chk input:checked").map(x => x.value);
     if (!name) return $("#t-err").textContent = "Dai un nome al torneo"; if (pl.length < 2) return $("#t-err").textContent = "Servono almeno 2 giocatori";
@@ -1564,7 +1564,8 @@ function bind() {
   const saveT = (st, win) => rpc("pp_save_tournament", { g: g.id, tid: t.id, tname: t.name, tkind: t.kind, bo: t.best_of, plist: t.players, br: t.bracket, st, win });
   if ($("#t-close")) $("#t-close").onclick = () => act(() => saveT("concluso", tourState(t).champion), "Torneo concluso");
   if ($("#t-open")) $("#t-open").onclick = () => act(() => saveT("in_corso", null), "Torneo riaperto");
-  $$("#t-bo button").forEach(x => x.onclick = () => $$("#t-bo button").forEach(y => y.classList.toggle("on", y === x)));
+  // l'ultima scelta di set e punti resta in memoria (la stessa della partita libera)
+  $$("#t-bo button").forEach(x => x.onclick = () => { $$("#t-bo button").forEach(y => y.classList.toggle("on", y === x)); try { localStorage.setItem("pp-set", x.dataset.bo); } catch (e) { } });
   $$("[data-tsi]").forEach(b => b.onclick = (e) => { e.stopPropagation(); act(() => rpc("pp_rispondi_torneo", { tid: b.dataset.tsi, ok: true }), "Sei iscritto"); });
   $$("[data-tno]").forEach(b => b.onclick = (e) => { e.stopPropagation(); act(() => rpc("pp_rispondi_torneo", { tid: b.dataset.tno, ok: false }), "Risposta mandata"); });
   if ($("#t-avvia")) $("#t-avvia").onclick = async () => { const isc = t.iscritti || [];
