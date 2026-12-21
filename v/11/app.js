@@ -585,7 +585,7 @@ function viewGuida(i) {
   const A = window.AVATARS || {}, ic = k => A[k] ? A[k].svg : "";
   const esAura = [["", "Lv 1–2"], ["aura1", "Lv 3–4 bronzo"], ["aura2", "Lv 5–6 argento"], ["aura3", "Lv 7–8 oro"], ["aura4", "Lv 9 fuoco"]];
   const P = [
-    ["logo", "Benvenuto, gentiluomo", `<p>Questa non è solo un'app per segnare partite di ping pong.</p>
+    ["logo", `Benvenuto, ${esc(((S.data.members.find(m => m.user_id === uid()) || {}).display_name || "gentiluomo").split(" ")[0])}`, `<p>Questa non è solo un'app per segnare partite di ping pong.</p>
       <p>È un <b>campo d'onore</b>: qui si sfidano <b>gentiluomini e gentildonne</b> della racchetta, ognuno con la sua <b>mossa</b>, il suo <b>livello</b> e la sua <b>reputazione</b> da difendere.</p>
       <div class="g-box">⚔️ Si combatte duro al tavolo, si rispettano le regole, si confermano i risultati con lealtà… e poi ci si prende in giro alla taverna. Con stile.</div>
       <p class="g-motto">«Vinci con onore, perdi con dignità,<br>sfotti con eleganza.»</p>`],
