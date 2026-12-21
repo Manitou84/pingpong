@@ -824,8 +824,10 @@ const NOVITA = [
   [13, "🔢 «Solo chi ha vinto»: segni in un colpo quante ne ha vinte ognuno, e si confermano tutte insieme"],
   [14, "🔔 Quando esce una nuova versione compare un avviso: un tocco e l'app si aggiorna"],
   [14, "🏆 Tornei: segni un set alla volta, il parziale resta salvato e chiudi con «Fine partita»"],
-  [14, "👀 Tornei: i parziali li vedono tutti e può segnarli anche chi non gioca"],
+  [14, "👀 Tornei: i parziali li vedono tutti mentre si gioca"],
   [14, "⚡ Tornei: il risultato vale subito, senza conferma"],
+  [14, "👀 Tornei: chi non gioca li segue da osservatore; segnano e chiudono solo i giocatori"],
+  [14, "✅ Tornei: controlli sui set e il torneo si chiude solo a partite finite"],
 ];
 function novitaScelte() {
   const sc = S.scelte; if (!sc) return [];
@@ -1157,14 +1159,14 @@ function disegna() {
         ${D.isAdmin ? `<button class="btn danger wide" id="t-del">Elimina torneo</button>` : ""}` : `${D.isAdmin ? `<button class="btn danger wide" id="t-del">Elimina torneo</button>` : ""}<p class="hint" style="text-align:center">Lo avvia ${esc(D.name(t.created_by))} quando hanno risposto tutti.</p>`}`;
   } else if (S.tab === "tornei" && S.sub) {
     const t = D.tournaments.find(x => x.id === S.sub); if (!t) { S.sub = null; return draw(); }
-    const st = tourState(t);
-    h = top(t.name, "", "Giostre") + `<div class="card"><div class="kv"><span>${t.kind === "girone" ? "Girone all'italiana" : "Eliminazione diretta"} · al meglio dei ${t.best_of}</span><b>${st.champion ? "🏆 " + esc(D.name(st.champion)) : t.status === "concluso" ? "concluso" : "in corso"}</b></div></div>`;
+    const st = tourState(t), partecipo = t.players.includes(uid());
+    h = top(t.name, "", "Giostre") + (t.status === "in_corso" && !partecipo ? `<p class="hint" style="margin:0 18px 8px">👀 Stai guardando da osservatore: segnano e chiudono le partite solo i giocatori del torneo.</p>` : "") + `<div class="card"><div class="kv"><span>${t.kind === "girone" ? "Girone all'italiana" : "Eliminazione diretta"} · al meglio dei ${t.best_of}</span><b>${st.champion ? "🏆 " + esc(D.name(st.champion)) : t.status === "concluso" ? "concluso" : "in corso"}</b></div></div>`;
     if (st.champion) h += festaTorneo(t, st);
     if (t.kind === "girone") {
       h += `<div class="card"><h3>Classifica del girone</h3><table class="st"><tr><th></th><th>Giocatore</th><th>G</th><th>V</th><th>Set</th><th>Punti</th></tr>${st.rows.map((r, i) =>
         `<tr><td>${i + 1}</td><td>${esc(D.name(r.id))}</td><td>${r.g}</td><td><b>${r.w}</b></td><td>${r.sd > 0 ? "+" : ""}${r.sd}</td><td>${r.pd > 0 ? "+" : ""}${r.pd}</td></tr>`).join("")}</table>
         <p class="hint" style="margin-top:8px">${st.done} partite giocate su ${st.total}. A pari vittorie contano la differenza set e poi quella punti.</p></div>
-        ${st.open.length ? `<div class="card"><h3>Da giocare</h3>${st.open.map(o => `<div class="row tap" data-play="${o.a}|${o.b}|${o.key}"><span class="n"><b>${esc(D.name(o.a))} – ${esc(D.name(o.b))}</b></span><span class="badge">${(pz => pz ? `In corso ${pz[0]}–${pz[1]}` : "Segna")(parziale(t.id, o.key))}</span></div>`).join("")}</div>` : ""}`;
+        ${st.open.length ? `<div class="card"><h3>Da giocare</h3>${st.open.map(o => `<div class="row${partecipo ? " tap" : ""}" ${partecipo ? `data-play="${o.a}|${o.b}|${o.key}"` : ""}><span class="n"><b>${esc(D.name(o.a))} – ${esc(D.name(o.b))}</b></span><span class="badge">${(pz => pz ? `In corso ${pz[0]}–${pz[1]}` : partecipo ? "Segna" : "Da giocare")(parziale(t.id, o.key))}</span></div>`).join("")}</div>` : ""}`;
     } else {
       const names = ["Finale", "Semifinali", "Quarti", "Ottavi", "Sedicesimi"];
       // ogni turno nella sua bolla (Ottavi, Quarti, Semifinali, Finale), una sotto l'altra: si adatta alle partite che contiene
@@ -1174,12 +1176,12 @@ function disegna() {
         const fatte = vere.filter(m => m.win).length;
         const pl = (m, id, w) => `<div class="${w ? "w" : ""}"><span>${id ? esc(D.name(id)) : "da decidere"}</span><span>${m.match && m.match.sets.length ? (id === m.match.p1 ? m.match.sets.filter(([x, y]) => x > y).length : m.match.sets.filter(([x, y]) => y > x).length) : ""}</span></div>`;
         return `<div class="card turno${fin ? " finale" : ""}"><h3>${fin ? "🏆 " : ""}${nome}<small>${vere.length ? `${fatte} su ${vere.length} ${vere.length === 1 ? "giocata" : "giocate"}` : ""}</small></h3>
-          <div class="rd">${vere.map(m => { const canPlay = m.a && m.b && !m.win && !m.wait && !m.pend;
-            return `<div class="m2 ${canPlay ? "tap" : ""}" ${canPlay ? `data-play="${m.a}|${m.b}|${m.key}"` : ""}>${pl(m, m.a, m.win && m.win === m.a)}${pl(m, m.b, m.win && m.win === m.b)}${m.pend ? `<span class="pend">risultato da confermare</span>` : canPlay && parziale(t.id, m.key) ? `<span class="pend">in corso ${parziale(t.id, m.key).join("–")} · tocca per continuare</span>` : canPlay ? `<span class="pend">tocca per segnare il risultato</span>` : ""}</div>`; }).join("")}</div>
+          <div class="rd">${vere.map(m => { const canPlay = m.a && m.b && !m.win && !m.wait && !m.pend && partecipo;
+            return `<div class="m2 ${canPlay ? "tap" : ""}" ${canPlay ? `data-play="${m.a}|${m.b}|${m.key}"` : ""}>${pl(m, m.a, m.win && m.win === m.a)}${pl(m, m.b, m.win && m.win === m.b)}${m.pend ? `<span class="pend">risultato da confermare</span>` : !partecipo && m.a && m.b && !m.win && parziale(t.id, m.key) ? `<span class="pend">in corso ${parziale(t.id, m.key).join("–")}</span>` : canPlay && parziale(t.id, m.key) ? `<span class="pend">in corso ${parziale(t.id, m.key).join("–")} · tocca per continuare</span>` : canPlay ? `<span class="pend">tocca per segnare il risultato</span>` : ""}</div>`; }).join("")}</div>
           ${bye.length ? `<p class="hint" style="margin:8px 0 0">Passa${bye.length > 1 ? "no" : ""} direttamente al turno dopo: ${bye.map(m => esc(D.name(m.a || m.b))).join(", ")}</p>` : ""}</div>`; }).join("");
     }
-    const chiude = t.status !== "concluso" && (D.isAdmin || t.created_by === uid());
-    if (chiude || D.isAdmin) h += `<div class="card"><div class="btns">${chiude ? `<button class="btn" id="t-close">Segna come concluso</button>` : ""}${D.isAdmin && t.status === "concluso" ? `<button class="btn" id="t-open">Riapri</button>` : ""}${D.isAdmin ? `<button class="btn danger" id="t-del">Elimina torneo</button>` : ""}</div>
+    const chiude = t.status !== "concluso" && (D.isAdmin || t.created_by === uid() || partecipo);
+    if (chiude || D.isAdmin) h += `<div class="card">${chiude && !st.champion ? `<p class="hint" style="margin:0 0 8px">Il torneo si può concludere quando tutte le partite sono finite.</p>` : ""}<div class="btns">${chiude ? `<button class="btn" id="t-close" ${st.champion ? "" : "disabled"}>Segna come concluso</button>` : ""}${D.isAdmin && t.status === "concluso" ? `<button class="btn" id="t-open">Riapri</button>` : ""}${D.isAdmin ? `<button class="btn danger" id="t-del">Elimina torneo</button>` : ""}</div>
       ${D.isAdmin ? `<p class="hint" style="margin:8px 0 0">Riaprire ed eliminare un torneo può farlo solo l'amministratore.</p>` : ""}</div>`;
   } else if (S.tab === "tornei") {
     h = top("Giostre", g.name) + (D.invitiT.length ? `<div class="card"><h3>Ti hanno invitato</h3>${D.invitiT.map(t => `<div class="match"><div class="l1 tap" data-t="${t.id}"><span><b>${esc(t.name)}</b></span><b class="chev">›</b></div>
@@ -1368,7 +1370,7 @@ function newMatchForm(pre) {
   const chi = dop ? "tutti e quattro i giocatori" : "tutti e due i giocatori";
   return `${!pre && !S.scelta ? `<div class="seg" id="m-tipo" style="margin:0 14px 10px"><button data-tipo="s" class="${dop ? "" : "on"}">Singolo</button><button data-tipo="d" class="${dop ? "on" : ""}">Doppio</button></div>` : ""}
     <div class="card">${t ? `<p class="hint" style="margin-top:0">Torneo: <b>${esc(t.name)}</b></p>` : ""}${!pre && S.doppio && ppl.length < 4 ? `<p class="hint" style="margin-top:0">Per il doppio servono almeno 4 giocatori nel gruppo.</p>` : ""}
-    ${t ? `<p class="hint" style="margin-top:0">Segna un set alla volta: puoi tornare al torneo quando vuoi, il parziale resta salvato e lo vedono tutti. Può segnarlo chiunque, anche chi non gioca, e il risultato finale vale subito, senza conferma. Tocca <b>Fine partita</b> quando qualcuno ha vinto ${Math.ceil(t.best_of / 2)} ${Math.ceil(t.best_of / 2) === 1 ? "set" : "set"}.</p><div id="m-mode" hidden><button data-mm="set" class="on"></button></div>`
+    ${t ? `<p class="hint" style="margin-top:0">Segna un set alla volta: puoi tornare al torneo quando vuoi, il parziale resta salvato e lo vedono tutti. Lo vedono tutti; lo segnano solo i giocatori del torneo, e il risultato finale vale subito, senza conferma. Tocca <b>Fine partita</b> quando qualcuno ha vinto ${Math.ceil(t.best_of / 2)} ${Math.ceil(t.best_of / 2) === 1 ? "set" : "set"}.</p><div id="m-mode" hidden><button data-mm="set" class="on"></button></div>`
       : `<div class="seg" id="m-mode" style="margin-bottom:10px"><button data-mm="set" class="${soloV ? "" : "on"}">Con i punteggi</button><button data-mm="win" class="${soloV ? "on" : ""}">Solo chi ha vinto</button></div>`}
     ${dop ? `<div class="sets cop"><span></span><b>Coppia 1</b><b>Coppia 2</b></div>
       <div class="sets"><span></span><select id="m-a" ${pre ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${opt(b)}</select></div>
@@ -1501,6 +1503,12 @@ function bind() {
     if (!onlyWin && !sets.length) return $("#m-err").textContent = "Inserisci almeno un set, oppure scegli «Solo chi ha vinto»";
     const wa = sets.filter(([x, y]) => x > y).length; if (!onlyWin && wa * 2 === sets.length) return $("#m-err").textContent = "La partita deve avere un vincitore";
     if ($("#m-go").dataset.bo) { const serve = Math.ceil(+$("#m-go").dataset.bo / 2), wb = sets.length - wa;
+      // ogni set completo (a 11 con 2 punti di vantaggio) e nessun set dopo che la partita è già decisa
+      let xa = 0, xb = 0;
+      for (let i = 0; i < sets.length; i++) { const [p, q] = sets[i], M = Math.max(p, q), d = Math.abs(p - q);
+        if (M < 11 || d < 2 || (M > 11 && d !== 2)) return $("#m-err").textContent = `Il set ${i + 1} non è completo: si vince a 11 con almeno 2 punti di vantaggio (ai vantaggi, di 2 esatti).`;
+        if (Math.max(xa, xb) >= serve) return $("#m-err").textContent = `Dopo il set ${i} la partita era già finita: togli i set in più.`;
+        p > q ? xa++ : xb++; }
       if (wa < serve && wb < serve) return $("#m-err").textContent = `Partita non ancora finita: serve che qualcuno vinca ${serve} set (ora ${wa}–${wb}). Il parziale resta salvato.`; }
     $("#m-go").disabled = true;
     if ($("#m-go").dataset.edit) {
