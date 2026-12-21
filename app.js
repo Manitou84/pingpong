@@ -900,7 +900,11 @@ function viewGuida(i) {
       <div class="g-box">🔒 Se lasci l'app in sottofondo per più di un minuto si richiude da sola e chiede di nuovo il volto. Vale solo su <b>questo telefono</b>: sugli altri entri con la password.</div>`],
     ["🏆", "Tornei e ultime cose", `<p><b>Giostre</b> (i tornei): chiunque può crearne uno; entra solo chi accetta l'invito.</p>
       <p><b>💡 Cassetto delle idee</b>: nella Gilda puoi proporre un'idea o segnalare un problema. Lo legge lo sviluppatore e ti risponde lì.</p><p><b>Aspetto</b>: in Gilda › Impostazioni scegli il colore che preferisci, chiaro o scuro.</p>
-      <div class="g-box">📖 Questa guida la ritrovi sempre in <b>Gilda › Guida all'app</b>.${(S.data.members.find(m => m.user_id === uid()) || {}).avatar ? " Buon divertimento!" : " Ora scegli la tua mossa: senza non si entra!"}</div>`]];
+      <div class="g-box">📖 Questa guida la ritrovi sempre in <b>Gilda › Guida all'app</b>.</div>`],
+    ["📲", "Mettila nella schermata Home", `<p>Si apre come un'app vera, a tutto schermo.</p>
+      <p><b>🍏 iPhone</b> · in <b>Safari</b></p><ol class="g-passi"><li>Apri il link dell'app.</li><li>Tocca <b>Condividi</b> (quadrato con la freccia).</li><li><b>Aggiungi alla schermata Home</b> › <b>Aggiungi</b>.</li></ol>
+      <p><b>🤖 Android</b> · in <b>Chrome</b></p><ol class="g-passi"><li>Apri il link dell'app.</li><li>Tocca <b>⋮</b> in alto a destra.</li><li><b>Aggiungi a schermata Home</b> (o <b>Installa app</b>).</li></ol>
+      <div class="g-box">🔗 Il link lo trovi in <b>Gilda › Impostazioni › Link dell'app</b>.${(S.data.members.find(m => m.user_id === uid()) || {}).avatar ? " Buon divertimento!" : " Ora scegli la tua mossa: senza non si entra!"}</div>`]];
   const senzaMossa = !((S.data.members.find(m => m.user_id === uid()) || {}).avatar);
   const foglio = k => { const [e, t, body] = P[k], ultima = k === P.length - 1;
     return `<div class="g-top"><span>Passo ${k + 1} di ${P.length}</span>${ultima || !guidaVista() ? "<span></span>" : `<button class="g-link" id="g-salta">Salta</button>`}</div>

@@ -387,3 +387,5 @@ html[data-luce="chiaro"] body::before { opacity: .06; filter: invert(.6); }
 /* gesto indietro: velo scuro che si schiarisce mentre la pagina scorre */
 .indietro-ombra { position: fixed; inset: 0; background: #000; opacity: .35; pointer-events: none; z-index: 0; }
 #app { will-change: auto; }
+
+.g-passi { margin: 2px 0 8px; padding-left: 22px; } .g-passi li { margin: 2px 0; line-height: 1.35; }
