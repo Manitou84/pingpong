@@ -459,7 +459,7 @@ function tabsBar() {
   $("#tabs").hidden = false;
   $("#tabs").innerHTML = [["dash", "Blasone"], ["partite", "Cronache"], ["nuova", "Duello"], ["tornei", "Giostre"], ["gruppo", "Gilda"]].map(([k, l]) =>
     `<button data-tab="${k}" class="${S.tab === k || (k === "partite" && S.tab === "classifica") ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="tl">${l}</span>${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
-  $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.daDash = false; S.ritorno = null; S.profilo = false; S.scelta = null; S.pickD = null; S.idee = null; draw(); scrollTo(0, 0); });
+  $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.daDash = false; S.risultatoT = false; S.ritorno = null; S.profilo = false; S.scelta = null; S.pickD = null; S.idee = null; draw(); scrollTo(0, 0); });
 }
 // avatar: il disegno scelto (avatars.js) oppure l'iniziale su un colore
 /* ---------- la mossa si potenzia con il livello: cornice bronzo (Lv 3-4), argento (5-6), oro (7-8), aura di fuoco (9) ---------- */
@@ -969,6 +969,7 @@ function draw() {
   else if (S.data) novitaDaMostrare();
 }
 function disegna() {
+  S.risultatoT = false;   // il segnapunti del torneo viene disegnato fuori da qui: qualunque ridisegno lo chiude
   tabsBar();
   const D = S.data, P = D.players, g = D.group;
   const mioM = D.members.find(m => m.user_id === uid());
@@ -1356,6 +1357,7 @@ async function act(fn, ok) {
 function bind() {
   const D = S.data, g = D.group;
   if ($("#back")) $("#back").onclick = () => { const x = String(S.sub || "");
+    if (S.risultatoT) { S.risultatoT = false; draw(); scrollTo(0, 0); return; }   // dal segnapunti di una partita di torneo si torna al torneo
     if (S.tab === "gruppo" && x.startsWith("acc:")) { S.sub = "admin"; draw(); scrollTo(0, 0); return; }
     // tornare al Blasone se la scheda o la partita sono state aperte da lì
     if ((S.tab === "partite" && S.ritorno === "dash" && x && !x.startsWith("edit:")) || (S.tab === "classifica" && S.daDash && x && !x.startsWith("arch"))) {
@@ -1462,7 +1464,7 @@ function bind() {
       toast([a, b].includes(uid()) ? "Salvata: aspetta la conferma dell'avversario" : "Salvata: aspetta la conferma dei due giocatori"); await loadData(); S.tab = "partite"; S.sub = null; S.scelta = null; S.pickD = null; draw(); }
     catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
   };
-  $$("[data-play]").forEach(r => r.onclick = () => { const [a, b, key] = r.dataset.play.split("|");
+  $$("[data-play]").forEach(r => r.onclick = () => { const [a, b, key] = r.dataset.play.split("|"); S.risultatoT = true; scrollTo(0, 0);
     $("#app").innerHTML = `<div class="top"><button class="back" id="back">‹ Torneo</button><h1>Risultato</h1></div>` + newMatchForm({ a, b, tour: S.sub, key }); bind(); });
   $$("[data-t]").forEach(r => r.onclick = () => { S.sub = r.dataset.t; draw(); scrollTo(0, 0); });
   if ($("#t-new")) $("#t-new").onclick = () => { S.sub = "new"; draw(); };
