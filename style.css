@@ -426,3 +426,16 @@ html[data-luce="chiaro"] .dev-pill.da { color: #B35C00; }
 .top:has(.dev-pill) small { display: block; padding-right: 168px; }
 /* niente zoom con il doppio tocco (iPhone): i tocchi restano rapidi */
 html, body { touch-action: manipulation; } button, a, .tap, [data-tab] { touch-action: manipulation; }
+
+/* finestra delle novità: altezza fissa, a schede */
+.foglio.novita { display: flex; flex-direction: column; height: min(460px, 70dvh); box-sizing: border-box; }
+.foglio.novita .nv-list { flex: 1 1 auto; min-height: 0; max-height: none; overflow: hidden; margin: 6px 0 8px; }
+.foglio.novita .nv-dots { display: flex; justify-content: center; gap: 6px; min-height: 8px; margin-bottom: 12px; }
+.foglio.novita .nv-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); } .foglio.novita .nv-dots i.on { width: 20px; border-radius: 4px; background: var(--acc); }
+.foglio.novita .nv-nav .btn { flex: 1; }
+/* avviso di nuova versione */
+#avviso-ver { position: fixed; z-index: 60; left: 12px; right: 12px; margin: 0 auto; width: fit-content; max-width: calc(100% - 24px); top: calc(env(safe-area-inset-top) + 8px); text-align: center; line-height: 1.3;
+  border: 0; border-radius: 999px; padding: 10px 16px; font: inherit; font-size: 14px; color: #1A1300; cursor: pointer;
+  background: linear-gradient(115deg, #F9C74F, #FFE08A 50%, #F9C74F); box-shadow: 0 10px 26px -8px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.4) inset;
+  animation: avvisoGiu .35s ease-out; }
+@keyframes avvisoGiu { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }

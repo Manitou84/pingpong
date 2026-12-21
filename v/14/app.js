@@ -821,6 +821,7 @@ const NOVITA = [
   [13, "⚙️ Gilda riordinata: impostazioni, amministratore e guida"],
   [13, "👈 Per tornare indietro basta scorrere dal bordo sinistro dello schermo"],
   [13, "🔢 «Solo chi ha vinto»: segni in un colpo quante ne ha vinte ognuno, e si confermano tutte insieme"],
+  [14, "🔔 Quando esce una nuova versione compare un avviso: un tocco e l'app si aggiorna"],
 ];
 function novitaScelte() {
   const sc = S.scelte; if (!sc) return [];
@@ -829,12 +830,30 @@ function novitaScelte() {
 }
 const aggiornaConta = () => { const n = novitaScelte().length, e = $("#nv-conta"); if (e) e.textContent = `${n} novità da comunicare${n ? "" : ": nessuna finestra di novità per gli altri"}.`; };
 function mostraNovita(v, voci, anteprima) {
+  // altezza fissa: se le novità non ci stanno, si dividono in più schede (niente scorrimento)
   const ov = document.createElement("div"); ov.className = "foglio-ov";
-  ov.innerHTML = `<div class="foglio novita" role="dialog"><div class="nv-t">📜 Novità dalla bottega</div><h3>Versione ${v}</h3>
-    <ul>${voci.map(x => `<li>${esc(x)}</li>`).join("")}</ul><button class="btn pri wide" data-ok>${anteprima ? "Chiudi l'anteprima" : "Alla battaglia!"}</button></div>`;
-  const chiudi = () => { ov.classList.add("via"); setTimeout(() => ov.remove(), 180); if (!anteprima) try { localStorage.setItem("pp-novita-" + uid(), String(v)); } catch (e) { } };
-  ov.onclick = e => { if (e.target === ov) chiudi(); }; ov.querySelector("[data-ok]").onclick = chiudi;
+  ov.innerHTML = `<div class="foglio novita" role="dialog"><div class="nv-t">📜 Novità dalla bottega</div><h3></h3><ul class="nv-list"></ul>
+    <div class="nv-dots"></div><div class="g-nav nv-nav"></div></div>`;
   document.body.appendChild(ov);
+  // per misurare, la scheda deve essere già completa: titolo, puntini e pulsanti al loro posto
+  ov.querySelector("h3").textContent = `Versione ${v} · 1 di 9`; ov.querySelector(".nv-dots").innerHTML = "<i></i>";
+  ov.querySelector(".nv-nav").innerHTML = `<button class="btn">‹ Indietro</button><button class="btn pri">Avanti ›</button>`;
+  const ul = ov.querySelector(".nv-list"), li = x => `<li>${esc(x)}</li>`, pagine = []; let cur = [];
+  for (const x of voci) { ul.innerHTML = cur.concat([x]).map(li).join(""); if (cur.length && ul.scrollHeight > ul.clientHeight + 1) { pagine.push(cur); cur = [x]; } else cur.push(x); }
+  pagine.push(cur);
+  const chiudi = () => { ov.classList.add("via"); setTimeout(() => ov.remove(), 180); if (!anteprima) try { localStorage.setItem("pp-novita-" + uid(), String(v)); } catch (e) { } };
+  const mostra = n => {
+    const ultima = n === pagine.length - 1;
+    ov.querySelector("h3").textContent = `Versione ${v}` + (pagine.length > 1 ? ` · ${n + 1} di ${pagine.length}` : "");
+    ul.innerHTML = pagine[n].map(li).join("");
+    ov.querySelector(".nv-dots").innerHTML = pagine.length > 1 ? pagine.map((_, k) => `<i class="${k === n ? "on" : ""}"></i>`).join("") : "";
+    ov.querySelector(".nv-nav").innerHTML = (n ? `<button class="btn" data-ind>‹ Indietro</button>` : "") +
+      `<button class="btn pri" data-av>${ultima ? (anteprima ? "Chiudi l'anteprima" : "Alla battaglia!") : "Avanti ›"}</button>`;
+    ov.querySelector("[data-av]").onclick = () => ultima ? chiudi() : mostra(n + 1);
+    if (n) ov.querySelector("[data-ind]").onclick = () => mostra(n - 1);
+  };
+  ov.onclick = e => { if (e.target === ov) chiudi(); };
+  mostra(0);
 }
 // agli altri le novità compaiono una volta sola, alla prima apertura della versione appena rilasciata
 function novitaDaMostrare() {
@@ -1622,7 +1641,7 @@ async function render() {
     await loadGroups();
     if (!S.g) return viewCreate(false);
     try { localStorage.setItem("pp-group", S.g.group_id); } catch (e) { }
-    await loadData(); draw(); assesta();
+    await loadData(); draw(); assesta(); controllaVersione();
   } catch (e) {
     if (e.status === 401) return;
     $("#app").innerHTML = `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">${esc(e.message)}</p></div><button class="btn pri wide" id="retry">Riprova</button>`;
@@ -1676,10 +1695,21 @@ if (window.visualViewport) visualViewport.addEventListener("resize", () => { con
 
 // niente zoom con due dita (il doppio tocco lo blocca touch-action nello stile, senza rallentare i tasti)
 ["gesturestart", "gesturechange"].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+/* nuova versione rilasciata mentre l'app è aperta: compare un avviso in alto, un tocco e si aggiorna */
+async function controllaVersione() {
+  if ((window.PP_BASE || "./") === "./" || window.DEMO_HANDLER || document.getElementById("avviso-ver")) return;
+  let v = 0; try { v = await rpc("pp_versione"); } catch (e) { return; }
+  if (!(typeof v === "number" && v > VERSIONE)) return;
+  const b = document.createElement("button"); b.id = "avviso-ver"; b.innerHTML = `⚔️ È arrivata la versione ${v}<br><b>Tocca per aggiornare</b>`;
+  b.onclick = () => { try { localStorage.setItem("pp-ver", String(v)); } catch (e) { } location.reload(); };
+  document.body.appendChild(b);
+}
+setInterval(controllaVersione, 5 * 60000);
 let nascostaDa = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { nascostaDa = Date.now(); return; }
   if (FID.attivo() && FID.sbloccato && nascostaDa && Date.now() - nascostaDa > 60000) { FID.blocca(); S.data = null; S.conPw = false; return render(); }   // richiusa dopo 1 minuto in sottofondo
   if (S.data && S.session) loadData().then(() => { draw(); assesta(); }).catch(() => { }); else assesta();
+  controllaVersione();
 });
 render();
