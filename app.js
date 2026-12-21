@@ -1195,7 +1195,8 @@ function disegna() {
     if (S.newCred) h += `<div class="card"><h3>${S.newCred.tipo === "password" ? "Codice per la nuova password" : "Invito pronto"}</h3>
         <p class="hint">Manda il messaggio a ${esc(S.newCred.nome)} con «Condividi» (WhatsApp, Messaggi…). Il codice vale 7 giorni e non si potrà rileggere.</p>
         <div class="code" style="white-space:pre-wrap">${esc(credMsg(S.newCred, g))}</div>
-        <div class="btns"><button class="btn pri" id="g-share">Condividi</button><button class="btn" id="g-copy">Copia</button><button class="btn" id="g-done">Fatto</button></div></div>`;
+        <div class="btns"><button class="btn pri" id="g-share">Condividi</button><button class="btn" id="g-copy">Copia</button><button class="btn" id="g-done">Fatto</button></div>
+        ${S.newCred.tipo === "password" ? "" : `<button class="btn danger wide" id="g-annulla-inv" style="margin:10px 0 0;width:100%">Annulla questo invito</button>`}</div>`;
     h += `<div class="card"><h3>👥 Gestione account</h3>${mem.map(m => `<div class="row tap" data-acc="${m.user_id}">${av(P[m.user_id] || { name: m.display_name, color: "#888" }, 36)}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "👑 amministratore" : "giocatore"}${m.avatar ? "" : " · senza mossa"}</em></span><b class="chev">›</b></div>`).join("")}
         <p class="hint" style="margin:8px 0 0">Tocca un giocatore per cambiargli il nome, dargli un codice per una nuova password, renderlo amministratore o toglierlo.</p></div>
       ${S.newCred ? "" : `<div class="card"><h3>✉️ Invita un giocatore</h3><p class="hint">Nessuno può registrarsi da solo: gli mandi tu un link con il codice e lui sceglie la sua password.</p>
@@ -1419,6 +1420,9 @@ function bind() {
   if ($("#g-share")) $("#g-share").onclick = share;
   if ($("#g-copy")) $("#g-copy").onclick = () => { navigator.clipboard.writeText(credMsg(S.newCred, g)); toast("Messaggio copiato"); };
   if ($("#g-done")) $("#g-done").onclick = () => { S.newCred = null; draw(); };
+  if ($("#g-annulla-inv")) $("#g-annulla-inv").onclick = async () => { const c = S.newCred;
+    if (!await domanda(`Annullare l'invito per ${c.nome}? Il codice smette di funzionare e il messaggio, se l'hai già mandato, non serve più.`, "Annulla l'invito")) return;
+    S.newCred = null; act(() => rpc("pp_annulla_invito", { g: g.id, u: c.utente }), "Invito annullato"); };
   const codice = async args => { try { S.newCred = await rpc("pp_genera_codice", { g: g.id, ...args }); S.sub = "admin"; await loadData(); draw(); scrollTo(0, 0); } catch (e) { toast(e.message); } };
   $$("[data-reinv]").forEach(b => b.onclick = () => codice({ u: b.dataset.reinv, member: null }));
   $$("[data-delinv]").forEach(b => b.onclick = async () => { if (await domanda("Annullare l'invito? Il codice smette di funzionare.")) act(() => rpc("pp_annulla_invito", { g: g.id, u: b.dataset.delinv }), "Invito annullato"); });
