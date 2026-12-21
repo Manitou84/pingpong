@@ -724,7 +724,7 @@ function gridAvatar() {
   D.members.forEach(m => { if (m.avatar && m.user_id !== uid() && m.status === "approved") presi[m.avatar] = m.display_name; });
   const SP = window.AVATAR_SPECIALI || {}, imp = (D.serie && D.serie.imp[uid()]) || {}, nomeImp = k => (IMPRESE.find(x => x[0] === k) || [, "", k])[2];
   const voce = ([k, a]) => { const chiuso = SP[k] && !imp[SP[k]] && mio !== k, no = presi[k] || chiuso;
-    return `<button type="button" class="${mio === k ? "on" : ""}${presi[k] ? " preso" : ""}${SP[k] ? " speciale" : ""}${chiuso ? " chiuso" : ""}" ${no ? "disabled" : ""} data-avatar="${k}" aria-label="${esc(a.n)}"><i class="ic">${a.svg}${chiuso ? `<span class="lucchetto">🔒</span>` : ""}</i><small>${esc(a.n)}${presi[k] ? `<em>di ${esc(presi[k])}</em>` : chiuso ? `<em>impresa: ${esc(nomeImp(SP[k]))}</em>` : ""}</small></button>`; };
+    return `<button type="button" class="${mio === k ? "on" : ""}${presi[k] ? " preso" : ""}${SP[k] ? " speciale" : ""}${chiuso ? " chiuso" : ""}" ${no ? "disabled" : ""} data-avatar="${k}" aria-label="${esc(a.n)}"><i class="ic">${a.svg}${chiuso ? `<span class="lucchetto">🔒</span>` : ""}</i>${presi[k] ? `<span class="di-chi">${esc(presi[k])}</span>` : ""}<small>${esc(a.n)}${presi[k] ? `<em>già presa da <b>${esc(presi[k])}</b></em>` : chiuso ? `<em>impresa: ${esc(nomeImp(SP[k]))}</em>` : ""}</small></button>`; };
   const tutte = Object.entries(window.AVATARS || {});
   // le mosse normali, a coppie di nemiche giurate
   const AV = window.AVATARS || {};
