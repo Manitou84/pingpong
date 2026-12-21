@@ -587,7 +587,11 @@ function draw() {
   } else if (S.tab === "nuova" && !S.scelta) {   // prima si sceglie con chi si gioca
     const altri = D.ranking.filter(p => p.id !== uid()), dop = S.doppio && D.ranking.length >= 4, pd = S.pickD;
     const tipo = `<div class="seg" id="m-tipo" style="margin:0 14px 10px"><button data-tipo="s" class="${dop ? "" : "on"}">Singolo</button><button data-tipo="d" class="${dop ? "on" : ""}">Doppio</button></div>`;
-    if (!dop) h = top("Nuova partita", g.name) + tipo + `<p class="hint" style="margin:0 18px">Contro chi giochi?</p><div class="card">${altri.map(p => rigaScelta(p.id, `data-pick="${p.id}"`)).join("") || `<p class="empty">Serve almeno un altro giocatore nel gruppo.</p>`}</div>`;
+    if (!dop) h = top("Nuova partita", g.name) + tipo +
+      `<div class="card squadre"><div class="sq"><small>Tu</small><div>${av(P[uid()], 34)}</div><span><b>${esc(D.name(uid()))}</b></span></div>
+        <div class="vs">VS</div>
+        <div class="sq attiva"><small>Avversario</small><div><span class="av vuoto">?</span></div><span><i>da scegliere</i></span></div></div>
+      <h3 class="passo">Scegli il tuo avversario</h3><div class="card">${altri.map(p => rigaScelta(p.id, `data-pick="${p.id}"`)).join("") || `<p class="empty">Serve almeno un altro giocatore nel gruppo.</p>`}</div>`;
     else {
       // doppio in due passi: 1) il tuo compagno  2) la squadra avversaria
       const avv = (pd && pd.avv) || [], passo2 = pd && pd.a2;
