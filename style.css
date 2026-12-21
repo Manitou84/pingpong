@@ -279,3 +279,4 @@ main { position: relative; z-index: 1; }
 /* in chiaro: spade più scure perché si vedano, cerchio arcano più tenue */
 html[data-luce="chiaro"] .top h1::before, html[data-luce="chiaro"] .squadre .vs, html[data-luce="chiaro"] .card h3::after { filter: brightness(.4) contrast(1.4); }
 html[data-luce="chiaro"] body::before { opacity: .06; filter: invert(.6); }
+.g-art img { width: 118px; height: 118px; border-radius: 28px; position: relative; z-index: 1; box-shadow: 0 10px 24px -8px rgba(0,0,0,.5); }

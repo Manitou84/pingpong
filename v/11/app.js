@@ -585,7 +585,7 @@ function viewGuida(i) {
   const A = window.AVATARS || {}, ic = k => A[k] ? A[k].svg : "";
   const esAura = [["", "Lv 1–2"], ["aura1", "Lv 3–4 bronzo"], ["aura2", "Lv 5–6 argento"], ["aura3", "Lv 7–8 oro"], ["aura4", "Lv 9 fuoco"]];
   const P = [
-    ["🛡️", "Benvenuto, gentiluomo", `<p>Questa non è solo un'app per segnare partite di ping pong.</p>
+    ["logo", "Benvenuto, gentiluomo", `<p>Questa non è solo un'app per segnare partite di ping pong.</p>
       <p>È un <b>campo d'onore</b>: qui si sfidano <b>gentiluomini e gentildonne</b> della racchetta, ognuno con la sua <b>mossa</b>, il suo <b>livello</b> e la sua <b>reputazione</b> da difendere.</p>
       <div class="g-box">⚔️ Si combatte duro al tavolo, si rispettano le regole, si confermano i risultati con lealtà… e poi ci si prende in giro alla taverna. Con stile.</div>
       <p class="g-motto">«Vinci con onore, perdi con dignità,<br>sfotti con eleganza.»</p>`],
@@ -635,7 +635,7 @@ function viewGuida(i) {
   const senzaMossa = !((S.data.members.find(m => m.user_id === uid()) || {}).avatar);
   const foglio = k => { const [e, t, body] = P[k], ultima = k === P.length - 1;
     return `<div class="g-top"><span>Passo ${k + 1} di ${P.length}</span>${ultima || !guidaVista() ? "<span></span>" : `<button class="g-link" id="g-salta">Salta</button>`}</div>
-    <div class="g-art g${k % 4}"><span>${e}</span></div><h2>${t}</h2><div class="g-body">${body}</div>
+    <div class="g-art g${k % 4}">${e === "logo" ? `<img src="icons/icon-512.png" alt="Ping Pong">` : `<span>${e}</span>`}</div><h2>${t}</h2><div class="g-body">${body}</div>
     <div class="g-dots">${P.map((_, q) => `<i class="${q === k ? "on" : ""}"></i>`).join("")}</div>
     <div class="g-nav">${k ? `<button class="btn" id="g-ind">Indietro</button>` : ""}<button class="btn pri" id="g-av">${ultima ? (senzaMossa ? "Scegli la tua mossa ›" : "Ho capito") : k === 0 ? "Iniziamo" : "Avanti"}</button></div>`; };
   const ultima = i === P.length - 1;
