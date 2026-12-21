@@ -484,7 +484,7 @@ const lvBadge = id => { const L = livello(id); return `<span class="lv t${L.n <=
 /* ---------- guida: compare al primo accesso, si riapre da Gruppo › Guida all'app ---------- */
 const guidaVista = () => { try { return !!localStorage.getItem("pp-guida-" + uid()); } catch (e) { return true; } };
 function viewGuida(i) {
-  i = i || 0; S.guida = i; $("#tabs").hidden = true;
+  i = i || 0; S.guida = i;
   const A = window.AVATARS || {}, ic = k => A[k] ? A[k].svg : "";
   const esAura = [["", "Lv 1–2"], ["aura1", "Lv 3–4 bronzo"], ["aura2", "Lv 5–6 argento"], ["aura3", "Lv 7–8 oro"], ["aura4", "Lv 9 fuoco"]];
   const P = [
@@ -513,15 +513,17 @@ function viewGuida(i) {
       <p><b>Face ID</b>: attivalo da Gruppo per entrare senza password.</p><p><b>Aspetto</b>: in Gruppo scegli il colore che preferisci, chiaro o scuro.</p>
       <div class="g-box">📖 Questa guida la ritrovi sempre in <b>Gruppo › Guida all'app</b>.${(S.data.members.find(m => m.user_id === uid()) || {}).avatar ? " Buon divertimento!" : " Ora scegli la tua mossa: senza non si entra!"}</div>`]];
   const [e, t, body] = P[i], ultima = i === P.length - 1, senzaMossa = !((S.data.members.find(m => m.user_id === uid()) || {}).avatar);
-  $("#app").innerHTML = `<div class="guida"><div class="g-top"><span>${i + 1} di ${P.length}</span><button class="back" id="g-salta">${ultima ? "" : "Salta"}</button></div>
-    <div class="g-ico">${e}</div><h1>${t}</h1><div class="g-body">${body}</div>
+  // come nell'app del CdI: un foglio appoggiato in basso, sopra l'app sfocata
+  let ov = $("#guida-ov"); if (!ov) { ov = document.createElement("div"); ov.id = "guida-ov"; document.body.appendChild(ov); }
+  ov.innerHTML = `<div class="g-sheet" role="dialog" aria-label="Guida"><div class="g-top"><span>Passo ${i + 1} di ${P.length}</span>${ultima ? "<span></span>" : `<button class="g-link" id="g-salta">Salta</button>`}</div>
+    <div class="g-art g${i % 4}"><span>${e}</span></div><h2>${t}</h2><div class="g-body">${body}</div>
     <div class="g-dots">${P.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
-    <div class="btns g-nav">${i ? `<button class="btn" id="g-ind">Indietro</button>` : ""}<button class="btn pri" id="g-av">${ultima ? (senzaMossa ? "Scegli la tua mossa ›" : "Iniziamo!") : "Avanti"}</button></div></div>`;
-  scrollTo(0, 0);
-  const fine = () => { try { localStorage.setItem("pp-guida-" + uid(), "1"); } catch (e) { } S.guida = null; draw(); scrollTo(0, 0); };
+    <div class="g-nav">${i ? `<button class="btn" id="g-ind">Indietro</button>` : ""}<button class="btn pri" id="g-av">${ultima ? (senzaMossa ? "Scegli la tua mossa ›" : "Ho capito") : i === 0 ? "Iniziamo" : "Avanti"}</button></div></div>`;
+  ov.querySelector(".g-sheet").scrollTop = 0;
+  const fine = () => { try { localStorage.setItem("pp-guida-" + uid(), "1"); } catch (e) { } S.guida = null; ov.remove(); draw(); };
   $("#g-av").onclick = () => ultima ? fine() : viewGuida(i + 1);
   if ($("#g-ind")) $("#g-ind").onclick = () => viewGuida(i - 1);
-  if ($("#g-salta") && !ultima) $("#g-salta").onclick = fine;
+  if ($("#g-salta")) $("#g-salta").onclick = fine;
 }
 
 /* ---------- mosse (avatar): una per giocatore nel gruppo, obbligatoria ---------- */
@@ -536,9 +538,12 @@ function rigaScelta(id, attr, on) {
   return `<div class="row tap scelta${on ? " on" : ""}" ${attr}>${av(p, 48)}<span class="n"><b>${esc(p.name || D.name(id))} ${lvBadge(id)}</b><em class="lvn">${L.ico} ${esc(L.nome)}</em>${mossa ? `<em>✦ ${esc(mossa)}</em>` : ""}</span>${on ? `<b class="chev" style="color:var(--accInk)">✓</b>` : `<b class="chev">›</b>`}</div>`;
 }
 function draw() {
+  disegna();
+  if (S.data && (S.guida != null || !guidaVista())) viewGuida(S.guida || 0);   // la guida al primo accesso (sopra l'app)
+}
+function disegna() {
   tabsBar();
   const D = S.data, P = D.players, g = D.group;
-  if (S.guida != null || !guidaVista()) return viewGuida(S.guida || 0);   // la guida al primo accesso
   const mioM = D.members.find(m => m.user_id === uid());
   if (mioM && mioM.status === "approved" && !mioM.avatar && window.AVATARS) {   // senza mossa non si entra: va scelta per prima cosa
     $("#tabs").hidden = true;
