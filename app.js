@@ -6,7 +6,7 @@
 "use strict";
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
-const VERSIONE = 8;
+const VERSIONE = 9;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -450,7 +450,7 @@ function tabsBar() {
   $("#tabs").hidden = false;
   $("#tabs").innerHTML = [["classifica", "Classifica"], ["partite", "Storico"], ["nuova", "Nuova"], ["tornei", "Tornei"], ["gruppo", "Gruppo"]].map(([k, l]) =>
     `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="tl">${l}</span>${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
-  $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.profilo = false; S.scelta = null; S.pickD = null; draw(); scrollTo(0, 0); });
+  $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.profilo = false; S.scelta = null; S.pickD = null; S.idee = null; draw(); scrollTo(0, 0); });
 }
 // avatar: il disegno scelto (avatars.js) oppure l'iniziale su un colore
 /* ---------- la mossa si potenzia con il livello: cornice bronzo (Lv 3-4), argento (5-6), oro (7-8), aura di fuoco (9) ---------- */
@@ -481,6 +481,24 @@ function livello(id) {
 }
 const lvBadge = id => { const L = livello(id); return `<span class="lv t${L.n <= 3 ? 1 : L.n <= 6 ? 2 : 3}">Lv ${L.n}</span>`; };
 
+/* ---------- cassetto delle idee ---------- */
+const IDEA_TIPI = { idea: "Nuova idea", problema: "Qualcosa non va", altro: "Altro" };
+const IDEA_ICO = { idea: "💡", problema: "🛠️", altro: "💬" };
+const IDEA_STATI = { nuova: "Inviata", letta: "Letta", in_lavorazione: "In lavorazione", fatta: "Fatta!", scartata: "Non per ora" };
+
+/* ---------- domanda di conferma: scheda dal basso sull'app sfocata (al posto della finestrella dell'iPhone) ---------- */
+function domanda(testo, si) {
+  return new Promise(ok => {
+    const ov = document.createElement("div"); ov.className = "foglio-ov";
+    const pericolo = /^(Elimin|Togli|Annull|Rifiut|Uscire)/.test(testo);
+    ov.innerHTML = `<div class="foglio" role="alertdialog"><p>${esc(testo)}</p><div class="g-nav"><button class="btn" data-r="0">Annulla</button><button class="btn ${pericolo ? "rosso" : "pri"}" data-r="1">${esc(si || (pericolo ? "Sì, procedi" : "Conferma"))}</button></div></div>`;
+    const chiudi = r => { ov.classList.add("via"); setTimeout(() => ov.remove(), 180); ok(r); };
+    ov.onclick = e => { if (e.target === ov) chiudi(false); };
+    ov.querySelectorAll("[data-r]").forEach(b => b.onclick = () => chiudi(b.dataset.r === "1"));
+    document.body.appendChild(ov);
+  });
+}
+
 /* ---------- guida: compare al primo accesso, si riapre da Gruppo › Guida all'app ---------- */
 const guidaVista = () => { try { return !!localStorage.getItem("pp-guida-" + uid()); } catch (e) { return true; } };
 function viewGuida(i) {
@@ -509,8 +527,11 @@ function viewGuida(i) {
     ["⚔️", "Rivalità", `<p>Ogni mossa ha una <b>nemica giurata</b>: per esempio il <i>ghiaccio</i> contro il <i>vulcano</i>, il <i>samurai</i> contro il <i>ninja</i>.</p>
       <div class="g-riv"><span class="av img" style="width:52px;height:52px">${ic("a05")}</span><b>VS</b><span class="av img" style="width:52px;height:52px">${ic("a09")}</span></div>
       <div class="g-box">🏆 Se batti chi ha la tua mossa nemica vinci un <b>trofeo rivalità</b>, e la partita viene segnata con <b>⚔️ rivalità</b>. I trofei sono nella scheda di ogni giocatore e <b>non cambiano i punti</b>.</div>`],
+    ["🔐", "Entra con il volto", `<p>Con <b>Face ID</b> (o l'impronta) entri senza scrivere la password.</p>
+      <ol><li>Vai in <b>Gruppo</b> e tocca <b>Attiva Face ID</b>.</li><li>Da quel momento, aprendo l'app vedi solo il pulsante <b>Face ID</b>: lo tocchi ed entri.</li><li>Se qualcosa non va, sotto c'è <b>Usa la password</b>.</li></ol>
+      <div class="g-box">🔒 Se lasci l'app in sottofondo per più di un minuto si richiude da sola e chiede di nuovo il volto. Vale solo su <b>questo telefono</b>: sugli altri entri con la password.</div>`],
     ["🏆", "Tornei e ultime cose", `<p><b>Tornei</b>: chiunque può crearne uno; entra solo chi accetta l'invito.</p>
-      <p><b>Face ID</b>: attivalo da Gruppo per entrare senza password.</p><p><b>Aspetto</b>: in Gruppo scegli il colore che preferisci, chiaro o scuro.</p>
+      <p><b>💡 Cassetto delle idee</b>: in Gruppo puoi proporre un'idea o segnalare un problema. Lo legge lo sviluppatore e ti risponde lì.</p><p><b>Aspetto</b>: in Gruppo scegli il colore che preferisci, chiaro o scuro.</p>
       <div class="g-box">📖 Questa guida la ritrovi sempre in <b>Gruppo › Guida all'app</b>.${(S.data.members.find(m => m.user_id === uid()) || {}).avatar ? " Buon divertimento!" : " Ora scegli la tua mossa: senza non si entra!"}</div>`]];
   const senzaMossa = !((S.data.members.find(m => m.user_id === uid()) || {}).avatar);
   const foglio = k => { const [e, t, body] = P[k], ultima = k === P.length - 1;
@@ -711,6 +732,20 @@ function disegna() {
         return `<div class="row tap" data-t="${t.id}"><span class="n"><b>${esc(t.name)}</b><em>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · ${isc ? `${(t.iscritti || []).length} su ${t.players.length} confermati` : t.players.length + " giocatori"} · ${dlab(t.created_at.slice(0, 10))}</em></span>
           <span class="badge">${isc ? "iscrizioni" : st.champion ? "🏆 " + esc(D.name(st.champion)) : t.status === "concluso" ? "concluso" : "in corso"}</span></div>`; }).join("")
         : `<p class="empty">Nessun torneo. Creane uno con il tasto qui sopra.</p>`}</div>`;
+  } else if (S.tab === "gruppo" && S.sub === "idee") {   // cassetto delle idee
+    const dev = S.dev && S.dev.sviluppatore, idee = S.idee || [], mie = idee.filter(x => x.user_id === uid()), altre = idee.filter(x => x.user_id !== uid());
+    const badge = st => `<span class="badge st-${st}">${IDEA_STATI[st] || st}</span>`;
+    const voce = (x, gestisci) => `<div class="idea"><div class="idea-h"><span>${IDEA_ICO[x.tipo] || "💡"} ${gestisci ? `<b>${esc(x.display_name || "?")}</b> · ` : ""}${dlab(String(x.creata_il).slice(0, 10))}</span>${badge(x.stato)}</div><p>${esc(x.testo)}</p>
+      ${x.risposta && !gestisci ? `<p class="idea-r">💬 ${esc(x.risposta)}</p>` : ""}
+      ${gestisci ? `<div class="idea-g"><select data-ist="${x.id}">${Object.entries(IDEA_STATI).map(([k, l]) => `<option value="${k}" ${k === x.stato ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <input data-iri="${x.id}" placeholder="Risposta (facoltativa)" value="${esc(x.risposta || "")}" maxlength="500"><button class="btn sm" data-isa="${x.id}">Salva</button></div>` : ""}</div>`;
+    h = top("Cassetto delle idee", "", "Gruppo") + `<div class="card"><div class="idea-top"><span class="bulb">💡</span><p class="hint" style="margin:0">Hai un'idea per migliorare l'app? Una cosa che manca, che non funziona o che faresti diversamente? Scrivila qui: la legge lo sviluppatore.</p></div>
+      <div class="seg" id="id-tipi" style="margin:12px 0 10px">${Object.entries(IDEA_TIPI).map(([k, l]) => `<button type="button" data-it="${k}" class="${k === (S.ideaTipo || "idea") ? "on" : ""}">${l}</button>`).join("")}</div>
+      <label class="f"><span>La tua idea</span><textarea id="id-txt" rows="4" maxlength="2000" placeholder="Scrivi qui…">${esc(S.ideaBozza || "")}</textarea></label>
+      <p class="err" id="id-err"></p><button class="btn pri" style="width:100%" id="id-send">Invia l'idea</button></div>
+      ${dev ? `<div class="card"><h3>Idee ricevute${altre.filter(x => x.stato === "nuova").length ? ` <span class="badge st-nuova">${altre.filter(x => x.stato === "nuova").length} ${altre.filter(x => x.stato === "nuova").length === 1 ? "nuova" : "nuove"}</span>` : ""}</h3>${altre.map(x => voce(x, true)).join("") || `<p class="empty">Nessuna idea dagli altri, per ora.</p>`}</div>` : ""}
+      <div class="card"><h3>Le tue idee</h3>${S.idee == null ? `<p class="empty">Caricamento…</p>` : mie.map(x => voce(x, false)).join("") || `<p class="empty">Non hai ancora mandato idee.</p>`}</div>`;
+    if (S.idee == null) rpc("pp_idee").then(r => { S.idee = r || []; if (S.sub === "idee") draw(); }).catch(() => { S.idee = []; if (S.sub === "idee") draw(); });
   } else if (S.tab === "gruppo" && S.sub === "giocatori") {   // sottopagina: tutti i giocatori
     const mem = D.members.filter(m => m.status === "approved").sort((a, b) => (b.user_id === uid()) - (a.user_id === uid()) || a.display_name.localeCompare(b.display_name));
     h = top(`Statistiche giocatori`, `${mem.length} nel gruppo`, "Gruppo") + `<div class="card">${mem.map(m => `<div class="row tap" data-gp="${m.user_id}">${av(P[m.user_id])}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "amministratore" : "giocatore"}</em></span><b class="chev">›</b></div>`).join("")}</div>
@@ -733,7 +768,8 @@ function disegna() {
           <button class="btn sm" id="g-prof">${S.profilo ? "Fatto" : "Modifica"}</button></div>
         ${S.profilo ? `<p class="hint" style="margin:2px 0 8px">Scegli la tua mossa: è l'immagine che vedono gli altri. Ognuno ha la sua: quelle già prese non si possono scegliere.</p>${gridAvatar()}
         <label class="f" style="margin-top:12px"><span>Il tuo nome</span><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva il nome</button>` : ""}</div>
-      <div class="card"><div class="row tap" id="g-guida" style="border:0;padding:2px 0"><span class="pos">📖</span><span class="n"><b>Guida all'app</b><em>Come funzionano partite, punti, classifiche e mosse</em></span><b class="chev">›</b></div></div>
+      <div class="card"><div class="row tap" data-gsub="idee" style="border:0;padding:2px 0 10px"><span class="pos">💡</span><span class="n"><b>Cassetto delle idee</b><em>${S.dev && S.dev.sviluppatore ? "Le idee e i problemi segnalati dal gruppo" : "Proponi un'idea o segnala un problema"}</em></span><b class="chev">›</b></div>
+      <div class="row tap" id="g-guida" style="border:0;padding:2px 0"><span class="pos">📖</span><span class="n"><b>Guida all'app</b><em>Come funzionano partite, punti, classifiche e mosse</em></span><b class="chev">›</b></div></div>
       <div class="card"><h3>Aspetto</h3><div class="temi">${TEMI.map(([k, n, c]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="background:radial-gradient(circle at 32% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 55%, color-mix(in srgb, ${c} 70%, #000))"></i>${n}</button>`).join("")}</div>
         <div class="seg" id="g-luce">${[["auto", "Automatico"], ["scuro", "Scuro"], ["chiaro", "Chiaro"]].map(([k, n]) => `<button type="button" data-lu="${k}" class="${leggiAspetto().m === k ? "on" : ""}">${n}</button>`).join("")}</div>
         <p class="hint" style="margin:8px 0 0">Automatico segue l'aspetto chiaro o scuro scelto sull'iPhone. Vale solo su questo telefono.</p></div>
@@ -840,11 +876,11 @@ function bind() {
     act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: true }), ultimo(m.conferme, m) ? "Confermata: entra in classifica" : "Conferma registrata: " + manca(m)); });
   // «Non è andata così»: si apre la correzione del punteggio (il nuovo risultato lo confermano gli altri); rifiutarla del tutto resta possibile da lì
   $$("[data-ko]").forEach(b => b.onclick = () => { S.tab = "partite"; S.sub = "edit:" + b.dataset.ko; draw(); scrollTo(0, 0); });
-  $$("[data-rifiuta]").forEach(b => b.onclick = () => { const m = trova(b.dataset.rifiuta); if (confirm("Rifiutare del tutto questa partita? Sparisce dalle partite da confermare.")) { S.sub = null; act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: false }), "Partita rifiutata"); } });
-  $$("[data-del]").forEach(b => b.onclick = () => { const m = trova(b.dataset.del); if (confirm("Eliminare questa partita?")) { S.sub = null; act(() => rpc(fn(m, "pp_delete_match", "pp_delete_doppio"), { mid: m.id }), "Partita eliminata"); } });
+  $$("[data-rifiuta]").forEach(b => b.onclick = async () => { const m = trova(b.dataset.rifiuta); if (await domanda("Rifiutare del tutto questa partita? Sparisce dalle partite da confermare.")) { S.sub = null; act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: false }), "Partita rifiutata"); } });
+  $$("[data-del]").forEach(b => b.onclick = async () => { const m = trova(b.dataset.del); if (await domanda("Eliminare questa partita?")) { S.sub = null; act(() => rpc(fn(m, "pp_delete_match", "pp_delete_doppio"), { mid: m.id }), "Partita eliminata"); } });
   $$("[data-cok]").forEach(b => b.onclick = () => { const m = trova(b.dataset.cok);
     act(() => rpc(fn(m, "pp_rispondi_correzione", "pp_rispondi_correzione_doppio"), { mid: m.id, ok: true }), ultimo(m.proposta_ok, m) ? "Correzione applicata" : "Conferma registrata: " + manca(m)); });
-  $$("[data-cko]").forEach(b => b.onclick = () => { const m = trova(b.dataset.cko); if (confirm("Rifiutare la correzione? Resta il risultato di prima.")) act(() => rpc(fn(m, "pp_rispondi_correzione", "pp_rispondi_correzione_doppio"), { mid: m.id, ok: false }), "Correzione rifiutata"); });
+  $$("[data-cko]").forEach(b => b.onclick = async () => { const m = trova(b.dataset.cko); if (await domanda("Rifiutare la correzione? Resta il risultato di prima.")) act(() => rpc(fn(m, "pp_rispondi_correzione", "pp_rispondi_correzione_doppio"), { mid: m.id, ok: false }), "Correzione rifiutata"); });
   $$("[data-mid]").forEach(r => r.onclick = () => { S.tab = "partite"; S.sub = r.dataset.mid; draw(); scrollTo(0, 0); });
   if ($("#m-edit")) $("#m-edit").onclick = () => { S.sub = "edit:" + S.sub; draw(); scrollTo(0, 0); };
   if ($("#m-mode")) {
@@ -915,10 +951,10 @@ function bind() {
   $$("#t-bo button").forEach(x => x.onclick = () => $$("#t-bo button").forEach(y => y.classList.toggle("on", y === x)));
   $$("[data-tsi]").forEach(b => b.onclick = (e) => { e.stopPropagation(); act(() => rpc("pp_rispondi_torneo", { tid: b.dataset.tsi, ok: true }), "Sei iscritto"); });
   $$("[data-tno]").forEach(b => b.onclick = (e) => { e.stopPropagation(); act(() => rpc("pp_rispondi_torneo", { tid: b.dataset.tno, ok: false }), "Risposta mandata"); });
-  if ($("#t-avvia")) $("#t-avvia").onclick = () => { const isc = t.iscritti || [];
-    if (!confirm(`Avviare «${t.name}» con ${isc.length} giocatori? Chi non ha confermato resta fuori.`)) return;
+  if ($("#t-avvia")) $("#t-avvia").onclick = async () => { const isc = t.iscritti || [];
+    if (!await domanda(`Avviare «${t.name}» con ${isc.length} giocatori? Chi non ha confermato resta fuori.`)) return;
     act(() => rpc("pp_avvia_torneo", { tid: t.id, plist: isc, br: t.kind === "eliminazione" ? seedBracket(isc) : null }), "Torneo avviato"); };
-  if ($("#t-del")) $("#t-del").onclick = () => { if (confirm(`Eliminare il torneo «${t.name}»? Le partite restano nella classifica.`)) act(async () => { await rpc("pp_delete_tournament", { tid: t.id }); S.sub = null; }, "Torneo eliminato"); };
+  if ($("#t-del")) $("#t-del").onclick = async () => { if (await domanda(`Eliminare il torneo «${t.name}»? Le partite restano nella classifica.`)) act(async () => { await rpc("pp_delete_tournament", { tid: t.id }); S.sub = null; }, "Torneo eliminato"); };
   if ($("#a-go")) $("#a-go").onclick = async () => {
     const n = $("#a-n").value.trim(), c = $("#a-c").value.trim();
     if (!n || !c) return $("#a-err").textContent = "Scrivi nome e cognome";
@@ -932,17 +968,17 @@ function bind() {
   if ($("#g-done")) $("#g-done").onclick = () => { S.newCred = null; draw(); };
   const codice = async args => { try { S.newCred = await rpc("pp_genera_codice", { g: g.id, ...args }); S.sub = null; await loadData(); draw(); scrollTo(0, 0); } catch (e) { toast(e.message); } };
   $$("[data-reinv]").forEach(b => b.onclick = () => codice({ u: b.dataset.reinv, member: null }));
-  $$("[data-delinv]").forEach(b => b.onclick = () => { if (confirm("Annullare l'invito? Il codice smette di funzionare.")) act(() => rpc("pp_annulla_invito", { g: g.id, u: b.dataset.delinv }), "Invito annullato"); });
-  $$("[data-pw]").forEach(b => b.onclick = () => { const m = D.members.find(x => x.user_id === b.dataset.pw);
-    if (confirm(`Creare per ${m.display_name} un codice per scegliere una nuova password? La password attuale funziona finché non la cambia.`)) codice({ u: null, member: m.user_id }); });
-  $$("[data-rem]").forEach(b => b.onclick = () => { if (confirm("Togliere questo giocatore? Le sue partite restano in classifica, ma con il suo account non si entra più.")) { S.sub = "giocatori"; act(() => rpc("pp_admin_elimina", { g: g.id, member: b.dataset.rem }), "Giocatore tolto"); } });
+  $$("[data-delinv]").forEach(b => b.onclick = async () => { if (await domanda("Annullare l'invito? Il codice smette di funzionare.")) act(() => rpc("pp_annulla_invito", { g: g.id, u: b.dataset.delinv }), "Invito annullato"); });
+  $$("[data-pw]").forEach(b => b.onclick = async () => { const m = D.members.find(x => x.user_id === b.dataset.pw);
+    if (await domanda(`Creare per ${m.display_name} un codice per scegliere una nuova password? La password attuale funziona finché non la cambia.`)) codice({ u: null, member: m.user_id }); });
+  $$("[data-rem]").forEach(b => b.onclick = async () => { if (await domanda("Togliere questo giocatore? Le sue partite restano in classifica, ma con il suo account non si entra più.")) { S.sub = "giocatori"; act(() => rpc("pp_admin_elimina", { g: g.id, member: b.dataset.rem }), "Giocatore tolto"); } });
   $$("[data-adm]").forEach(b => b.onclick = () => { const [m, r] = b.dataset.adm.split("|"); act(() => rpc("pp_set_member", { g: g.id, member: m, new_status: "approved", new_role: r }), "Fatto"); });
   if ($("#g-fid-on")) $("#g-fid-on").onclick = async () => { $("#g-fid-on").disabled = true; $("#g-fid-err").textContent = "";
     try { await FID.attiva(S.session, utenteDi(S.session)); toast(FID.nome() + " attivato"); draw(); } catch (e) { $("#g-fid-err").textContent = FID.errore(e); $("#g-fid-on").disabled = false; } };
-  if ($("#g-fid-off")) $("#g-fid-off").onclick = () => { if (!confirm("Togliere " + FID.nome() + " da questo iPhone? Per entrare userai la password.")) return;
+  if ($("#g-fid-off")) $("#g-fid-off").onclick = async () => { if (!await domanda("Togliere " + FID.nome() + " da questo iPhone? Per entrare userai la password.")) return;
     FID.disattiva(); FID.sbloccato = true; toast(FID.nome() + " tolto"); draw(); };
   if ($("#dev-ril")) $("#dev-ril").onclick = async () => {
-    if (!confirm(`Rilasciare la versione ${VERSIONE} a tutti? Gli altri la ricevono alla prossima apertura dell'app.`)) return;
+    if (!await domanda(`Rilasciare la versione ${VERSIONE} a tutti? Gli altri la ricevono alla prossima apertura dell'app.`)) return;
     try {
       const c = window.DEMO_HANDLER ? { ok: true } : await fetch(`v/${VERSIONE}/app.js`, { method: "HEAD", cache: "no-store" }).catch(() => null);
       if (!c || !c.ok) throw new Error(`La copia della versione ${VERSIONE} non è ancora online: riprova tra qualche minuto.`);
@@ -951,6 +987,17 @@ function bind() {
   };
   if ($("#dev-vista")) $("#dev-vista").onclick = () => { try { localStorage.setItem("pp-dev", (window.PP_BASE || "./") === "./" ? "0" : "1"); } catch (e) { } location.reload(); };
   if ($("#g-guida")) $("#g-guida").onclick = () => viewGuida(0);
+  $$("[data-it]").forEach(b => b.onclick = () => { S.ideaTipo = b.dataset.it; S.ideaBozza = $("#id-txt").value; draw(); });
+  if ($("#id-txt")) $("#id-txt").oninput = e => S.ideaBozza = e.target.value;
+  if ($("#id-send")) $("#id-send").onclick = async () => {
+    const t = $("#id-txt").value.trim(); if (t.length < 3) return $("#id-err").textContent = "Scrivi la tua idea";
+    $("#id-send").disabled = true;
+    try { await rpc("pp_idea_invia", { g: g.id, tipo: S.ideaTipo || "idea", testo: t }); S.ideaBozza = ""; S.idee = null; toast("Grazie! Idea inviata"); draw(); }
+    catch (e) { $("#id-err").textContent = e.message; $("#id-send").disabled = false; }
+  };
+  $$("[data-isa]").forEach(b => b.onclick = async () => { const id = b.dataset.isa;
+    try { await rpc("pp_idea_rispondi", { iid: id, st: $(`[data-ist="${id}"]`).value, risp: $(`[data-iri="${id}"]`).value }); S.idee = null; toast("Risposta salvata"); draw(); }
+    catch (e) { toast(e.message); } });
   $$("[data-tm]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-tema", b.dataset.tm); } catch (e) { } applicaAspetto(); draw(); });
   $$("[data-lu]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-luce", b.dataset.lu); } catch (e) { } applicaAspetto(); draw(); });
   if ($("#g-prof")) $("#g-prof").onclick = () => { S.profilo = !S.profilo; draw(); };
@@ -962,7 +1009,7 @@ function bind() {
   $$("[data-gsub]").forEach(r => r.onclick = () => { S.sub = r.dataset.gsub; draw(); scrollTo(0, 0); });
   $$("[data-gp]").forEach(r => r.onclick = () => { S.sub = "g:" + r.dataset.gp; draw(); scrollTo(0, 0); });
   if ($("#g-stat")) $("#g-stat").onclick = () => { S.tab = "classifica"; S.sub = $("#g-stat").dataset.stat; draw(); scrollTo(0, 0); };
-  if ($("#g-out")) $("#g-out").onclick = () => { if (!confirm("Uscire da questo telefono?")) return; FID.disattiva(); S.session = null; saveSession(); render(); };
+  if ($("#g-out")) $("#g-out").onclick = async () => { if (!await domanda("Uscire da questo telefono?")) return; FID.disattiva(); S.session = null; saveSession(); render(); };
 }
 
 /* ---------- nessun gruppo: crea, oppure attesa dell'approvazione ---------- */
