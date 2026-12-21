@@ -9,6 +9,7 @@ Regola (decisa da Alberto il 21/12/2026):
 ## Versione 13 — rilasciata il 21/12/2026 alle 10:52
 Gli amici l'hanno ricevuta. Per un errore, le modifiche fatte dopo il rilascio (fino alle 16:24) sono finite direttamente nella 13 già rilasciata.
 
-## Versione 14 — blocco 1 (2/10)
+## Versione 14 — blocco 1 (3/10)
 1. Avviso «È arrivata la versione N · Tocca per aggiornare» quando esce una nuova versione mentre l'app è aperta (controllo all'apertura, al ritorno in primo piano e ogni 5 minuti).
 2. Finestra delle novità ad altezza fissa: se le novità non ci stanno si dividono in più schede (Avanti / Indietro, puntini), senza scorrimento.
+3. Tornei: «Salva partita» diventa «Fine partita»; non si chiude finché qualcuno non ha vinto i set necessari; i set già segnati restano salvati sul telefono come parziale (nel torneo compare «in corso 1–0»); niente «Solo chi ha vinto» nei tornei.

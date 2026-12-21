@@ -822,6 +822,7 @@ const NOVITA = [
   [13, "👈 Per tornare indietro basta scorrere dal bordo sinistro dello schermo"],
   [13, "🔢 «Solo chi ha vinto»: segni in un colpo quante ne ha vinte ognuno, e si confermano tutte insieme"],
   [14, "🔔 Quando esce una nuova versione compare un avviso: un tocco e l'app si aggiorna"],
+  [14, "🏆 Tornei: segni un set alla volta, il parziale resta salvato e chiudi con «Fine partita»"],
 ];
 function novitaScelte() {
   const sc = S.scelte; if (!sc) return [];
@@ -1160,7 +1161,7 @@ function disegna() {
       h += `<div class="card"><h3>Classifica del girone</h3><table class="st"><tr><th></th><th>Giocatore</th><th>G</th><th>V</th><th>Set</th><th>Punti</th></tr>${st.rows.map((r, i) =>
         `<tr><td>${i + 1}</td><td>${esc(D.name(r.id))}</td><td>${r.g}</td><td><b>${r.w}</b></td><td>${r.sd > 0 ? "+" : ""}${r.sd}</td><td>${r.pd > 0 ? "+" : ""}${r.pd}</td></tr>`).join("")}</table>
         <p class="hint" style="margin-top:8px">${st.done} partite giocate su ${st.total}. A pari vittorie contano la differenza set e poi quella punti.</p></div>
-        ${st.open.length ? `<div class="card"><h3>Da giocare</h3>${st.open.map(o => `<div class="row tap" data-play="${o.a}|${o.b}|${o.key}"><span class="n"><b>${esc(D.name(o.a))} – ${esc(D.name(o.b))}</b></span><span class="badge">Segna</span></div>`).join("")}</div>` : ""}`;
+        ${st.open.length ? `<div class="card"><h3>Da giocare</h3>${st.open.map(o => `<div class="row tap" data-play="${o.a}|${o.b}|${o.key}"><span class="n"><b>${esc(D.name(o.a))} – ${esc(D.name(o.b))}</b></span><span class="badge">${(pz => pz ? `In corso ${pz[0]}–${pz[1]}` : "Segna")(parziale(t.id, o.key))}</span></div>`).join("")}</div>` : ""}`;
     } else {
       const names = ["Finale", "Semifinali", "Quarti", "Ottavi", "Sedicesimi"];
       // ogni turno nella sua bolla (Ottavi, Quarti, Semifinali, Finale), una sotto l'altra: si adatta alle partite che contiene
@@ -1171,7 +1172,7 @@ function disegna() {
         const pl = (m, id, w) => `<div class="${w ? "w" : ""}"><span>${id ? esc(D.name(id)) : "da decidere"}</span><span>${m.match && m.match.sets.length ? (id === m.match.p1 ? m.match.sets.filter(([x, y]) => x > y).length : m.match.sets.filter(([x, y]) => y > x).length) : ""}</span></div>`;
         return `<div class="card turno${fin ? " finale" : ""}"><h3>${fin ? "🏆 " : ""}${nome}<small>${vere.length ? `${fatte} su ${vere.length} ${vere.length === 1 ? "giocata" : "giocate"}` : ""}</small></h3>
           <div class="rd">${vere.map(m => { const canPlay = m.a && m.b && !m.win && !m.wait && !m.pend;
-            return `<div class="m2 ${canPlay ? "tap" : ""}" ${canPlay ? `data-play="${m.a}|${m.b}|${m.key}"` : ""}>${pl(m, m.a, m.win && m.win === m.a)}${pl(m, m.b, m.win && m.win === m.b)}${m.pend ? `<span class="pend">risultato da confermare</span>` : canPlay ? `<span class="pend">tocca per segnare il risultato</span>` : ""}</div>`; }).join("")}</div>
+            return `<div class="m2 ${canPlay ? "tap" : ""}" ${canPlay ? `data-play="${m.a}|${m.b}|${m.key}"` : ""}>${pl(m, m.a, m.win && m.win === m.a)}${pl(m, m.b, m.win && m.win === m.b)}${m.pend ? `<span class="pend">risultato da confermare</span>` : canPlay && parziale(t.id, m.key) ? `<span class="pend">in corso ${parziale(t.id, m.key).join("–")} · tocca per continuare</span>` : canPlay ? `<span class="pend">tocca per segnare il risultato</span>` : ""}</div>`; }).join("")}</div>
           ${bye.length ? `<p class="hint" style="margin:8px 0 0">Passa${bye.length > 1 ? "no" : ""} direttamente al turno dopo: ${bye.map(m => esc(D.name(m.a || m.b))).join(", ")}</p>` : ""}</div>`; }).join("");
     }
     const chiude = t.status !== "concluso" && (D.isAdmin || t.created_by === uid());
@@ -1343,11 +1344,17 @@ function propostaBox(m, rispondo) {
 }
 const matchList = ms => ms.length ? ms.map(m => matchRow(m)).join("") : `<p class="empty">Ancora nessuna partita.</p>`;
 const setMemo = () => { let n = 3; try { n = +localStorage.getItem("pp-set") || 3; } catch (e) { } return [1, 3].includes(n) ? n : 3; };
+// partita di torneo in corso: i set già scritti restano su questo telefono finché non si preme «Fine partita»
+const chiaveParz = (tid, key) => `pp-parz-${tid}-${key}`;
+const leggiParz = (tid, key) => { try { return JSON.parse(localStorage.getItem(chiaveParz(tid, key)) || "null"); } catch (e) { return null; } };
+const parziale = (tid, key) => { const p = leggiParz(tid, key); if (!p) return null; const f = p.filter(([x, y]) => x !== "" && y !== "" && +x !== +y);
+  return f.length ? [f.filter(([x, y]) => +x > +y).length, f.filter(([x, y]) => +x < +y).length] : null; };
 const setRows = (n, sv) => Array.from({ length: n }, (_, i) => `<div class="sets"><span>Set ${i + 1}</span><input inputmode="numeric" pattern="[0-9]*" data-s="${i}a" value="${sv(i, 0)}"><input inputmode="numeric" pattern="[0-9]*" data-s="${i}b" value="${sv(i, 1)}"></div>`).join("");
 function newMatchForm(pre) {
   const D = S.data, me = uid(), ppl = D.ranking, t = pre && pre.tour && D.tournaments.find(x => x.id === pre.tour), E = pre && pre.edit;
   // numero di set: nei tornei lo decide il torneo; altrimenti 3, oppure l'ultima scelta fatta su questo telefono
-  const bo = t ? t.best_of : Math.max(setMemo(), E ? E.sets.length : 0), soloV = E && !E.sets.length, sv = (i, j) => E && E.sets[i] ? E.sets[i][j] : "";
+  const bo = t ? t.best_of : Math.max(setMemo(), E ? E.sets.length : 0), soloV = E && !E.sets.length, parz = t && pre.key ? leggiParz(t.id, pre.key) : null,
+    sv = (i, j) => E && E.sets[i] ? E.sets[i][j] : parz && parz[i] ? parz[i][j] : "";
   const opt = sel => ppl.map(p => `<option value="${p.id}" ${p.id === sel ? "selected" : ""}>${esc(p.name)}${p.id === me ? " (tu)" : ""}</option>`).join("");
   const dop = E ? !!E.doppio : !pre && S.doppio && ppl.length >= 4, altri = ppl.filter(p => p.id !== me).map(p => p.id);
   const Sc = !pre && S.scelta || {};
@@ -1356,7 +1363,8 @@ function newMatchForm(pre) {
   const chi = dop ? "tutti e quattro i giocatori" : "tutti e due i giocatori";
   return `${!pre && !S.scelta ? `<div class="seg" id="m-tipo" style="margin:0 14px 10px"><button data-tipo="s" class="${dop ? "" : "on"}">Singolo</button><button data-tipo="d" class="${dop ? "on" : ""}">Doppio</button></div>` : ""}
     <div class="card">${t ? `<p class="hint" style="margin-top:0">Torneo: <b>${esc(t.name)}</b></p>` : ""}${!pre && S.doppio && ppl.length < 4 ? `<p class="hint" style="margin-top:0">Per il doppio servono almeno 4 giocatori nel gruppo.</p>` : ""}
-    <div class="seg" id="m-mode" style="margin-bottom:10px"><button data-mm="set" class="${soloV ? "" : "on"}">Con i punteggi</button><button data-mm="win" class="${soloV ? "on" : ""}">Solo chi ha vinto</button></div>
+    ${t ? `<p class="hint" style="margin-top:0">Segna un set alla volta: puoi tornare al torneo quando vuoi, il parziale resta salvato su questo telefono. Tocca <b>Fine partita</b> quando qualcuno ha vinto ${Math.ceil(t.best_of / 2)} ${Math.ceil(t.best_of / 2) === 1 ? "set" : "set"}.</p><div id="m-mode" hidden><button data-mm="set" class="on"></button></div>`
+      : `<div class="seg" id="m-mode" style="margin-bottom:10px"><button data-mm="set" class="${soloV ? "" : "on"}">Con i punteggi</button><button data-mm="win" class="${soloV ? "on" : ""}">Solo chi ha vinto</button></div>`}
     ${dop ? `<div class="sets cop"><span></span><b>Coppia 1</b><b>Coppia 2</b></div>
       <div class="sets"><span></span><select id="m-a" ${pre ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${opt(b)}</select></div>
       <div class="sets"><span></span><select id="m-a2" ${pre ? "disabled" : ""}>${opt(a2)}</select><select id="m-b2" ${pre ? "disabled" : ""}>${opt(b2)}</select></div>`
@@ -1368,7 +1376,7 @@ function newMatchForm(pre) {
     <div id="m-win" class="sets" ${soloV && (E || t) ? "" : "hidden"}><span>Vince</span><button type="button" class="btn ${soloV && E.winner === E.p1 ? "pri" : ""}" data-w="a">Sinistra</button><button type="button" class="btn ${soloV && E.winner === E.p2 ? "pri" : ""}" data-w="b">Destra</button></div>
     <label class="f"><span>Giorno</span><input type="date" id="m-d" max="${todayIso()}" value="${E ? E.played_on : todayIso()}"></label>
     <p class="hint" id="m-hint" data-chi="${chi}">${E && E.status === "pending" ? `Scrivi il punteggio giusto e salva: poi lo devono confermare ${chi.replace("tutti e due i giocatori", "gli altri giocatori").replace("tutti e quattro i giocatori", "gli altri giocatori")}. I giocatori non si cambiano.` : E ? `Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'hanno confermata ${chi}; fino ad allora resta il risultato di prima. I giocatori non si cambiano.` : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata ${chi}.`}</p><p class="err" id="m-err"></p></div>
-    <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}">${E ? "Salva correzione" : "Salva partita"}</button>
+    <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}" data-bo="${t ? t.best_of : ""}">${E ? "Salva correzione" : t ? "Fine partita" : "Salva partita"}</button>
     ${E && E.status === "pending" && gioc(E).includes(uid()) && !(E.conferme || []).includes(uid()) ? `<button class="btn danger wide" data-rifiuta="${E.id}">La partita non si è giocata: rifiutala</button>` : ""}`;
 }
 
@@ -1436,6 +1444,12 @@ function bind() {
     nm(); ["#m-a", "#m-b", "#m-a2", "#m-b2"].forEach(i => { if ($(i)) $(i).onchange = nm; });
     $$("#m-mode button").forEach(x => x.onclick = () => { $$("#m-mode button").forEach(y => y.classList.toggle("on", y === x)); const w = x.dataset.mm === "win";
       $("#m-sets").hidden = w; if ($("#m-tante")) $("#m-tante").hidden = !w; else $("#m-win").hidden = !w; if ($("#m-bo-row")) $("#m-bo-row").hidden = w; etGo(); const chi = $("#m-hint").dataset.chi; $("#m-hint").textContent = w ? `${$("#m-tante") ? "Ogni partita vale come una da 1 set" : "Conta come vittoria in classifica (vale come una partita da 1 set)"}, ma non entra nelle percentuali di set e punti. Entra in classifica quando l'hanno confermata ${chi}.` : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata ${chi}.`; });
+    if ($("#m-go") && $("#m-go").dataset.tour && $("#m-go").dataset.key) {
+      const pk = chiaveParz($("#m-go").dataset.tour, $("#m-go").dataset.key);
+      const salva = () => { const v = []; for (let i = 0; i < 7; i++) { const x = $(`[data-s="${i}a"]`), y = $(`[data-s="${i}b"]`); if (!x) break; v.push([x.value, y.value]); }
+        try { if (v.some(([x, y]) => x !== "" || y !== "")) localStorage.setItem(pk, JSON.stringify(v)); else localStorage.removeItem(pk); } catch (e) { } };
+      $$("[data-s]").forEach(i => i.addEventListener("input", salva));
+    }
     $$("[data-w]").forEach(x => x.onclick = () => $$("[data-w]").forEach(y => y.classList.toggle("pri", y === x)));
     $$("#m-bo button").forEach(x => x.onclick = () => {   // cambia il numero di set (e lo ricorda su questo telefono), tenendo i punteggi già scritti
       const n = +x.dataset.bo, old = {}; $$("#m-sets input").forEach(i => old[i.dataset.s] = i.value);
@@ -1477,6 +1491,8 @@ function bind() {
       if (x.value === "" || y.value === "" || sx === sy) return $("#m-err").textContent = `Controlla il set ${i + 1}`; sets.push([sx, sy]); }
     if (!onlyWin && !sets.length) return $("#m-err").textContent = "Inserisci almeno un set, oppure scegli «Solo chi ha vinto»";
     const wa = sets.filter(([x, y]) => x > y).length; if (!onlyWin && wa * 2 === sets.length) return $("#m-err").textContent = "La partita deve avere un vincitore";
+    if ($("#m-go").dataset.bo) { const serve = Math.ceil(+$("#m-go").dataset.bo / 2), wb = sets.length - wa;
+      if (wa < serve && wb < serve) return $("#m-err").textContent = `Partita non ancora finita: serve che qualcuno vinca ${serve} set (ora ${wa}–${wb}). Il parziale resta salvato.`; }
     $("#m-go").disabled = true;
     if ($("#m-go").dataset.edit) {
       const mid = $("#m-go").dataset.edit;
@@ -1492,7 +1508,9 @@ function bind() {
       return;
     }
     try { await rpc("pp_add_match", { g: g.id, a, b, s: sets, day: $("#m-d").value || todayIso(), tour: $("#m-go").dataset.tour || null, rkey: $("#m-go").dataset.key || null, win });
-      toast([a, b].includes(uid()) ? "Salvata: aspetta la conferma dell'avversario" : "Salvata: aspetta la conferma dei due giocatori"); await loadData(); S.tab = "partite"; S.sub = null; S.scelta = null; S.pickD = null; draw(); }
+      toast([a, b].includes(uid()) ? "Salvata: aspetta la conferma dell'avversario" : "Salvata: aspetta la conferma dei due giocatori");
+      const tid = $("#m-go").dataset.tour; if (tid) try { localStorage.removeItem(chiaveParz(tid, $("#m-go").dataset.key)); } catch (e) { }
+      await loadData(); if (tid) { S.tab = "tornei"; S.sub = tid; } else { S.tab = "partite"; S.sub = null; } S.scelta = null; S.pickD = null; draw(); }
     catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
   };
   $$("[data-play]").forEach(r => r.onclick = () => { const [a, b, key] = r.dataset.play.split("|"); S.risultatoT = true; scrollTo(0, 0);
