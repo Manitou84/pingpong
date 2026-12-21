@@ -167,8 +167,13 @@ function viewLogin(mode) {
   const L = LINK || {}, val = (k) => esc(L[k] || "");
   const hero = (t, sub) => `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>${t}</h1><p class="hint">${sub}</p></div>`;
   const uField = `<label class="f"><span>Nome utente</span><input id="l-u" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="nome.cognome" value="${val("u")}"></label>`;
-  const conFid = mode === "login" && FID.attivo();
-  if (mode === "login") $("#app").innerHTML = hero("Ping Pong", conFid ? "Bentornato!" : "Classifica, partite e tornei tra amici.")
+  const conFid = mode === "login" && FID.attivo(), soloFid = conFid && !S.conPw;   // con Face ID attivo: solo Face ID, la password su richiesta
+  if (soloFid) $("#app").innerHTML = `<div class="hero" style="padding-top:8vh"><img src="icons/icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">Bentornato!</p></div>
+      <button class="fid-big" id="l-fid" aria-label="Entra con ${FID.nome()}" style="border:0;cursor:pointer;margin-top:4vh">${ICO_FID}</button>
+      <p style="text-align:center;font-weight:650;margin:14px 0 4px">Tocca per entrare con ${FID.nome()}</p>
+      <p class="err" id="l-ferr" style="text-align:center;margin:0 14px"></p>
+      <button class="btn wide" id="l-conpw" style="background:none;color:var(--muted);margin-top:5vh">Usa la password</button>`;
+  else if (mode === "login") $("#app").innerHTML = hero("Ping Pong", conFid ? "Bentornato!" : "Classifica, partite e tornei tra amici.")
     + (conFid ? `<button class="btn wide fid pri" id="l-fid">${ICO_FID}<span>Entra con ${FID.nome()}</span></button><p class="err" id="l-ferr" style="text-align:center;margin:0 14px"></p><p class="hint" style="text-align:center">oppure con la password</p>` : "")
     + `<div class="card">${uField}
       <label class="f"><span>Password, o codice di 6 cifre</span><input id="l-p" type="password" autocomplete="current-password"></label>
@@ -193,7 +198,8 @@ function viewLogin(mode) {
   if ($("#l-primo")) $("#l-primo").onclick = () => viewLogin("primo");
   if ($("#l-pw")) $("#l-pw").onclick = () => viewLogin("pw");
   if ($("#l-back")) $("#l-back").onclick = () => { S.attiva = null; viewLogin("login"); };
-  if (conFid && !$("#l-u").value) $("#l-u").value = FID.utente();
+  if (conFid && $("#l-u") && !$("#l-u").value) $("#l-u").value = FID.utente();
+  if ($("#l-conpw")) $("#l-conpw").onclick = () => { S.conPw = true; viewLogin("login"); };
   if ($("#l-fid")) $("#l-fid").onclick = async () => {    // dal tocco sul pulsante: l'iPhone chiede Face ID solo così
     $("#l-fid").disabled = true; $("#l-ferr").textContent = "";
     try { const sess = await FID.sblocca(); if (sess) S.session = sess; if (!S.session) throw new Error("Entra con la password"); return render(); }
@@ -246,7 +252,7 @@ function viewLogin(mode) {
       await login(u, pw); try { sessionStorage.removeItem("pp-link"); } catch (e) { } LINK.u = LINK.c = LINK.r = null; toast("Password cambiata"); return render();
     } catch (e) { err(e.message || "Non riuscito"); }
   };
-  $("#l-go").onclick = go;
+  if ($("#l-go")) $("#l-go").onclick = go;
   $$("#app input").forEach(i => i.onkeydown = e => { if (e.key === "Enter") go(); });
   if (mode === "primo" && L.u && L.c && !viewLogin.tried) { viewLogin.tried = true; go(); }   // dal link: verifica subito il codice
 }
@@ -870,7 +876,7 @@ async function render() {
 let nascostaDa = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { nascostaDa = Date.now(); return; }
-  if (FID.attivo() && FID.sbloccato && nascostaDa && Date.now() - nascostaDa > 60000) { FID.blocca(); S.data = null; return render(); }   // richiusa dopo 1 minuto in sottofondo
+  if (FID.attivo() && FID.sbloccato && nascostaDa && Date.now() - nascostaDa > 60000) { FID.blocca(); S.data = null; S.conPw = false; return render(); }   // richiusa dopo 1 minuto in sottofondo
   if (S.data && S.session) loadData().then(draw).catch(() => { });
 });
 render();
