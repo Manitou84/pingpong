@@ -77,9 +77,12 @@
   add("a20", "Servizio del vampiro", k => svg(k, "#7B0828", "#14010A",
     `<path d="M6 30c6-8 12-8 14-2 2-6 6-6 8-2M58 30c-6-8-12-8-14-2-2-6-6-6-8-2" fill="#1A0008" stroke="#1A0008" stroke-width="2"/><path d="M4 32q8-14 18-4q-6-2-8 6q-4-4-10-2zM60 32q-8-14-18-4q6-2 8 6q4-4 10-2z" fill="#2A0010"/>` +
     `<circle cx="32" cy="32" r="14" fill="url(#${k}ball)"/><circle cx="27" cy="30" r="2.2" fill="#B00020"/><circle cx="37" cy="30" r="2.2" fill="#B00020"/><path d="M26 37q6 3 12 0" fill="none" stroke="#3A0010" stroke-width="2"/><path d="M28 37.6l1.4 3.6 1.4-3.2M33.2 37.8l1.4 3.2 1.4-3.6" fill="#FFFFFF"/>`));
-  add("a21", "Pinna del mostro marino", k => svg(k, "#0077B6", "#012A4A",
-    `<path d="M4 44q7-5 14 0t14 0 14 0 14 0v20H4z" fill="#00B4D8" opacity=".7"/><path d="M22 44c4-14 12-22 22-26-4 10-4 18 2 26z" fill="#3D5A80"/><path d="M26 44c3-9 9-16 16-20" fill="none" stroke="#98C1D9" stroke-width="1.6"/>` +
-    `<path d="M4 50q7-5 14 0t14 0 14 0 14 0" fill="none" stroke="#CAF0F8" stroke-width="2"/>` + ball(k, 14, 22, 6)));
+  add("a21", "Tentacolo del mostro marino", k => svg(k, "#0077B6", "#012A4A",
+    `<path d="M4 50q7-5 14 0t14 0 14 0 14 0v14H4z" fill="#00B4D8" opacity=".7"/>` +
+    `<path d="M24 54C18 44 20 34 30 30c8-3 14-9 12-17-1-5-6-6-8-3 4-1 5 4 1 7-6 5-16 6-20 16-3 8 0 16 9 21z" fill="#7B2CBF" stroke="#3C096C" stroke-width="1.4"/>` +
+    `<path d="M24 54C20 46 21 38 28 34" fill="none" stroke="#C77DFF" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>` +
+    [[22, 48], [21, 41], [25, 35], [31, 31], [37, 26], [40, 19]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${2.2 - i * .18}" fill="#E0AAFF" stroke="#5A189A" stroke-width=".8"/>`).join("") +
+    `<path d="M4 56q7-5 14 0t14 0 14 0 14 0" fill="none" stroke="#CAF0F8" stroke-width="2"/>` + ball(k, 46, 12, 5.5)));
   add("a22", "Pallina bomba", k => svg(k, "#FCA311", "#7A3E00",
     `<circle cx="30" cy="36" r="17" fill="#1F2430"/><circle cx="24" cy="30" r="4" fill="#FFFFFF" opacity=".25"/><rect x="34" y="16" width="8" height="7" rx="1.5" fill="#3A3F4B" transform="rotate(35 38 19)"/>` +
     `<path d="M42 16q4-6 10-4" fill="none" stroke="#C9A36A" stroke-width="2"/><g filter="url(#${k}glow)">${stars([[53, 11, 4]], "#FFE45E")}</g>${stars([[53, 11, 2]], "#FFFFFF")}` +
