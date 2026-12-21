@@ -533,7 +533,7 @@ const segnoSerie = id => { const n = (S.data.serie.cur || {})[id] || 0; return S
 
 
 /* ---------- Blasone: la bacheca personale con tutte le statistiche ---------- */
-const sezCron = () => `<div class="seg" id="c-sez" style="margin:0 14px 10px"><button data-s="classifica" class="${S.tab === "classifica" ? "on" : ""}">🏆 Classifica</button><button data-s="partite" class="${S.tab === "partite" ? "on" : ""}">📜 Partite</button></div>`;
+const sezCron = () => `<div class="seg" id="c-sez" style="margin:0 14px 10px"><button data-s="classifica" class="${S.tab === "classifica" ? "on" : ""}">🏆 Classifica</button><button data-s="partite" class="${S.tab === "partite" && S.sub !== "diario" ? "on" : ""}">📜 Partite</button><button data-s="diario" class="${S.tab === "partite" && S.sub === "diario" ? "on" : ""}">📰 Diario</button></div>`;
 // la leggenda della mossa scelta (per tutti, nel Blasone e nella scheda di ogni giocatore)
 const bioMossa = id => { const mv = mossaDi(id), b = mv && (window.AVATAR_BIO || {})[mv.k]; if (!b) return "";
   return `<div class="card bio"><h3>📖 La leggenda di ✦ ${esc(mv.n)}</h3><p>${esc(b)}</p>${(window.AVATAR_SPECIALI || {})[mv.k] ? `<p class="hint" style="margin:6px 0 0">✨ Mossa speciale, sbloccata con un'impresa.</p>` : ""}</div>`; };
@@ -836,7 +836,7 @@ function viewGuida(i) {
     ["😜", "Sfottò: le cronache", `<p>Qui ci si prende in giro, ma con gentilezza: solo frasi scritte dall'app, mai testo libero, e <b>nessuno sfottò cambia i punti</b>.</p>
       <p><b>📜 Cronaca epica</b>: sotto ogni partita confermata i bardi raccontano com'è andata, guardando anche i punti: <b>tirata</b> se finisce sul filo (22-20), <b>distruttiva</b> se il perdente fa meno della metà (21-10).</p>
       <div class="g-cron"><i>«Il ✦ Top spin del demone di Marco non ha lasciato scampo: Luca torna a casa a piedi.»</i><small>vittoria netta</small></div>
-      <p>Tutte le cronache, settimana per settimana, sono nel <b>📰 Diario della taverna</b>, in cima a <b>Cronache</b>.</p>`],
+      <p>Tutte le cronache, settimana per settimana, sono nel <b>📰 Diario della taverna</b>, il terzo tasto in alto in <b>Cronache</b>.</p>`],
     ["🔥", "Sfottò: le reazioni", `<p>Apri una partita confermata e reagisci con un'emoji. Una sola per partita: tocca di nuovo per toglierla.</p>
       <div class="g-reaz"><span>🔥<small>che colpi!</small></span><span>😂<small>che ridere</small></span><span>🥶<small>gelato</small></span><span>🫡<small>rispetto</small></span><span>🤡<small>pagliaccio</small></span></div>
       <div class="g-box">👀 Tutti vedono chi ha reagito e con cosa. Nell'elenco delle partite compaiono i conteggi, tipo <b>😂 3 🔥 1</b>.</div>`],
@@ -982,7 +982,7 @@ function disegna() {
   } else if (S.tab === "partite" && S.sub === "diario") {   // giornale delle cronache
     const conf = D.tutte.filter(m => m.status === "confirmed").reverse().slice(0, 40), sett = {};
     conf.forEach(m => { const d = new Date(m.played_on), l = new Date(d); l.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = l.toISOString().slice(0, 10); (sett[k] = sett[k] || []).push(m); });
-    h = top("Diario della taverna", "", "Cronache") + `<p class="hint" style="margin:0 18px 6px">Le gesta delle partite confermate, settimana per settimana.</p>` +
+    h = top("Diario della taverna", g.name) + sezCron() + `<p class="hint" style="margin:0 18px 6px">Le gesta delle partite confermate, settimana per settimana.</p>` +
       (Object.entries(sett).map(([k, ms]) => `<div class="card"><h3>Settimana del ${dlab(k)}</h3>${ms.map(m => `<div class="diario tap" data-mid="${m.id}"><small>${dlab(m.played_on)} · ${esc(lato(m, 1))} ${m.sets.length ? `${m.sets.filter(([x, y]) => x > y).length}–${m.sets.filter(([x, y]) => x < y).length}` : "–"} ${esc(lato(m, 2))}</small><p>${esc(cronaca(m))}</p>${reazioniHtml(m, false)}</div>`).join("")}</div>`).join("") || `<div class="card"><p class="empty">Ancora nessuna partita confermata.</p></div>`);
   } else if (S.tab === "partite" && S.sub) {   // dettaglio di una partita, oppure la sua correzione
     const edit = S.sub.startsWith("edit:"), m = D.tutte.find(x => x.id === (edit ? S.sub.slice(5) : S.sub));
@@ -1004,7 +1004,7 @@ function disegna() {
       ${!puoCorr && !puoDel ? `<p class="hint" style="text-align:center">La possono correggere solo i giocatori che l'hanno giocata.</p>` : ""}`;
   } else if (S.tab === "partite") {
     const mine = D.toConfirm, pend = D.tutte.filter(m => m.status === "pending" && !mine.includes(m) && !D.daApprovare.includes(m)), conf = D.tutte.filter(m => m.status === "confirmed").reverse();
-    h = top("Cronache", g.name) + sezCron() + `<div class="card"><div class="row tap" data-diario style="border:0;padding:2px 0"><span class="pos">📰</span><span class="n"><b>Diario della taverna</b><em>Le gesta delle ultime partite, raccontate dai bardi</em></span><b class="chev">›</b></div></div>` + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
+    h = top("Cronache", g.name) + sezCron() + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
       ${D.toFix.map(m => matchRow(m, propostaBox(m, true))).join("")}</div>` : "") +
       (D.daApprovare.length ? `<div class="card"><h3>🔎 Da approvare</h3><p class="hint" style="margin-top:0">Partite con data di più di 7 giorni fa: contano solo con il tuo ok.</p>${D.daApprovare.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-apv="${m.id}">Approva</button><button class="btn no sm" data-apn="${m.id}">Rifiuta</button></div>`, true)).join("")}</div>` : "") +
       (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, "", true)).join("")}</div>` : "") +
@@ -1230,7 +1230,7 @@ function bind() {
     S.sub = dalDiario ? "diario" : x.startsWith("edit:") ? x.slice(5) : x.startsWith("g:") ? "giocatori" : x.startsWith("arch:") ? "arch" : null; if (!dalDiario && x === "diario") S.ritorno = null; draw(); scrollTo(0, 0); };
   $$("[data-arch]").forEach(r => r.onclick = () => { S.sub = r.dataset.arch ? "arch:" + r.dataset.arch : "arch"; draw(); scrollTo(0, 0); });
   $$("[data-p]").forEach(r => r.onclick = () => { S.daDash = S.tab === "dash"; if (S.daDash) S.tab = "classifica"; S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
-  $$("#c-sez button").forEach(b => b.onclick = () => { S.tab = b.dataset.s; S.sub = null; S.daDash = false; draw(); scrollTo(0, 0); });
+  $$("#c-sez button").forEach(b => b.onclick = () => { const d = b.dataset.s === "diario"; S.tab = d ? "partite" : b.dataset.s; S.sub = d ? "diario" : null; S.ritorno = null; S.daDash = false; draw(); scrollTo(0, 0); });
   $$("[data-vai]").forEach(b => b.onclick = () => { S.tab = b.dataset.vai; S.sub = null; S.daDash = false; draw(); scrollTo(0, 0); });
   $$("#c-vista button").forEach(b => b.onclick = () => { S.vista = b.dataset.v; draw(); });
   if ($("#go-conf")) $("#go-conf").onclick = () => { S.tab = "partite"; draw(); };
