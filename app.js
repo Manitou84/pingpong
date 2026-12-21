@@ -535,7 +535,7 @@ function viewGuida(i) {
       <div class="g-box">📖 Questa guida la ritrovi sempre in <b>Gruppo › Guida all'app</b>.${(S.data.members.find(m => m.user_id === uid()) || {}).avatar ? " Buon divertimento!" : " Ora scegli la tua mossa: senza non si entra!"}</div>`]];
   const senzaMossa = !((S.data.members.find(m => m.user_id === uid()) || {}).avatar);
   const foglio = k => { const [e, t, body] = P[k], ultima = k === P.length - 1;
-    return `<div class="g-top"><span>Passo ${k + 1} di ${P.length}</span>${ultima ? "<span></span>" : `<button class="g-link" id="g-salta">Salta</button>`}</div>
+    return `<div class="g-top"><span>Passo ${k + 1} di ${P.length}</span>${ultima || !guidaVista() ? "<span></span>" : `<button class="g-link" id="g-salta">Salta</button>`}</div>
     <div class="g-art g${k % 4}"><span>${e}</span></div><h2>${t}</h2><div class="g-body">${body}</div>
     <div class="g-dots">${P.map((_, q) => `<i class="${q === k ? "on" : ""}"></i>`).join("")}</div>
     <div class="g-nav">${k ? `<button class="btn" id="g-ind">Indietro</button>` : ""}<button class="btn pri" id="g-av">${ultima ? (senzaMossa ? "Scegli la tua mossa ›" : "Ho capito") : k === 0 ? "Iniziamo" : "Avanti"}</button></div>`; };
