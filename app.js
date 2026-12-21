@@ -6,7 +6,7 @@
 "use strict";
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
-const VERSIONE = 11;
+const VERSIONE = 12;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -345,6 +345,8 @@ function computeStats(anno) {
   D.xp = {}; const xp = (id, n) => D.xp[id] = (D.xp[id] || 0) + n;
   D.matches.filter(m => m.status === "confirmed").forEach(m => [m.p1, m.p2].forEach(id => xp(id, (id === m.winner ? 30 : 10) * peso(m) / 3)));
   D.doppi.filter(m => m.status === "confirmed").forEach(m => m.giocatori.forEach((id, i) => xp(id, ((i < 2) === (m.vince === "a") ? 15 : 5) * peso(m) / 3)));
+  D.tutte = tutte(D); D.serie = serie(D);
+  Object.entries(D.serie.xpExtra).forEach(([id, n]) => xp(id, n));   // bonus esperienza: serie vincenti e taglie incassate
   D.members.filter(m => m.status === "approved").forEach((m, i) => P[m.user_id] = { id: m.user_id, name: m.display_name, color: COLORS[i % COLORS.length], role: m.role, avatar: m.avatar,
     elo: 1000, delta: 0, w: 0, l: 0, dw: 0, dl: 0, ns: 0, sw: 0, sl: 0, pw: 0, pl: 0, form: [], best: 0, cur: 0, dec: [0, 0], h2h: {}, tw: 0, tf: 0 });
   const name = id => (P[id] || D.members.find(m => m.user_id === id) || { display_name: "?" }).name || (D.members.find(m => m.user_id === id) || {}).display_name || "?";
@@ -360,6 +362,7 @@ function computeStats(anno) {
     m.sets.forEach(([x, y]) => { A.pw += x; A.pl += y; B.pw += y; B.pl += x; if (x > y) { A.sw++; B.sl++; } else { B.sw++; A.sl++; } });
     [W, L].forEach(p => { p.form.push(p === W ? "W" : "L"); });
     W.cur = W.cur > 0 ? W.cur + 1 : 1; L.cur = L.cur < 0 ? L.cur - 1 : -1; W.best = Math.max(W.best, W.cur);
+    if (W.cur === 5 || W.cur === 10) { const b = W.cur === 5 ? 2 : 5; W.elo += b; W.delta += b; W.bonus = (W.bonus || 0) + b; }   // bonus in classifica: 5 e 10 vittorie di fila in singolo
     if (nSet >= 3) { const a = m.sets.filter(([x, y]) => x > y).length, b = nSet - a; if (Math.abs(a - b) === 1) { W.dec[0]++; W.dec[1]++; L.dec[1]++; } }
     const h = (p, o) => p.h2h[o.id] = p.h2h[o.id] || [0, 0]; h(W, L)[0]++; h(L, W)[1]++;
   });
@@ -455,7 +458,7 @@ function tabsBar() {
 }
 // avatar: il disegno scelto (avatars.js) oppure l'iniziale su un colore
 /* ---------- la mossa si potenzia con il livello: cornice bronzo (Lv 3-4), argento (5-6), oro (7-8), aura di fuoco (9) ---------- */
-const aura = p => { if (!p || !p.id || !S.data || !S.data.xp) return ""; if (S.data.tutte && sfottoOk(p.id) && pietrificato(p.id)) return " petra"; const n = livello(p.id).n; return n >= 9 ? " aura4" : n >= 7 ? " aura3" : n >= 5 ? " aura2" : n >= 3 ? " aura1" : ""; };
+const aura = p => { if (!p || !p.id || !S.data || !S.data.xp) return ""; if (S.data.tutte && sfottoOk(p.id) && pietrificato(p.id)) return " petra"; if (S.data.serie && (S.data.serie.cur[p.id] || 0) >= 8) return " aura4"; const n = livello(p.id).n; return n >= 9 ? " aura4" : n >= 7 ? " aura3" : n >= 5 ? " aura2" : n >= 3 ? " aura1" : ""; };
 const av = (p, sz) => { const A = p && p.avatar && window.AVATARS && AVATARS[p.avatar], dim = sz ? `width:${sz}px;height:${sz}px;` : "";
   return A ? `<span class="av img${aura(p)}" style="${dim}">${A.svg}</span>` : `<span class="av" style="background:${p ? p.color : "#555"};${dim}">${esc(initials(p ? p.name : "?"))}</span>`; };
 
@@ -481,6 +484,44 @@ function livello(id) {
   return { n: n + 1, nome: LIVELLI[n][1], ico: LIVELLI[n][2], xp, prossimo: LIVELLI[n + 1] ? LIVELLI[n + 1][1] : null, manca: a ? a - xp : 0, perc: a ? Math.round((xp - da) / (a - da) * 100) : 100 };
 }
 const lvBadge = id => { const L = livello(id); return `<span class="lv t${L.n <= 3 ? 1 : L.n <= 6 ? 2 : 3}">Lv ${L.n}</span>`; };
+
+/* ---------- bonus per chi vince tanto: serie, esperienza extra, taglie, imprese, campione del mese ----------
+   le serie contano tutte le partite confermate (singolo e doppio) in ordine di tempo; la classifica dà solo +2 a 5 vittorie di fila e +5 a 10 (in singolo) */
+const SERIE = [[8, "🐉", "Leggenda vivente"], [5, "⚡", "Inarrestabile"], [3, "🔥", "In fiamme"]];
+const IMPRESE = [["prima", "🥇", "Prima vittoria", "Vinci la tua prima partita"], ["v10", "🔟", "10 vittorie", "Vinci 10 partite"], ["v50", "🎖️", "50 vittorie", "Vinci 50 partite"],
+  ["v100", "💯", "100 vittorie", "Vinci 100 partite"], ["fiamme", "🔥", "In fiamme", "3 vittorie di fila"], ["inarr", "⚡", "Inarrestabile", "5 vittorie di fila"],
+  ["leggenda", "🐉", "Leggenda vivente", "8 vittorie di fila"], ["giganti", "🗡️", "Ammazzagiganti", "Batti il n°1 della classifica"], ["cappotto", "🔨", "Cappotto dato", "Vinci un set 11-0, 11-1 o 11-2"],
+  ["rimonta", "🌋", "Rimonta epica", "Vinci dopo aver perso il primo set"], ["taglia", "🎯", "Cacciatore di taglie", "Ferma chi è in serie e incassa la taglia"], ["imbattuto", "🛡️", "Imbattuto del mese", "Un mese con almeno 3 vittorie e nessuna sconfitta"]];
+const taglia = n => n >= 3 ? Math.min(10 * (n - 2), 50) : 0;   // esperienza in palio per chi ferma una serie di n vittorie
+function serie(D) {
+  const cur = {}, best = {}, xpExtra = {}, imp = {}, wins = {}, taglie = {}, mesi = {}, elo = {}, inc = {}; let anno = 0;
+  const add = (o, id, n) => o[id] = (o[id] || 0) + n, ok = (id, k) => (imp[id] = imp[id] || {})[k] = true;
+  D.tutte.filter(m => m.status === "confirmed").forEach(m => {
+    const W = vincitori(m), L = perdenti(m), mese = String(m.played_on).slice(0, 7);
+    // taglia: chi ferma una serie di 3 o più incassa esperienza
+    const t = Math.max(...L.map(id => taglia(cur[id] || 0))); if (t) { W.forEach(id => { add(xpExtra, id, t / W.length); ok(id, "taglia"); add(taglie, id, 1); }); inc[m.id] = t; }
+    // ammazzagiganti: in singolo, battere chi in quel momento è primo nella classifica della stagione
+    if (!m.doppio) { const a = annoDi(m.played_on); if (a !== anno) { anno = a; for (const k in elo) delete elo[k]; }
+      const lead = Object.entries(elo).sort((x, y) => y[1] - x[1])[0]; if (lead && lead[0] === L[0] && (elo[L[0]] || 1000) > (elo[W[0]] || 1000)) ok(W[0], "giganti");
+      const ea = 1 / (1 + Math.pow(10, ((elo[L[0]] || 1000) - (elo[W[0]] || 1000)) / 400)), d = Math.round(kElo(m) * (1 - ea)); elo[W[0]] = (elo[W[0]] || 1000) + d; elo[L[0]] = (elo[L[0]] || 1000) - d; }
+    W.forEach(id => { cur[id] = (cur[id] || 0) + 1; best[id] = Math.max(best[id] || 0, cur[id]); add(wins, id, 1);
+      if (cur[id] >= 3) add(xpExtra, id, Math.min(5 * (cur[id] - 2), 15));   // esperienza extra dalla 3ª vittoria di fila
+      const mm = (mesi[id] = mesi[id] || {})[mese] = (mesi[id][mese] || [0, 0]); mm[0]++;
+      if (cappotto(m)) ok(id, "cappotto"); const sw = setW(m); if (sw.length >= 3 && sw[0][0] < sw[0][1]) ok(id, "rimonta"); });
+    L.forEach(id => { cur[id] = 0; const mm = (mesi[id] = mesi[id] || {})[mese] = (mesi[id][mese] || [0, 0]); mm[1]++; });
+  });
+  Object.keys(wins).forEach(id => { const w = wins[id], b = best[id] || 0;
+    if (w >= 1) ok(id, "prima"); if (w >= 10) ok(id, "v10"); if (w >= 50) ok(id, "v50"); if (w >= 100) ok(id, "v100");
+    if (b >= 3) ok(id, "fiamme"); if (b >= 5) ok(id, "inarr"); if (b >= 8) ok(id, "leggenda"); });
+  const meseOra = new Date().toISOString().slice(0, 7);
+  Object.entries(mesi).forEach(([id, ms]) => Object.entries(ms).forEach(([k, [w, l]]) => { if (k < meseOra && w >= 3 && !l) ok(id, "imbattuto"); }));
+  // campione del mese: più vittorie nel mese scorso (almeno 2, senza pari merito)
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); const scorso = d.toISOString().slice(0, 7);
+  const cl = Object.entries(mesi).map(([id, ms]) => [id, (ms[scorso] || [0])[0]]).filter(x => x[1] >= 2).sort((a, b) => b[1] - a[1]);
+  const campione = cl.length && (cl.length === 1 || cl[0][1] > cl[1][1]) ? cl[0][0] : null;
+  return { cur, best, xpExtra, imp, taglie, inc, campione, scorso };
+}
+const segnoSerie = id => { const n = (S.data.serie.cur || {})[id] || 0; return SERIE.find(([k]) => n >= k) || null; };
 
 /* ---------- sfottò (soft): cronaca epica, reazioni, premi della settimana, cappotto ----------
    chi spegne «sfottò su di me» non compare in cronache cattive, premi, cappotti né reazioni sulle sue sconfitte */
@@ -538,6 +579,9 @@ function premiSettimana() {
     metti("🐢", "Bradipo del tavolo", () => "nessuna partita in settimana", [f.user_id, 0]); }
   D.tutte.filter(m => m.status === "confirmed" && m.played_on >= sette && cappotto(m) && perdenti(m).every(sfottoOk)).forEach(m => {
     perdenti(m).forEach(id => (icone[id] = icone[id] || []).includes("🧥") || icone[id].push("🧥")); vincitori(m).forEach(id => (icone[id] = icone[id] || []).includes("🔨") || icone[id].push("🔨")); });
+  // serie vincenti e campione del mese (sono complimenti: valgono per tutti)
+  D.members.filter(x => x.status === "approved").forEach(x => { const id = x.user_id, sg = segnoSerie(id), ic = icone[id] = icone[id] || [];
+    if (sg) ic.unshift(sg[1]); if (D.serie.campione === id) ic.unshift("👑"); });
   // 🗿 pietrificato: le ultime 3 partite tutte perse; 🥣 mendicante: sotto i 900 punti in classifica
   D.members.filter(x => x.status === "approved" && sfottoOk(x.user_id)).forEach(x => { const id = x.user_id, ic = icone[id] = icone[id] || [];
     if (pietrificato(id)) ic.push("🗿"); const pl = D.players[id]; if (pl && pl.w + pl.l && pl.elo < 900) ic.push("🥣"); });
@@ -603,6 +647,10 @@ function viewGuida(i) {
       <table class="g-tab"><tr><th></th><th>1 set</th><th>3 set</th></tr><tr><td>Partita giocata</td><td>7</td><td>10</td></tr><tr><td>Partita vinta</td><td>20</td><td><b>30</b></td></tr></table>
       <p class="hint">In doppio l'esperienza vale la metà.</p>
       <div class="g-lv">${LIVELLI.map(([x, n, e], k) => `<span>${e} <b>Lv ${k + 1}</b> ${esc(n)}</span>`).join("")}</div>`],
+    ["🔥", "Bonus per chi vince tanto", `<p><b>Serie vincenti</b>: vinci di fila e accanto al nome compare un marchio, che sparisce alla prima sconfitta.</p>
+      <table class="g-tab"><tr><td>🔥 <b>In fiamme</b></td><td>3 di fila</td></tr><tr><td>⚡ <b>Inarrestabile</b></td><td>5 di fila · <b>+2 punti</b> in classifica</td></tr><tr><td>🐉 <b>Leggenda vivente</b></td><td>8 di fila · aura di fuoco</td></tr><tr><td>10 di fila</td><td><b>+5 punti</b> in classifica</td></tr></table>
+      <div class="g-box">⭐ Dalla 3ª vittoria di fila prendi <b>esperienza extra</b> (+5, +10, +15). 💰 Chi è in serie ha una <b>taglia</b>: chi lo ferma la incassa in esperienza.</div>
+      <p>🏅 Nella scheda di ognuno ci sono <b>12 imprese</b> da collezionare, e chi vince più partite nel mese è 👑 <b>Campione del mese</b> per tutto il mese dopo.</p>`],
     ["✦", "La tua mossa", `<p>La <b>mossa</b> è la tua immagine nel gruppo: tipo <i>Racchetta di fuoco</i> o <i>Top spin del demone</i>.</p>
       <div class="g-box">🔒 Ognuno ha la <b>sua</b>: quelle già prese non si possono scegliere. È <b>obbligatoria</b> e la cambi quando vuoi dalla Gilda › Il tuo profilo.</div>
       <p>Quando vinci, sotto la partita compare <b>«Vince con ✦ la tua mossa»</b>. E più sali di livello, più la mossa si potenzia:</p>
@@ -714,6 +762,11 @@ function disegna() {
       <div class="kv"><span>Serie migliore</span><b>${p.best ? p.best + (p.best === 1 ? " vittoria" : " vittorie") : "—"}</b></div>
       <div class="kv"><span>Set decisivi</span><b>${p.dec[1] ? `${p.dec[0]} su ${p.dec[1]} vinti` : "—"}</b></div>
       <div class="kv"><span>Tornei</span><b>${p.tw || p.tf ? [p.tw ? `${p.tw} vint${p.tw === 1 ? "o" : "i"}` : "", p.tf ? `${p.tf} final${p.tf === 1 ? "e" : "i"}` : ""].filter(Boolean).join(" · ") : "—"}</b></div></div>
+      ${(() => { const Sr = D.serie, n = Sr.cur[p.id] || 0, sg = segnoSerie(p.id), im = Sr.imp[p.id] || {}, fatte = IMPRESE.filter(x => im[x[0]]).length;
+        return `<div class="card"><h3>🏅 Imprese <small style="color:var(--muted);font-weight:500">${fatte} di ${IMPRESE.length}</small></h3>
+          ${n >= 2 || Sr.campione === p.id ? `<div class="kv"><span>Serie in corso</span><b>${sg ? sg[1] + " " + esc(sg[2]) + " · " : ""}${n} vittorie di fila</b></div>${taglia(n) ? `<div class="kv"><span>Taglia sulla testa</span><b>💰 ${taglia(n)} esperienza a chi lo ferma</b></div>` : ""}${Sr.campione === p.id ? `<div class="kv"><span>Campione del mese</span><b>👑 ${new Date(Sr.scorso + "-15").toLocaleDateString("it-IT", { month: "long", year: "numeric" })}</b></div>` : ""}` : ""}
+          ${p.bonus ? `<div class="kv"><span>Bonus serie in classifica</span><b>+${p.bonus} punti</b></div>` : ""}
+          <div class="imprese">${IMPRESE.map(([k, e, t, d]) => `<div class="impresa${im[k] ? " on" : ""}" title="${esc(d)}"><span>${e}</span><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join("")}</div></div>`; })()}
       ${sfottoScheda(p.id)}
       ${(() => { const mo = mossaDi(p.id), ne = mo && nemica(mo.k); if (!ne) return "";
         const chi = D.members.find(x => x.avatar === ne.a && x.status === "approved"), nT = (D.trofei || {})[p.id] || 0;
@@ -914,7 +967,8 @@ function matchRow(m, extra, tap) {
   const vinc = m.status === "confirmed" ? (m.winner === m.p1 ? (m.doppio ? [m.p1, m.a2] : [m.p1]) : (m.doppio ? [m.p2, m.b2] : [m.p2])).map(mossaDi).filter(Boolean) : [];
   const riv = m.status === "confirmed" && vittoriaRivale(m).length;
   const cr = S.data && m.status === "confirmed" ? cronaca(m) : "";
-  const l3 = vinc.length ? `<div class="l3">${m.doppio ? "Vincono" : "Vince"} con ${vinc.map(x => `✦ ${esc(x.n)}`).join(" + ")}${riv ? ` · <b>⚔️ rivalità</b>` : ""}</div>` : "";
+  const tg = S.data && S.data.serie && S.data.serie.inc[m.id];
+  const l3 = vinc.length ? `<div class="l3">${m.doppio ? "Vincono" : "Vince"} con ${vinc.map(x => `✦ ${esc(x.n)}`).join(" + ")}${riv ? ` · <b>⚔️ rivalità</b>` : ""}${tg ? ` · <b>💰 taglia +${tg}</b>` : ""}</div>` : "";
   return `<div class="match${tap ? " tap" : ""}"${tap ? ` data-mid="${m.id}"` : ""}><div class="l1"><span><span class="${m.winner === m.p1 ? "w" : ""}">${esc(a)}</span> ${m.sets.length ? `${sa}–${sb}` : "–"} <span class="${m.winner === m.p2 ? "w" : ""}">${esc(b)}</span></span><span style="color:var(--muted);font-size:13px">${m.sets.length ? m.sets.map(([x, y]) => `${x}-${y}`).join(" · ") : "senza punteggio"}</span></div>
     <div class="l2"><span>${dlab(m.played_on)}${m.doppio ? " · doppio" : ""}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : m.proposta ? "correzione in attesa" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${l3}${cr ? `<div class="cron">${esc(cr)}</div>` : ""}${reazioniHtml(m, false)}${extra || ""}</div>`;
 }
