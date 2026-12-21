@@ -767,6 +767,51 @@ const IDEA_ICO = { idea: "💡", problema: "🛠️", altro: "💬" };
 const IDEA_STATI = { nuova: "Inviata", letta: "Letta", in_lavorazione: "In lavorazione", fatta: "Fatta!", scartata: "Non per ora" };
 
 /* ---------- domanda di conferma: scheda dal basso sull'app sfocata (al posto della finestrella dell'iPhone) ---------- */
+/* ---------- novità degli aggiornamenti ----------
+   Ogni voce: [versione in cui è arrivata, testo]. Nel pannello Sviluppatore si scelgono quelle da comunicare al rilascio. */
+const NOVITA = [
+  [13, "🛡️ Blasone: la tua bacheca con statistiche, imprese, premi e il grafico dei tuoi punti"],
+  [13, "📖 Ogni mossa ha la sua leggenda epica, da leggere nella scheda di ogni giocatore"],
+  [13, "🏆 Podio dei primi tre in classifica; la classifica ora è dentro Cronache"],
+  [13, "⚜️ Tornei finiti con campione, podio e cronaca della finale"],
+  [13, "🤝 Partite in doppio, con la loro classifica"],
+  [13, "🎯 Partite da 1 o 3 set: quelle da 3 valgono di più"],
+  [13, "🔥 Serie di vittorie, taglie e bonus per chi vince tanto"],
+  [13, "🏅 15 imprese, con mosse speciali da sbloccare"],
+  [13, "👑 Campione del mese"],
+  [13, "⚡ Rivalità tra mosse, con i loro trofei"],
+  [13, "😜 Sfottò: cronache epiche, reazioni, premi della settimana (si possono spegnere)"],
+  [13, "📰 Diario della taverna: tutte le cronache, settimana per settimana"],
+  [13, "📅 Si possono segnare partite già giocate"],
+  [13, "✏️ «Non è andata così»: proponi il punteggio giusto"],
+  [13, "🗂️ La classifica riparte ogni anno, con l'archivio delle stagioni"],
+  [13, "🎨 Temi colore e aspetto chiaro o scuro automatico"],
+  [13, "🔐 Accesso solo con Face ID"],
+  [13, "💡 Cassetto delle idee per proporre migliorie"],
+  [13, "🏰 Nuova grafica medievale e nuova icona"],
+  [13, "⚙️ Gilda riordinata: impostazioni, amministratore e guida"],
+];
+function novitaScelte() {
+  const sc = S.scelte; if (!sc) return [];
+  return NOVITA.map((x, i) => [i, x]).filter(([i, x]) => x[0] > ((S.dev || {}).rilasciata || 0) && sc.on[i]).map(([i, x]) => (sc.testi[i] != null ? sc.testi[i] : x[1]).trim())
+    .concat(sc.extra.map(t => t.trim())).filter(Boolean);
+}
+const aggiornaConta = () => { const n = novitaScelte().length, e = $("#nv-conta"); if (e) e.textContent = `${n} novità da comunicare${n ? "" : ": nessuna finestra di novità per gli altri"}.`; };
+function mostraNovita(v, voci, anteprima) {
+  const ov = document.createElement("div"); ov.className = "foglio-ov";
+  ov.innerHTML = `<div class="foglio novita" role="dialog"><div class="nv-t">📜 Novità dalla bottega</div><h3>Versione ${v}</h3>
+    <ul>${voci.map(x => `<li>${esc(x)}</li>`).join("")}</ul><button class="btn pri wide" data-ok>${anteprima ? "Chiudi l'anteprima" : "Alla battaglia!"}</button></div>`;
+  const chiudi = () => { ov.classList.add("via"); setTimeout(() => ov.remove(), 180); if (!anteprima) try { localStorage.setItem("pp-novita-" + uid(), String(v)); } catch (e) { } };
+  ov.onclick = e => { if (e.target === ov) chiudi(); }; ov.querySelector("[data-ok]").onclick = chiudi;
+  document.body.appendChild(ov);
+}
+// agli altri le novità compaiono una volta sola, alla prima apertura della versione appena rilasciata
+function novitaDaMostrare() {
+  const d = S.dev; if (!d || (window.PP_BASE || "./") === "./" || d.rilasciata !== VERSIONE || !(d.novita || []).length || document.querySelector(".foglio-ov")) return;
+  let vista = 0; try { vista = +localStorage.getItem("pp-novita-" + uid()) || 0; } catch (e) { return; }
+  if (vista < VERSIONE) mostraNovita(VERSIONE, d.novita);
+}
+
 function domanda(testo, si) {
   return new Promise(ok => {
     const ov = document.createElement("div"); ov.className = "foglio-ov";
@@ -827,7 +872,7 @@ function viewGuida(i) {
       <div class="g-box">✨ Alcune imprese sbloccano le <b>mosse speciali</b> con la cornice d'oro, come il <i>Drago d'oro</i> o la <i>Corona dei mille regni</i>.</div>
       <p>👑 Chi vince più partite nel mese è <b>Campione del mese</b> e porta la corona per tutto il mese dopo.</p>`],
     ["✦", "La tua mossa", `<p>La <b>mossa</b> è la tua immagine nel gruppo: tipo <i>Racchetta di fuoco</i> o <i>Top spin del demone</i>.</p>
-      <div class="g-box">🔒 Ognuno ha la <b>sua</b>: quelle già prese non si possono scegliere. È <b>obbligatoria</b> e la cambi quando vuoi dalla Gilda › Il tuo profilo.</div>
+      <div class="g-box">🔒 Ognuno ha la <b>sua</b>: quelle già prese non si possono scegliere. È <b>obbligatoria</b> e la cambi quando vuoi da Gilda › Impostazioni › Profilo.</div>
       <p>Quando vinci, sotto la partita compare <b>«Vince con ✦ la tua mossa»</b>. E più sali di livello, più la mossa si potenzia:</p>
       <div class="g-aure">${esAura.map(([c, t]) => `<span><span class="av img ${c}" style="width:46px;height:46px">${ic("a01")}</span><small>${t}</small></span>`).join("")}</div>`],
     ["⚔️", "Rivalità", `<p>Ogni mossa ha una <b>nemica giurata</b>: per esempio il <i>ghiaccio</i> contro il <i>vulcano</i>, il <i>samurai</i> contro il <i>ninja</i>.</p>
@@ -848,12 +893,12 @@ function viewGuida(i) {
     ["⚔️", "Sfottò: vendette e soprannomi", `<p>Nella <b>scheda di ogni giocatore</b> trovi il riquadro 😜 Sfottò:</p>
       <div class="g-box">⚔️ <b>Vendetta in sospeso</b>: se l'ultima partita contro di lui l'hai persa, te lo ricorda finché non lo batti. Se l'hai vinta tu: «😎 medita vendetta».</div>
       <div class="g-box">🏷️ <b>Soprannome</b>: dopo 5 sconfitte contro la stessa persona diventi «Il cliente preferito di…».</div>
-      <p><b>Non ti va di essere preso in giro?</b> In <b>Gilda › 😜 Sfottò su di me</b> scegli <b>No, grazie</b>: le tue sconfitte avranno una frase gentile e niente reazioni, premi, marchi o soprannomi su di te.</p>`],
+      <p><b>Non ti va di essere preso in giro?</b> In <b>Gilda › Impostazioni › 😜 Sfottò su di me</b> scegli <b>No, grazie</b>: le tue sconfitte avranno una frase gentile e niente reazioni, premi, marchi o soprannomi su di te.</p>`],
     ["🔐", "Entra con il volto", `<p>Con <b>Face ID</b> (o l'impronta) entri senza scrivere la password.</p>
-      <ol><li>Vai in <b>Gilda</b> e tocca <b>Attiva Face ID</b>.</li><li>Da quel momento, aprendo l'app vedi solo il pulsante <b>Face ID</b>: lo tocchi ed entri.</li><li>Se qualcosa non va, sotto c'è <b>Usa la password</b>.</li></ol>
+      <ol><li>Vai in <b>Gilda › Impostazioni</b> e tocca <b>Attiva Face ID</b>.</li><li>Da quel momento, aprendo l'app vedi solo il pulsante <b>Face ID</b>: lo tocchi ed entri.</li><li>Se qualcosa non va, sotto c'è <b>Usa la password</b>.</li></ol>
       <div class="g-box">🔒 Se lasci l'app in sottofondo per più di un minuto si richiude da sola e chiede di nuovo il volto. Vale solo su <b>questo telefono</b>: sugli altri entri con la password.</div>`],
     ["🏆", "Tornei e ultime cose", `<p><b>Giostre</b> (i tornei): chiunque può crearne uno; entra solo chi accetta l'invito.</p>
-      <p><b>💡 Cassetto delle idee</b>: nella Gilda puoi proporre un'idea o segnalare un problema. Lo legge lo sviluppatore e ti risponde lì.</p><p><b>Aspetto</b>: nella Gilda scegli il colore che preferisci, chiaro o scuro.</p>
+      <p><b>💡 Cassetto delle idee</b>: nella Gilda puoi proporre un'idea o segnalare un problema. Lo legge lo sviluppatore e ti risponde lì.</p><p><b>Aspetto</b>: in Gilda › Impostazioni scegli il colore che preferisci, chiaro o scuro.</p>
       <div class="g-box">📖 Questa guida la ritrovi sempre in <b>Gilda › Guida all'app</b>.${(S.data.members.find(m => m.user_id === uid()) || {}).avatar ? " Buon divertimento!" : " Ora scegli la tua mossa: senza non si entra!"}</div>`]];
   const senzaMossa = !((S.data.members.find(m => m.user_id === uid()) || {}).avatar);
   const foglio = k => { const [e, t, body] = P[k], ultima = k === P.length - 1;
@@ -870,7 +915,7 @@ function viewGuida(i) {
   }
   ov.innerHTML = `<div class="g-sheet" role="dialog" aria-label="Guida" style="height:min(${S.guidaH}px, 96dvh)">${foglio(i)}</div>`;
   ov.querySelector(".g-sheet").scrollTop = 0;
-  const fine = () => { try { localStorage.setItem("pp-guida-" + uid(), "1"); } catch (e) { } S.guida = null; ov.remove(); draw(); };
+  const fine = () => { try { localStorage.setItem("pp-guida-" + uid(), "1"); if (!localStorage.getItem("pp-novita-" + uid())) localStorage.setItem("pp-novita-" + uid(), String(VERSIONE)); } catch (e) { } S.guida = null; ov.remove(); draw(); };
   $("#g-av").onclick = () => ultima ? fine() : viewGuida(i + 1);
   if ($("#g-ind")) $("#g-ind").onclick = () => viewGuida(i - 1);
   if ($("#g-salta")) $("#g-salta").onclick = fine;
@@ -897,6 +942,7 @@ function rigaScelta(id, attr, on) {
 function draw() {
   disegna();
   if (S.data && (S.guida != null || !guidaVista())) viewGuida(S.guida || 0);   // la guida al primo accesso (sopra l'app)
+  else if (S.data) novitaDaMostrare();
 }
 function disegna() {
   tabsBar();
@@ -905,7 +951,7 @@ function disegna() {
   if (mioM && mioM.status === "approved" && !mioM.avatar && window.AVATARS) {   // senza mossa non si entra: va scelta per prima cosa
     $("#tabs").hidden = true;
     $("#app").innerHTML = `<div class="top"><small>${esc(g.name)}</small><h1>Scegli la tua mossa</h1></div>
-      <p class="hint" style="margin:0 18px 6px">È la tua immagine nel gruppo e la vedono tutti. Ognuno ha la sua: quelle già prese da altri non si possono scegliere. Potrai cambiarla quando vuoi dalla Gilda › Il tuo profilo.</p>
+      <p class="hint" style="margin:0 18px 6px">È la tua immagine nel gruppo e la vedono tutti. Ognuno ha la sua: quelle già prese da altri non si possono scegliere. Potrai cambiarla quando vuoi da Gilda › Impostazioni › Profilo.</p>
       <div class="card">${gridAvatar()}</div>`;
     $$("[data-avatar]").forEach(b => b.onclick = () => { if (b.disabled) return; act(() => rpc("pp_set_avatar", { a: b.dataset.avatar }), "Mossa scelta: benvenuto!"); });
     return;
@@ -1101,55 +1147,90 @@ function disegna() {
     if (S.idee == null) rpc("pp_idee").then(r => { S.idee = r || []; if (S.sub === "idee") draw(); }).catch(() => { S.idee = []; if (S.sub === "idee") draw(); });
   } else if (S.tab === "gruppo" && S.sub === "giocatori") {   // sottopagina: tutti i giocatori
     const mem = D.members.filter(m => m.status === "approved").sort((a, b) => (b.user_id === uid()) - (a.user_id === uid()) || a.display_name.localeCompare(b.display_name));
-    h = top(`Statistiche giocatori`, `${mem.length} nel gruppo`, "Gilda") + `<div class="card">${mem.map(m => `<div class="row tap" data-gp="${m.user_id}">${av(P[m.user_id])}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "amministratore" : "giocatore"}</em></span><b class="chev">›</b></div>`).join("")}</div>
-      <p class="hint" style="text-align:center">Tocca un giocatore per vedere le sue statistiche.</p>`;
-  } else if (S.tab === "gruppo" && S.sub === "inviti") {   // sottopagina: inviti in attesa
-    h = top("Inviti in attesa", "", "Gilda") + `<div class="card">${D.invites.length ? D.invites.map(i => `<div class="match"><div class="l1"><b>${esc(i.display_name)}</b></div>
-        <div class="l2"><span>${esc(i.username)} · ${new Date(i.scade) < new Date() ? "scaduto" : "vale fino al " + dlab(i.scade.slice(0, 10))}</span></div>
-        <div class="btns"><button class="btn sm" data-reinv="${esc(i.username)}">Nuovo codice</button><button class="btn danger sm" data-delinv="${esc(i.username)}">Annulla</button></div></div>`).join("") : `<p class="empty">Nessun invito in attesa.</p>`}</div>`;
-  } else if (S.tab === "gruppo") {
-    const me = D.members.find(m => m.user_id === uid()), nG = D.members.filter(m => m.status === "approved").length;
-    h = top("Gilda", D.isAdmin ? "Sei l'amministratore" : g.name);
-    if (D.isAdmin && S.newCred) h += `<div class="card"><h3>${S.newCred.tipo === "password" ? "Codice per la nuova password" : "Invito pronto"}</h3>
-        <p class="hint">Manda il messaggio a ${esc(S.newCred.nome)} con «Condividi» (WhatsApp, Messaggi…). Il codice vale 7 giorni e non si potrà rileggere.</p>
-        <div class="code" style="white-space:pre-wrap">${esc(credMsg(S.newCred, g))}</div>
-        <div class="btns"><button class="btn pri" id="g-share">Condividi</button><button class="btn" id="g-copy">Copia</button><button class="btn" id="g-done">Fatto</button></div></div>`;
-    // per tutti: giocatori (sottomenu), il tuo nome, Face ID
-    h += `<div class="card menu"><div class="row tap" data-gsub="giocatori"><span class="n"><b>Statistiche giocatori</b><em>${nG} nel gruppo</em></span><b class="chev">›</b></div>
-        ${D.isAdmin ? `<div class="row tap" data-gsub="inviti"><span class="n"><b>Inviti in attesa</b><em>${D.invites.length ? D.invites.length + (D.invites.length === 1 ? " invito" : " inviti") : "nessuno"}</em></span><b class="chev">›</b></div>` : ""}</div>
-      <div class="card"><h3>Il tuo profilo</h3><div class="row" style="border:0;padding-top:0">${av(P[uid()], 56)}<span class="n"><b>${esc(me ? me.display_name : "")}</b><em>${me && me.avatar && window.AVATARS && AVATARS[me.avatar] ? `La tua mossa: <b style="display:inline;color:var(--accInk)">${esc(AVATARS[me.avatar].n)}</b>` : "Nessuna immagine scelta"}</em></span>
+    h = top(`Giocatori`, `${mem.length} nel gruppo`, "Gilda") + `<div class="card">${mem.map(m => { const mv = mossaDi(m.user_id); return `<div class="row tap" data-gp="${m.user_id}">${av(P[m.user_id] || { name: m.display_name, color: "#888" })}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${mv ? `✦ ${esc(mv.n)}` : ""}${m.role === "admin" ? `${mv ? " · " : ""}amministratore` : ""}</em></span><b class="chev">›</b></div>`; }).join("")}</div>
+      <p class="hint" style="text-align:center">Tocca un giocatore per le sue statistiche e la leggenda della sua mossa.</p>`;
+  } else if (S.tab === "gruppo" && S.sub === "impo") {   // impostazioni: profilo, sfottò, aspetto (+ Face ID e link dell'app)
+    const me = D.members.find(m => m.user_id === uid());
+    h = top("Impostazioni", "", "Gilda") + `<div class="card"><h3>👤 Profilo</h3><div class="row" style="border:0;padding-top:0">${av(P[uid()] || { name: me ? me.display_name : "", color: "#888" }, 56)}<span class="n"><b>${esc(me ? me.display_name : "")}</b><em>${me && me.avatar && window.AVATARS && AVATARS[me.avatar] ? `La tua mossa: <b style="display:inline;color:var(--accInk)">${esc(AVATARS[me.avatar].n)}</b>` : "Nessuna mossa scelta"}</em></span>
           <button class="btn sm" id="g-prof">${S.profilo ? "Fatto" : "Modifica"}</button></div>
         ${S.profilo ? `<p class="hint" style="margin:2px 0 8px">Scegli la tua mossa: è l'immagine che vedono gli altri. Ognuno ha la sua: quelle già prese non si possono scegliere.</p>${gridAvatar()}
         <label class="f" style="margin-top:12px"><span>Il tuo nome</span><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva il nome</button>` : ""}</div>
-      <div class="card"><h3>😜 Sfottò su di me</h3><div class="seg" id="g-sfo"><button data-sfo="1" class="${(D.members.find(x => x.user_id === uid()) || {}).no_sfotto ? "" : "on"}">Sì, sto al gioco</button><button data-sfo="0" class="${(D.members.find(x => x.user_id === uid()) || {}).no_sfotto ? "on" : ""}">No, grazie</button></div>
+      <div class="card"><h3>😜 Sfottò su di me</h3><div class="seg" id="g-sfo"><button data-sfo="1" class="${(me || {}).no_sfotto ? "" : "on"}">Sì, sto al gioco</button><button data-sfo="0" class="${(me || {}).no_sfotto ? "on" : ""}">No, grazie</button></div>
         <p class="hint" style="margin:8px 0 0">Con «No» le tue sconfitte hanno una cronaca gentile, niente reazioni, premi scherzosi o cappotti su di te.</p></div>
-      <div class="card"><h3>🔗 Link dell'app</h3><p class="hint" style="margin-top:0">Copialo o condividilo con chi vuoi invitare. Aperto in Safari, si può aggiungere alla schermata Home.</p>
-        <div class="btns" style="margin-top:4px"><button class="btn pri" id="g-copia">Copia link app</button>${navigator.share ? `<button class="btn" id="g-condividi">Condividi</button>` : ""}</div></div>
-      <div class="card"><div class="row tap" data-gsub="idee" style="border:0;padding:2px 0 10px"><span class="pos">💡</span><span class="n"><b>Cassetto delle idee</b><em>${S.dev && S.dev.sviluppatore ? "Le idee e i problemi segnalati dal gruppo" : "Proponi un'idea o segnala un problema"}</em></span><b class="chev">›</b></div>
-      <div class="row tap" id="g-guida" style="border:0;padding:2px 0"><span class="pos">📖</span><span class="n"><b>Guida all'app</b><em>Come funzionano partite, punti, classifiche e mosse</em></span><b class="chev">›</b></div></div>
-      <div class="card"><h3>Aspetto</h3><div class="temi">${TEMI.map(([k, n, c]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="background:radial-gradient(circle at 32% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 55%, color-mix(in srgb, ${c} 70%, #000))"></i>${n}</button>`).join("")}</div>
+      <div class="card"><h3>🎨 Aspetto</h3><div class="temi">${TEMI.map(([k, n, c]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="background:radial-gradient(circle at 32% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 55%, color-mix(in srgb, ${c} 70%, #000))"></i>${n}</button>`).join("")}</div>
         <div class="seg" id="g-luce">${[["auto", "Automatico"], ["scuro", "Scuro"], ["chiaro", "Chiaro"]].map(([k, n]) => `<button type="button" data-lu="${k}" class="${leggiAspetto().m === k ? "on" : ""}">${n}</button>`).join("")}</div>
         <p class="hint" style="margin:8px 0 0">Automatico segue l'aspetto chiaro o scuro scelto sull'iPhone. Vale solo su questo telefono.</p></div>
-      ${FID.ok ? `<div class="card" id="g-fid"><h3>${FID.nome()}</h3>${FID.attivo()
+      ${FID.ok ? `<div class="card" id="g-fid"><h3>🔐 ${FID.nome()}</h3>${FID.attivo()
         ? `<p class="hint">Attivo su questo iPhone.${FID.forte() ? " La sessione è cifrata e si apre solo con il tuo volto." : " Face ID fa da serratura dell'app."} Se lasci l'app in sottofondo per più di un minuto, al ritorno chiede di nuovo ${FID.nome()}.</p><button class="btn" id="g-fid-off">Togli ${FID.nome()} da questo iPhone</button>`
-        : `<p class="hint">Entra guardando l'iPhone, senza scrivere la password. Vale solo per questo telefono.</p><button class="btn pri" id="g-fid-on">Attiva ${FID.nome()}</button>`}<p class="err" id="g-fid-err"></p></div>` : ""}`;
-    // solo amministratore
-    if (D.isAdmin) h += `${S.newCred ? "" : `<div class="card"><h3>Invita un giocatore</h3><p class="hint">Nessuno può registrarsi da solo: gli mandi tu un link con il codice e lui sceglie la sua password.</p>
+        : `<p class="hint">Entra guardando l'iPhone, senza scrivere la password. Vale solo per questo telefono.</p><button class="btn pri" id="g-fid-on">Attiva ${FID.nome()}</button>`}<p class="err" id="g-fid-err"></p></div>` : ""}
+      <div class="card"><h3>🔗 Link dell'app</h3><p class="hint" style="margin-top:0">Copialo o condividilo con chi vuoi invitare. Aperto in Safari, si può aggiungere alla schermata Home.</p>
+        <div class="btns" style="margin-top:4px"><button class="btn pri" id="g-copia">Copia link app</button>${navigator.share ? `<button class="btn" id="g-condividi">Condividi</button>` : ""}</div></div>`;
+  } else if (S.tab === "gruppo" && String(S.sub || "").startsWith("acc:") && D.isAdmin) {   // gestione di un account
+    const id = S.sub.slice(4), m = D.members.find(x => x.user_id === id), a = (S.account || []).find(x => x.user_id === id) || {}, mv = mossaDi(id), io = id === uid();
+    const giocate = D.tutte.filter(x => gioc(x).includes(id) && x.status === "confirmed"), ult = giocate[giocate.length - 1];
+    const quando = t => t ? new Date(t).toLocaleString("it-IT", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+    if (!m) { S.sub = "admin"; return disegna(); }
+    h = top(m.display_name, "Gestione account", "Amministratore") + `<div class="card"><div class="row" style="border:0;padding-top:0">${av(P[id] || { name: m.display_name, color: "#888" }, 56)}<span class="n"><b>${esc(m.display_name)}${io ? " (tu)" : ""}</b><em>${m.role === "admin" ? "👑 amministratore" : "giocatore"}${mv ? ` · ✦ ${esc(mv.n)}` : ""}</em></span></div>
+        <div class="kv"><span>Nome utente per entrare</span><b>${a.username ? esc(a.username) : S.account ? "—" : "…"}</b></div>
+        <div class="kv"><span>Nel gruppo dal</span><b>${m.approved_at || a.creato ? dlab(String(m.approved_at || a.creato).slice(0, 10)) : "—"}</b></div>
+        <div class="kv"><span>Ultimo accesso</span><b>${S.account ? quando(a.ultimo_accesso) : "…"}</b></div>
+        <div class="kv"><span>Partite confermate</span><b>${giocate.length}${ult ? ` · l'ultima il ${dlab(ult.played_on)}` : ""}</b></div>
+        <div class="kv"><span>Sfottò</span><b>${m.no_sfotto ? "spenti" : "attivi"}</b></div></div>
+      <div class="card"><h3>✏️ Nome</h3><label class="f"><input id="acc-nome" value="${esc(m.display_name)}" maxlength="40"></label><button class="btn" id="acc-ren">Salva il nome</button></div>
+      ${io ? `<p class="hint" style="text-align:center">Per il tuo account usa <b>Impostazioni</b>. Gli altri amministratori possono gestirti da qui.</p>` : `<div class="card acc-azioni"><h3>🛡️ Azioni</h3>
+        <button class="btn" data-pw="${id}">🔑 Codice per una nuova password</button>
+        <button class="btn" data-adm="${id}|${m.role === "admin" ? "player" : "admin"}">${m.role === "admin" ? "Togli da amministratore" : "👑 Rendi amministratore"}</button>
+        ${m.avatar ? `<button class="btn" id="acc-mossa">Togli la mossa (dovrà sceglierne un'altra)</button>` : ""}
+        <button class="btn danger" data-rem="${id}">Togli dal gruppo</button>
+        <p class="hint" style="margin:10px 0 0">Togliendolo dal gruppo le sue partite restano in classifica, ma con il suo account non si entra più.</p></div>`}`;
+    if (S.account == null) rpc("pp_admin_account", { g: g.id }).then(r => { S.account = r || []; if (String(S.sub || "").startsWith("acc:")) draw(); }).catch(() => { S.account = []; });
+  } else if (S.tab === "gruppo" && S.sub === "admin" && D.isAdmin) {   // amministratore: account, nome del gruppo, inviti
+    const mem = D.members.filter(m => m.status === "approved").sort((a, b) => (b.user_id === uid()) - (a.user_id === uid()) || a.display_name.localeCompare(b.display_name));
+    h = top("Amministratore", g.name, "Gilda");
+    if (S.newCred) h += `<div class="card"><h3>${S.newCred.tipo === "password" ? "Codice per la nuova password" : "Invito pronto"}</h3>
+        <p class="hint">Manda il messaggio a ${esc(S.newCred.nome)} con «Condividi» (WhatsApp, Messaggi…). Il codice vale 7 giorni e non si potrà rileggere.</p>
+        <div class="code" style="white-space:pre-wrap">${esc(credMsg(S.newCred, g))}</div>
+        <div class="btns"><button class="btn pri" id="g-share">Condividi</button><button class="btn" id="g-copy">Copia</button><button class="btn" id="g-done">Fatto</button></div></div>`;
+    h += `<div class="card"><h3>👥 Gestione account</h3>${mem.map(m => `<div class="row tap" data-acc="${m.user_id}">${av(P[m.user_id] || { name: m.display_name, color: "#888" }, 36)}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "👑 amministratore" : "giocatore"}${m.avatar ? "" : " · senza mossa"}</em></span><b class="chev">›</b></div>`).join("")}
+        <p class="hint" style="margin:8px 0 0">Tocca un giocatore per cambiargli il nome, dargli un codice per una nuova password, renderlo amministratore o toglierlo.</p></div>
+      ${S.newCred ? "" : `<div class="card"><h3>✉️ Invita un giocatore</h3><p class="hint">Nessuno può registrarsi da solo: gli mandi tu un link con il codice e lui sceglie la sua password.</p>
         <div class="two"><input id="a-n" maxlength="30" placeholder="Nome" autocapitalize="words"><input id="a-c" maxlength="30" placeholder="Cognome" autocapitalize="words"></div>
         <button class="btn pri" style="width:100%;margin-top:6px" id="a-go">Crea l'invito</button><p class="err" id="a-err"></p></div>`}
-      <div class="card"><h3>Nome del gruppo</h3><label class="f"><input id="g-n" value="${esc(g.name)}" maxlength="60"></label><button class="btn" id="g-save">Salva</button></div>`;
-    if (S.dev && S.dev.sviluppatore) {
-      const base = window.PP_BASE || "./", inDev = base === "./", ril = S.dev.rilasciata || 0;
-      h += `<div class="card dev"><h3>🛠️ Sviluppatore</h3>
+      <div class="card"><h3>⏳ Inviti in attesa</h3>${D.invites.length ? D.invites.map(i => `<div class="match"><div class="l1"><b>${esc(i.display_name)}</b></div>
+        <div class="l2"><span>${esc(i.username)} · ${new Date(i.scade) < new Date() ? "scaduto" : "vale fino al " + dlab(i.scade.slice(0, 10))}</span></div>
+        <div class="btns"><button class="btn sm" data-reinv="${esc(i.username)}">Nuovo codice</button><button class="btn danger sm" data-delinv="${esc(i.username)}">Annulla</button></div></div>`).join("") : `<p class="empty">Nessun invito in attesa.</p>`}</div>
+      <div class="card"><h3>🏰 Nome del gruppo</h3><label class="f"><input id="g-n" value="${esc(g.name)}" maxlength="60"></label><button class="btn" id="g-save">Salva</button></div>`;
+  } else if (S.tab === "gruppo" && S.sub === "dev" && S.dev && S.dev.sviluppatore) {   // sviluppatore: versioni e rilascio con le novità
+    const base = window.PP_BASE || "./", inDev = base === "./", ril = S.dev.rilasciata || 0;
+    const nuove = NOVITA.map((x, i) => ({ i, v: x[0], t: x[1] })).filter(x => x.v > ril);
+    if (!S.scelte || S.scelte.v !== VERSIONE) S.scelte = { v: VERSIONE, on: Object.fromEntries(nuove.map(x => [x.i, true])), testi: {}, extra: [] };
+    const sc = S.scelte, storico = S.dev.storico || [], n = novitaScelte().length;
+    h = top("Sviluppatore", "Visibile solo a te", "Gilda") + `<div class="card dev"><h3>🛠️ Versione dell'app</h3>
         <div class="kv"><span>Stai usando</span><b>${inDev ? `versione in sviluppo ${VERSIONE}` : `versione degli altri ${VERSIONE}`}</b></div>
         <div class="kv"><span>Gli altri usano</span><b>${ril ? "versione " + ril : "nessuna rilasciata"}</b></div>
-        ${inDev ? (VERSIONE > ril ? `<p class="hint" style="margin:10px 0 8px">Gli aggiornamenti arrivano prima solo a te. Quando la versione ${VERSIONE} ti va bene, rilasciala: gli altri la ricevono alla prossima apertura dell'app.</p>
-            <button class="btn pri" style="width:100%" id="dev-ril">Rilascia la versione ${VERSIONE} a tutti</button>`
-          : `<p class="hint" style="margin:10px 0 0">Gli altri hanno già l'ultima versione.</p>`) : ""}
-        ${window.DEMO_HANDLER ? "" : `<button class="btn" style="width:100%;margin-top:10px" id="dev-vista">${inDev ? "Prova la versione degli altri" : "Torna alla versione in sviluppo"}</button>`}
-        <p class="err" id="dev-err"></p></div>`;
-    }
-    h += `${S.groups.length > 1 ? `<div class="card"><h3>I tuoi gruppi</h3>${S.groups.map(x => `<div class="row tap" data-grp="${x.group_id}"><span class="n"><b>${esc(x.name)}</b><em>${x.role === "admin" ? "amministratore" : "giocatore"}</em></span>${x.group_id === g.id ? `<span class="badge">aperto</span>` : ""}</div>`).join("")}</div>` : ""}
+        ${window.DEMO_HANDLER ? "" : `<button class="btn" style="width:100%;margin-top:10px" id="dev-vista">${inDev ? "Prova la versione degli altri" : "Torna alla versione in sviluppo"}</button>`}</div>`;
+    if (inDev && VERSIONE > ril) h += `<div class="card"><h3>🚀 Rilascia la versione ${VERSIONE}</h3>
+        <p class="hint" style="margin-top:0">Scegli le novità da comunicare: gli altri le vedono una volta sola, alla prima apertura della nuova versione. Tocca un testo per cambiarne le parole.</p>
+        <div class="nv-sel">${nuove.map(x => `<label class="nv-r"><input type="checkbox" data-nvon="${x.i}" ${sc.on[x.i] ? "checked" : ""}><textarea class="nv-txt" rows="1" data-nvtx="${x.i}" maxlength="140">${esc(sc.testi[x.i] != null ? sc.testi[x.i] : x.t)}</textarea></label>`).join("")}
+        ${sc.extra.map((t, k) => `<label class="nv-r"><input type="checkbox" checked data-nvxdel="${k}"><textarea class="nv-txt" rows="1" data-nvx="${k}" maxlength="140">${esc(t)}</textarea></label>`).join("")}</div>
+        <div class="nv-add"><input id="nv-nuova" maxlength="140" placeholder="Aggiungi una novità…"><button class="btn sm" id="nv-agg" style="flex:0 0 auto">Aggiungi</button></div>
+        <p class="hint" id="nv-conta" style="margin:8px 0">${n} novità da comunicare${n ? "" : ": nessuna finestra di novità per gli altri"}.</p>
+        <div class="btns"><button class="btn" id="nv-ante">Anteprima</button><button class="btn pri" id="dev-ril">Rilascia a tutti</button></div><p class="err" id="dev-err"></p></div>`;
+    else if (inDev) h += `<div class="card"><p class="hint" style="margin:0">Gli altri hanno già l'ultima versione. Quando arriverà la prossima, qui potrai scegliere le novità da comunicare e rilasciarla.</p></div>`;
+    h += `<div class="card"><h3>📜 Rilasci passati</h3>${storico.length ? storico.map(r => `<div class="nv-old"><div class="kv"><span><b>Versione ${r.versione}</b></span><b>${r.il ? dlab(String(r.il).slice(0, 10)) : ""}</b></div>
+        ${(r.novita || []).length ? `<ul>${r.novita.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="hint" style="margin:2px 0 0">Nessuna novità comunicata.</p>`}</div>`).join("") : `<p class="empty">Ancora nessun rilascio con le novità.</p>`}</div>`;
+  } else if (S.tab === "gruppo") {
+    const nG = D.members.filter(m => m.status === "approved").length, dev = S.dev && S.dev.sviluppatore, ril = (S.dev || {}).rilasciata || 0;
+    if (S.sub) S.sub = null;
+    const voce = (k, ico, tit, sotto, extra) => `<div class="row tap" data-gsub="${k}"><span class="pos">${ico}</span><span class="n"><b>${tit}</b><em>${sotto}</em></span>${extra || ""}<b class="chev">›</b></div>`;
+    h = top("Gilda", g.name) + `<div class="card menu gilda">
+        ${voce("giocatori", "👥", "Giocatori", `${nG} nel gruppo`)}
+        ${voce("impo", "⚙️", "Impostazioni", "Profilo, sfottò, aspetto")}
+        ${D.isAdmin ? voce("admin", "👑", "Amministratore", "Account, inviti, nome del gruppo", D.invites.length || S.newCred ? `<span class="badge">${S.newCred ? "codice pronto" : D.invites.length + (D.invites.length === 1 ? " invito" : " inviti")}</span>` : "") : ""}
+        ${dev ? voce("dev", "🛠️", "Sviluppatore", `Versione ${VERSIONE} · gli altri: ${ril || "—"}`, VERSIONE > ril && (window.PP_BASE || "./") === "./" ? `<span class="badge st-nuova">da rilasciare</span>` : "") : ""}
+        ${voce("idee", "💡", "Cassetto delle idee", dev ? "Le idee e i problemi segnalati dal gruppo" : "Proponi un'idea o segnala un problema")}
+        <div class="row tap" id="g-guida"><span class="pos">📖</span><span class="n"><b>Guida all'app</b><em>Partite, punti, classifiche e mosse</em></span><b class="chev">›</b></div></div>
+      ${S.groups.length > 1 ? `<div class="card"><h3>I tuoi gruppi</h3>${S.groups.map(x => `<div class="row tap" data-grp="${x.group_id}"><span class="n"><b>${esc(x.name)}</b><em>${x.role === "admin" ? "amministratore" : "giocatore"}</em></span>${x.group_id === g.id ? `<span class="badge">aperto</span>` : ""}</div>`).join("")}</div>` : ""}
       <button class="btn danger wide" id="g-out">Esci da questo telefono</button>`;
   }
   $("#app").innerHTML = h;
@@ -1224,6 +1305,7 @@ async function act(fn, ok) {
 function bind() {
   const D = S.data, g = D.group;
   if ($("#back")) $("#back").onclick = () => { const x = String(S.sub || "");
+    if (S.tab === "gruppo" && x.startsWith("acc:")) { S.sub = "admin"; draw(); scrollTo(0, 0); return; }
     // tornare al Blasone se la scheda o la partita sono state aperte da lì
     if ((S.tab === "partite" && S.ritorno === "dash" && x && !x.startsWith("edit:")) || (S.tab === "classifica" && S.daDash && x && !x.startsWith("arch"))) {
       S.tab = "dash"; S.sub = null; S.ritorno = null; S.daDash = false; draw(); scrollTo(0, 0); return; } const dalDiario = S.tab === "partite" && S.ritorno === "diario" && x && !x.startsWith("edit:") && x !== "diario";
@@ -1332,23 +1414,38 @@ function bind() {
   if ($("#g-share")) $("#g-share").onclick = share;
   if ($("#g-copy")) $("#g-copy").onclick = () => { navigator.clipboard.writeText(credMsg(S.newCred, g)); toast("Messaggio copiato"); };
   if ($("#g-done")) $("#g-done").onclick = () => { S.newCred = null; draw(); };
-  const codice = async args => { try { S.newCred = await rpc("pp_genera_codice", { g: g.id, ...args }); S.sub = null; await loadData(); draw(); scrollTo(0, 0); } catch (e) { toast(e.message); } };
+  const codice = async args => { try { S.newCred = await rpc("pp_genera_codice", { g: g.id, ...args }); S.sub = "admin"; await loadData(); draw(); scrollTo(0, 0); } catch (e) { toast(e.message); } };
   $$("[data-reinv]").forEach(b => b.onclick = () => codice({ u: b.dataset.reinv, member: null }));
   $$("[data-delinv]").forEach(b => b.onclick = async () => { if (await domanda("Annullare l'invito? Il codice smette di funzionare.")) act(() => rpc("pp_annulla_invito", { g: g.id, u: b.dataset.delinv }), "Invito annullato"); });
   $$("[data-pw]").forEach(b => b.onclick = async () => { const m = D.members.find(x => x.user_id === b.dataset.pw);
     if (await domanda(`Creare per ${m.display_name} un codice per scegliere una nuova password? La password attuale funziona finché non la cambia.`)) codice({ u: null, member: m.user_id }); });
-  $$("[data-rem]").forEach(b => b.onclick = async () => { if (await domanda("Togliere questo giocatore? Le sue partite restano in classifica, ma con il suo account non si entra più.")) { S.sub = "giocatori"; act(() => rpc("pp_admin_elimina", { g: g.id, member: b.dataset.rem }), "Giocatore tolto"); } });
+  $$("[data-rem]").forEach(b => b.onclick = async () => { if (await domanda("Togliere questo giocatore? Le sue partite restano in classifica, ma con il suo account non si entra più.")) { S.sub = S.sub && S.sub.startsWith("acc:") ? "admin" : "giocatori"; S.account = null; act(() => rpc("pp_admin_elimina", { g: g.id, member: b.dataset.rem }), "Giocatore tolto"); } });
   $$("[data-adm]").forEach(b => b.onclick = () => { const [m, r] = b.dataset.adm.split("|"); act(() => rpc("pp_set_member", { g: g.id, member: m, new_status: "approved", new_role: r }), "Fatto"); });
   if ($("#g-fid-on")) $("#g-fid-on").onclick = async () => { $("#g-fid-on").disabled = true; $("#g-fid-err").textContent = "";
     try { await FID.attiva(S.session, utenteDi(S.session)); toast(FID.nome() + " attivato"); draw(); } catch (e) { $("#g-fid-err").textContent = FID.errore(e); $("#g-fid-on").disabled = false; } };
   if ($("#g-fid-off")) $("#g-fid-off").onclick = async () => { if (!await domanda("Togliere " + FID.nome() + " da questo iPhone? Per entrare userai la password.")) return;
     FID.disattiva(); FID.sbloccato = true; toast(FID.nome() + " tolto"); draw(); };
+  $$("[data-nvon]").forEach(c => c.onchange = () => { S.scelte.on[c.dataset.nvon] = c.checked; aggiornaConta(); });
+  const alza = c => { c.style.height = "auto"; c.style.height = c.scrollHeight + "px"; };
+  $$(".nv-txt").forEach(c => { alza(c); c.addEventListener("input", () => alza(c)); c.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); }); });
+  $$("[data-nvtx]").forEach(c => c.oninput = () => { S.scelte.testi[c.dataset.nvtx] = c.value; });
+  $$("[data-nvx]").forEach(c => c.oninput = () => { S.scelte.extra[+c.dataset.nvx] = c.value; });
+  $$("[data-nvxdel]").forEach(c => c.onchange = () => { S.scelte.extra.splice(+c.dataset.nvxdel, 1); draw(); });
+  if ($("#nv-agg")) $("#nv-agg").onclick = () => { const t = $("#nv-nuova").value.trim(); if (!t) return; S.scelte.extra.push(t); draw(); };
+  if ($("#nv-ante")) $("#nv-ante").onclick = () => { const n = novitaScelte(); if (!n.length) return toast("Nessuna novità scelta"); mostraNovita(VERSIONE, n, true); };
+  $$("[data-acc]").forEach(r => r.onclick = () => { S.sub = "acc:" + r.dataset.acc; draw(); scrollTo(0, 0); });
+  if ($("#acc-ren")) $("#acc-ren").onclick = () => { const m = S.sub.slice(4); act(() => rpc("pp_admin_rinomina", { g: g.id, member: m, nome: $("#acc-nome").value }), "Nome cambiato"); };
+  if ($("#acc-mossa")) $("#acc-mossa").onclick = async () => { const m = S.sub.slice(4);
+    if (await domanda("Togliere la mossa a questo giocatore? Alla prossima apertura dovrà sceglierne un'altra.", "Togli la mossa")) act(() => rpc("pp_admin_togli_mossa", { g: g.id, member: m }), "Mossa tolta"); };
   if ($("#dev-ril")) $("#dev-ril").onclick = async () => {
-    if (!await domanda(`Rilasciare la versione ${VERSIONE} a tutti? Gli altri la ricevono alla prossima apertura dell'app.`)) return;
+    const nv = novitaScelte();
+    if (!await domanda(`Rilasciare la versione ${VERSIONE} a tutti${nv.length ? ` con ${nv.length} novità` : ", senza comunicare novità"}? Gli altri la ricevono alla prossima apertura dell'app.`)) return;
     try {
       const c = window.DEMO_HANDLER ? { ok: true } : await fetch(`v/${VERSIONE}/app.js`, { method: "HEAD", cache: "no-store" }).catch(() => null);
       if (!c || !c.ok) throw new Error(`La copia della versione ${VERSIONE} non è ancora online: riprova tra qualche minuto.`);
-      await rpc("pp_rilascia", { v: VERSIONE }); S.dev.rilasciata = VERSIONE; toast(`Versione ${VERSIONE} rilasciata`); draw(); }
+      await rpc("pp_rilascia", { v: VERSIONE, novita: nv }); S.dev.rilasciata = VERSIONE;
+      S.dev.storico = [{ versione: VERSIONE, novita: nv, il: new Date().toISOString() }].concat((S.dev.storico || []).filter(r => r.versione !== VERSIONE));
+      toast(`Versione ${VERSIONE} rilasciata`); draw(); }
     catch (e) { $("#dev-err").textContent = e.message; }
   };
   if ($("#dev-vista")) $("#dev-vista").onclick = () => { try { localStorage.setItem("pp-dev", (window.PP_BASE || "./") === "./" ? "0" : "1"); } catch (e) { } location.reload(); };
