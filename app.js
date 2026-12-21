@@ -1203,7 +1203,7 @@ function disegna() {
   } else if (S.tab === "gruppo" && S.sub === "dev" && S.dev && S.dev.sviluppatore) {   // sviluppatore: versioni e rilascio con le novità
     const base = window.PP_BASE || "./", inDev = base === "./", ril = S.dev.rilasciata || 0;
     const nuove = NOVITA.map((x, i) => ({ i, v: x[0], t: x[1] })).filter(x => x.v > ril);
-    if (!S.scelte || S.scelte.v !== VERSIONE) S.scelte = { v: VERSIONE, on: Object.fromEntries(nuove.map(x => [x.i, true])), testi: {}, extra: [] };
+    if (!S.scelte || S.scelte.v !== VERSIONE) S.scelte = { v: VERSIONE, on: {}, testi: {}, extra: [] };   // di partenza nessuna spunta: scegli tu cosa annunciare
     const sc = S.scelte, storico = S.dev.storico || [], n = novitaScelte().length;
     h = top("Sviluppatore", "Visibile solo a te", "Gilda") + `<div class="card dev"><h3>🛠️ Versione dell'app</h3>
         <div class="kv"><span>Stai usando</span><b>${inDev ? `versione in sviluppo ${VERSIONE}` : `versione degli altri ${VERSIONE}`}</b></div>
