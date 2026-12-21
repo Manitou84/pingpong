@@ -1426,17 +1426,30 @@ async function render() {
     await loadGroups();
     if (!S.g) return viewCreate(false);
     try { localStorage.setItem("pp-group", S.g.group_id); } catch (e) { }
-    await loadData(); draw();
+    await loadData(); draw(); assesta();
   } catch (e) {
     if (e.status === 401) return;
     $("#app").innerHTML = `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">${esc(e.message)}</p></div><button class="btn pri wide" id="retry">Riprova</button>`;
     $("#retry").onclick = render;
   }
 }
+/* iPhone: all'avvio (o dopo la tastiera) la barra fissa può restare più in alto finché la pagina non si riassesta.
+   Un minuscolo scorrimento e ritorno la rimette al suo posto, come succede toccando un tasto della barra. */
+function assesta() {
+  const y = window.scrollY;
+  const su = () => { const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+    if (Math.abs(window.scrollY - y) > 2) return;   // la persona sta scorrendo: non disturbare
+    window.scrollTo(0, y + 1); requestAnimationFrame(() => window.scrollTo(0, y)); };
+  requestAnimationFrame(su); setTimeout(su, 250); setTimeout(su, 800);
+}
+window.addEventListener("pageshow", assesta);
+window.addEventListener("orientationchange", () => setTimeout(assesta, 300));
+document.addEventListener("focusout", e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && setTimeout(() => { const a = document.activeElement; if (!a || !/INPUT|TEXTAREA|SELECT/.test(a.tagName)) assesta(); }, 150));
+if (window.visualViewport) visualViewport.addEventListener("resize", () => { const a = document.activeElement; if (!a || !/INPUT|TEXTAREA|SELECT/.test(a.tagName)) assesta(); });
 let nascostaDa = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { nascostaDa = Date.now(); return; }
   if (FID.attivo() && FID.sbloccato && nascostaDa && Date.now() - nascostaDa > 60000) { FID.blocca(); S.data = null; S.conPw = false; return render(); }   // richiusa dopo 1 minuto in sottofondo
-  if (S.data && S.session) loadData().then(draw).catch(() => { });
+  if (S.data && S.session) loadData().then(() => { draw(); assesta(); }).catch(() => { }); else assesta();
 });
 render();

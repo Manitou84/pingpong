@@ -135,7 +135,7 @@ html[data-luce="chiaro"] #toast { background: #111827; color: #fff; }
 .temi button.on { color: var(--text); font-weight: 700; }
 /* ogni pagina è alta almeno quanto lo schermo: così la barra sta sempre nello stesso punto, anche nelle pagine corte */
 html { min-height: 100%; }
-main { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }   /* pagine corte */
+main { min-height: calc(100vh + 1px); min-height: calc(100dvh + 1px); box-sizing: border-box; }   /* pagine corte (+1px: serve a riassestare la barra su iPhone) */
 /* scelta dell'immagine: ogni mossa con il suo nome sotto */
 .avs { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 14px 8px; }
 .avs button, .avs button.on, .av.img.avs button { aspect-ratio: auto; border-radius: 0; overflow: visible; box-shadow: none; display: grid; justify-items: center; gap: 6px; color: var(--text2); font: inherit; }
