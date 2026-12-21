@@ -99,5 +99,38 @@
     `<g stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" opacity=".9">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M32 44l0 -9" transform="rotate(${a} 32 44) translate(0 -8)"/>`).join("")}</g>` +
     `<circle cx="32" cy="44" r="9" fill="#FFF3B0" opacity=".6" filter="url(#${k}glow)"/>` + ball(k, 32, 44, 6) + paddle("#7A1E1E", 150, 30, 22, .85) +
     `<path d="M8 58h48" stroke="#5A2E00" stroke-width="3" stroke-linecap="round"/>`));
+  // ---------- mosse speciali: si sbloccano con le imprese (bordo dorato) ----------
+  const oro = (k, body) => body + `<circle cx="32" cy="32" r="30.5" fill="none" stroke="#F5C542" stroke-width="3"/><circle cx="32" cy="32" r="28" fill="none" stroke="#FFF3B0" stroke-width=".8" opacity=".7"/>`;
+  add("a27", "Drago d'oro", k => svg(k, "#FFB703", "#6B2A00", oro(k,
+    `<path d="M14 40c4-14 16-22 30-20-6 2-10 6-11 10 6-3 13-2 17 3-7-1-12 1-15 5 4 0 8 2 10 6-9-3-19-1-31 6z" fill="#FFE08A" stroke="#8A4B00" stroke-width="1.4"/>` +
+    `<circle cx="40" cy="24" r="1.8" fill="#8A0000"/><path d="M44 20l6-6M40 18l2-8" stroke="#FFE08A" stroke-width="2.2" stroke-linecap="round"/>` +
+    `<path d="M48 42c4 0 8-3 9-7" stroke="#FF6B00" stroke-width="3" stroke-linecap="round" filter="url(#${k}glow)"/>` + ball(k, 50, 46, 5))));
+  add("a28", "Martello del colosso", k => svg(k, "#9AA6B2", "#1F2933", oro(k,
+    `<rect x="29" y="22" width="6" height="34" rx="2.5" fill="#8E5626"/><rect x="16" y="12" width="32" height="14" rx="3" fill="#D9E2EC" stroke="#52606D" stroke-width="1.5"/>` +
+    `<path d="M20 15h24" stroke="#FFFFFF" stroke-width="1.5" opacity=".7"/><path d="M10 34l6-3M54 34l-6-3M12 44l6-1M52 44l-6-1" stroke="#FFF3B0" stroke-width="2.2" stroke-linecap="round"/>` + ball(k, 32, 46, 5))));
+  add("a29", "Lama del re", k => svg(k, "#4C6FFF", "#0B1B4D", oro(k,
+    `<path d="M32 8l4 6v28h-8V14z" fill="#E6ECF5" stroke="#9AA9BF" stroke-width="1"/><path d="M32 10v31" stroke="#9AA9BF" stroke-width="1.2"/>` +
+    `<rect x="20" y="41" width="24" height="5" rx="2.5" fill="#F5C542"/><rect x="29.5" y="46" width="5" height="10" rx="2" fill="#6B3A12"/><circle cx="32" cy="58" r="3" fill="#F5C542"/>` +
+    `<circle cx="32" cy="22" r="10" fill="#9FC5FF" opacity=".35" filter="url(#${k}glow)"/>`)));
+  add("a30", "Corona dei mille regni", k => svg(k, "#B5179E", "#2B0A3D", oro(k,
+    `<path d="M14 42l3-18 9 9 6-14 6 14 9-9 3 18z" fill="#F5C542" stroke="#8A5A00" stroke-width="1.5"/><rect x="14" y="42" width="36" height="6" rx="2" fill="#E0A82E"/>` +
+    `<circle cx="32" cy="35" r="3.2" fill="#E63946"/><circle cx="22" cy="38" r="2.4" fill="#4CC9F0"/><circle cx="42" cy="38" r="2.4" fill="#4CC9F0"/>` +
+    `<circle cx="17" cy="23" r="2" fill="#FFF3B0"/><circle cx="32" cy="18" r="2" fill="#FFF3B0"/><circle cx="47" cy="23" r="2" fill="#FFF3B0"/>` + ball(k, 32, 55, 4))));
+  add("a31", "Occhio del cacciatore", k => svg(k, "#2D6A4F", "#081C15", oro(k,
+    `<circle cx="32" cy="32" r="16" fill="none" stroke="#FFD166" stroke-width="2.5"/><circle cx="32" cy="32" r="9" fill="none" stroke="#FFD166" stroke-width="2"/>` +
+    `<path d="M32 10v10M32 44v10M10 32h10M44 32h10" stroke="#FFD166" stroke-width="2.5" stroke-linecap="round"/>` + ball(k, 32, 32, 5) +
+    `<path d="M46 14l-8 8M46 14v5M46 14h-5" stroke="#E63946" stroke-width="2.4" stroke-linecap="round"/>`)));
+  add("a32", "Fenice nera", k => svg(k, "#3A0CA3", "#05010F", oro(k,
+    `<path d="M32 44c-10-2-18-10-20-22 6 5 11 7 16 7-3-5-3-11 0-17 2 6 4 10 4 14 0-4 2-8 4-14 3 6 3 12 0 17 5 0 10-2 16-7-2 12-10 20-20 22z" fill="#1B1B2F" stroke="#9D4EDD" stroke-width="1.5"/>` +
+    `<path d="M24 46c2 6 6 9 8 12 2-3 6-6 8-12" fill="#FF6B00" opacity=".85" filter="url(#${k}glow)"/>` + ball(k, 32, 34, 4))));
+  add("a33", "Scudo dell'imbattuto", k => svg(k, "#0077B6", "#03045E", oro(k,
+    `<path d="M32 10l16 6v12c0 12-7 20-16 25-9-5-16-13-16-25V16z" fill="#CAF0F8" stroke="#F5C542" stroke-width="2.5"/>` +
+    `<path d="M32 16v32M20 26h24" stroke="#0077B6" stroke-width="3"/>` + ball(k, 32, 30, 4.5))));
+  add("a34", "Ascia del boia", k => svg(k, "#9B2226", "#2B0506", oro(k,
+    `<rect x="30" y="16" width="5" height="40" rx="2" fill="#6B3A12" transform="rotate(25 32 36)"/>` +
+    `<path d="M22 12c10-2 18 2 20 10-6 0-12 3-16 8-4-6-6-12-4-18z" fill="#D9E2EC" stroke="#52606D" stroke-width="1.5" transform="rotate(25 32 36)"/>` +
+    `<text x="44" y="54" font-size="11" font-weight="900" fill="#FFF3B0" font-family="sans-serif">11-0</text>`)));
+  // quali imprese sbloccano le mosse speciali
+  window.AVATAR_SPECIALI = { a27: "leggenda", a28: "v100", a29: "giganti", a30: "v200", a31: "taglia", a32: "rimonta", a33: "imbattuto", a34: "cappotto" };
   window.AVATARS = A;
 })();
