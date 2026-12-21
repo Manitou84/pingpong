@@ -133,3 +133,6 @@ html[data-luce="chiaro"] #toast { background: #111827; color: #fff; }
 .temi i { width: 44px; height: 44px; border-radius: 50%; display: block; box-shadow: 0 0 0 1.5px var(--edge2); }
 .temi button.on i { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--text); }
 .temi button.on { color: var(--text); font-weight: 700; }
+/* ogni pagina è alta almeno quanto lo schermo: così la barra sta sempre nello stesso punto, anche nelle pagine corte */
+html { min-height: 100%; }
+main { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }   /* pagine corte */

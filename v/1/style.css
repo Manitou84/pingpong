@@ -103,3 +103,6 @@ main { padding-bottom: calc(var(--tb-h) + 34px); }
 .n em { white-space: normal; overflow: visible; }
 
 .card.dev { border: 1px dashed rgba(249,199,79,.45); }
+/* ogni pagina è alta almeno quanto lo schermo: così la barra sta sempre nello stesso punto, anche nelle pagine corte */
+html { min-height: 100%; }
+main { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }   /* pagine corte */

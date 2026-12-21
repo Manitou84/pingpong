@@ -105,3 +105,6 @@ main { padding-bottom: calc(var(--tb-h) + 34px); }
 .card.dev { border: 1px dashed rgba(249,199,79,.45); }
 .sets.cop b { font-size: 13px; color: var(--muted); text-align: center; font-weight: 600; }
 .podio .pos.med { font-size: 26px; width: 34px; }
+/* ogni pagina è alta almeno quanto lo schermo: così la barra sta sempre nello stesso punto, anche nelle pagine corte */
+html { min-height: 100%; }
+main { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }   /* pagine corte */
