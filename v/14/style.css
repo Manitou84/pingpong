@@ -459,3 +459,4 @@ html, body { touch-action: manipulation; } button, a, .tap, [data-tab] { touch-a
 .regole .g-tab { background: var(--bg2, rgba(127,127,127,.08)); } .regole .g-tab td:last-child { text-align: right; } .regole .g-tab td { font-size: 13px; }
 .reg-imp > div { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); } .reg-imp > div:last-child { border-bottom: 0; }
 .reg-imp span { font-size: 20px; width: 26px; text-align: center; flex: none; } .reg-imp p { margin: 0 !important; } .reg-imp b { display: block; font-size: 14px; } .reg-imp small { color: var(--muted); font-size: 13px; }
+.pd-pt { font-size: 13px; font-weight: 800; color: inherit; opacity: .8; margin-left: 4px; }

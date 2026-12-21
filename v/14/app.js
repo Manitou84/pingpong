@@ -327,7 +327,15 @@ const fn = (m, singolo, dop) => m.doppio ? dop : singolo;   // nome della funzio
 /* ---------- peso di una partita: al meglio dei 3 set vale una volta e mezza una da 1 set ----------
    (2 o 3 set giocati = partita da 3 set; 1 set, o «solo chi ha vinto» = partita da 1 set)
    classifica: 30 punti in palio da 3 set, 20 da 1 set — esperienza: 10/30 da 3 set, 7/20 da 1 set; in doppio la metà */
-const PREMIO_TORNEO = 20;   // punti in classifica a chi vince un torneo
+const PREMIO_TORNEO = 20, PREMIO_SECONDO = 10, PREMIO_TERZO = 5;   // punti in classifica per il podio di un torneo concluso
+// podio di un torneo finito: girone = primi tre della classifica; eliminazione = finale e semifinalisti sconfitti (terzi a pari merito)
+function podioTorneo(t, st) {
+  const c = st.champion; if (!c) return null;
+  if (t.kind === "girone") { const r = st.rows; return { oro: [c], arg: r[1] ? [r[1].id] : [], bro: r[2] ? [r[2].id] : [] }; }
+  const R = st.rounds, fin = R[R.length - 1][0], L = fin.a === c ? fin.b : fin.a;
+  const bro = R.length > 1 ? R[R.length - 2].filter(m => m.a && m.b && m.win).map(m => m.win === m.a ? m.b : m.a).filter(x => x !== c && x !== L) : [];
+  return { oro: [c], arg: L ? [L] : [], bro };
+}
 const peso = m => (m.sets || []).length >= 2 ? 3 : 2;
 const kElo = m => 10 * peso(m);
 
@@ -361,7 +369,8 @@ function computeStats(anno) {
   // premio torneo: chi vince una giostra conclusa prende punti in classifica, subito dopo l'ultima partita del torneo
   const premioT = {};
   D.tournaments.filter(t => t.status === "concluso").forEach(t => { const st = tourState(t), ult = conf.filter(m => m.tournament_id === t.id).pop();
-    if (st.champion && ult) premioT[ult.id] = (premioT[ult.id] || []).concat([st.champion]); });
+    const pd = podioTorneo(t, st); if (!pd || !ult) return;
+    premioT[ult.id] = (premioT[ult.id] || []).concat(pd.oro.map(id => [id, PREMIO_TORNEO]), pd.arg.map(id => [id, PREMIO_SECONDO]), pd.bro.map(id => [id, PREMIO_TERZO])); });
   conf.forEach(m => {
     const A = P[m.p1], B = P[m.p2]; if (!A || !B) return;
     const aw = m.winner === m.p1, W = aw ? A : B, L = aw ? B : A;
@@ -373,7 +382,7 @@ function computeStats(anno) {
     [W, L].forEach(p => { p.form.push(p === W ? "W" : "L"); });
     W.cur = W.cur > 0 ? W.cur + 1 : 1; L.cur = L.cur < 0 ? L.cur - 1 : -1; W.best = Math.max(W.best, W.cur);
     if (W.cur === 5 || W.cur === 10) { const b = W.cur === 5 ? 2 : 5; W.elo += b; W.delta += b; W.bonus = (W.bonus || 0) + b; }   // bonus in classifica: 5 e 10 vittorie di fila in singolo
-    (premioT[m.id] || []).forEach(c => { const X = P[c]; if (!X) return; X.elo += PREMIO_TORNEO; X.delta = (X === A || X === B ? X.delta : 0) + PREMIO_TORNEO; X.premioT = (X.premioT || 0) + PREMIO_TORNEO; });
+    (premioT[m.id] || []).forEach(([c, b]) => { const X = P[c]; if (!X) return; X.elo += b; X.delta = (X === A || X === B ? X.delta : 0) + b; X.premioT = (X.premioT || 0) + b; });
     A.hist.push(A.elo); B.hist.push(B.elo);
     if (nSet >= 3) { const a = m.sets.filter(([x, y]) => x > y).length, b = nSet - a; if (Math.abs(a - b) === 1) { W.dec[0]++; W.dec[1]++; L.dec[1]++; } }
     const h = (p, o) => p.h2h[o.id] = p.h2h[o.id] || [0, 0]; h(W, L)[0]++; h(L, W)[1]++;
@@ -563,7 +572,7 @@ function regolamento() {
       <ul><li>Batti uno <b>più forte</b> di te: prendi più della metà dei punti in palio, tanto di più quanto più è forte. Batti uno <b>più debole</b>: ne prendi meno.</li>
       <li>Perdi contro uno più forte: perdi poco. Perdi contro uno più debole: perdi tanto.</li>
       <li>Le partite dei tornei contano in classifica come le altre.</li>
-      <li><b>Premio torneo</b>: chi vince una giostra prende <b>+${PREMIO_TORNEO}</b>.</li>
+      <li><b>Premio torneo</b>: podio di una giostra 🥇 <b>+${PREMIO_TORNEO}</b>, 🥈 <b>+${PREMIO_SECONDO}</b>, 🥉 <b>+${PREMIO_TERZO}</b>.</li>
       <li><b>Bonus serie</b> (solo singolo): <b>+2</b> alla 5ª vittoria di fila, <b>+5</b> alla 10ª.</li>
       <li>A pari punti passa avanti chi ha più vittorie meno sconfitte.</li></ul>`)
     + C("👥 4. Classifica del doppio", `<ul><li>È una classifica a parte: anche qui si parte da <b>1000</b> e si riparte ogni anno.</li>
@@ -573,7 +582,8 @@ function regolamento() {
       <li><b>Girone all'italiana</b>: tutti contro tutti. Ordine: vittorie, poi differenza set, poi differenza punti.</li>
       <li><b>Eliminazione diretta</b>: tabellone fatto all'avvio in base alla classifica, i più forti si incontrano il più tardi possibile.</li>
       <li>Una partita è finita quando qualcuno ha vinto i set necessari, con ogni set completo. Il torneo si chiude solo quando sono finite <b>tutte</b> le partite.</li>
-      <li>Il vincitore prende <b>+${PREMIO_TORNEO} punti in classifica</b>, quando il torneo viene concluso, e conquista l'impresa ⚜️ <b>Vincitore di torneo</b>.</li></ul>`)
+      <li>Quando il torneo viene concluso, il podio prende punti in classifica: 🥇 <b>+${PREMIO_TORNEO}</b>, 🥈 <b>+${PREMIO_SECONDO}</b>, 🥉 <b>+${PREMIO_TERZO}</b> (nell'eliminazione diretta i due semifinalisti sconfitti sono terzi a pari merito: +${PREMIO_TERZO} a testa).</li>
+      <li>Il vincitore conquista anche l'impresa ⚜️ <b>Vincitore di torneo</b>.</li></ul>`)
     + C("✨ 6. Esperienza e livelli", `<p>L'esperienza fa salire di livello e <b>non si azzera mai</b>: contano tutte le partite di sempre.</p>
       ${tab(["", "Vinta", "Persa"], [["Singolo · 3 set", `<b>${xpS(1, 3)}</b>`, xpS(0, 3)], ["Singolo · 1 set", xpS(1, 2), xpS(0, 2)], ["Doppio · 3 set", xpD(1, 3), xpD(0, 3)], ["Doppio · 1 set", xpD(1, 2), xpD(0, 2)]])}
       <h4 class="dsub">Esperienza extra</h4><ul>
@@ -711,26 +721,26 @@ function podioClassifica(R) {
 function festaTorneo(t, st) {
   const D = S.data, P = D.players, c = st.champion, nm = id => esc(D.name(id)), tn = `«${esc(t.name)}»`;
   const pp = id => P[id] || { name: D.name(id), color: "#888" }, mv = mossaDi(c);
-  let oro = [c], arg = [], bro = [], cr = "";
+  const { oro, arg, bro } = podioTorneo(t, st); let cr = "";
   if (t.kind === "girone") {
-    const r = st.rows; arg = r[1] ? [r[1].id] : []; bro = r[2] ? [r[2].id] : [];
+    const r = st.rows;
     const w = r[0].w, g = r[0].g;
     cr = w === g ? `${nm(c)} attraversa il girone di ${tn} senza perdere un duello: ${w} vittorie su ${g}. Nessuno ha saputo fermarlo.`
       : `${nm(c)} domina il girone di ${tn} con ${w} vittorie su ${g} duelli e si prende il trofeo.`;
   } else {
-    const R = st.rounds, fin = R[R.length - 1][0], L = fin.a === c ? fin.b : fin.a; arg = L ? [L] : [];
-    if (R.length > 1) bro = R[R.length - 2].filter(m => m.a && m.b && m.win).map(m => m.win === m.a ? m.b : m.a).filter(x => x !== c && x !== L);
+    const R = st.rounds, fin = R[R.length - 1][0], L = arg[0];
     const m = fin.match, sw = m ? m.sets.filter(([x, y]) => (x > y) === (m.winner === m.p1)).length : 0, ris = m ? `${sw}-${m.sets.length - sw}` : "";
     const frasi = [`Nella finale di ${tn}, ${nm(c)} batte ${nm(L)} ${ris}: il suo nome è inciso sullo scudo della gilda.`,
       `Ultimo duello, ultima lancia: ${nm(c)} disarciona ${nm(L)} ${ris} e alza il trofeo di ${tn}.`,
       `${nm(c)} conquista ${tn} piegando ${nm(L)} ${ris} in finale. I bardi ne canteranno a lungo.`];
     cr = frasi[sfottoOk(L) ? hashN(t.id, frasi.length) : 0];
   }
+  const fatto = t.status === "concluso", pti = { 1: PREMIO_TORNEO, 2: PREMIO_SECONDO, 3: PREMIO_TERZO };
   const col = (ids, pos, ico) => `<div class="pd pd${pos}"><div class="pd-av">${ids.map(id => av(pp(id), pos === 1 ? 52 : 40)).join("")}</div>
-    <div class="pd-n">${ids.map(nm).join("<br>") || "—"}</div><div class="pd-b">${ico}</div></div>`;
+    <div class="pd-n">${ids.map(nm).join("<br>") || "—"}</div><div class="pd-b">${ico}${fatto && ids.length ? `<small class="pd-pt">+${pti[pos]}</small>` : ""}</div></div>`;
   return `<div class="card campione-t"><div class="ct-tit">🏆 Campione della giostra</div><div class="ct-av">${av(pp(c), 88)}</div>
       <div class="ct-nome">${nm(c)}${c === uid() ? " (tu)" : ""}</div>${mv ? `<div class="ct-mossa">Vince con ✦ ${esc(mv.n)}</div>` : ""}
-      ${t.status === "concluso" ? `<div class="ct-mossa">⚜️ +${PREMIO_TORNEO} punti in classifica</div>` : ""}
+      ${fatto ? `<div class="ct-mossa">⚜️ +${PREMIO_TORNEO} punti in classifica</div>` : ""}
       <p class="ct-cron">📜 ${cr}</p></div>
     <div class="card"><h3>Podio</h3><div class="podio-t${bro.length ? "" : " due"}">${col(arg, 2, "🥈")}${col(oro, 1, "🥇")}${bro.length ? col(bro, 3, "🥉") : ""}</div></div>`;
 }
@@ -887,7 +897,7 @@ const NOVITA = [
   [14, "👀 Tornei: chi non gioca li segue da osservatore; segnano e chiudono solo i giocatori"],
   [14, "✅ Tornei: controlli sui set e il torneo si chiude solo a partite finite"],
   [14, "🎯 Set a 21 punti (o a 11, se preferite): si sceglie per ogni partita e per ogni torneo"],
-  [14, "⚜️ Chi vince un torneo prende 20 punti in classifica"],
+  [14, "⚜️ Il podio dei tornei prende punti in classifica: +20 al primo, +10 al secondo, +5 al terzo"],
   [14, "📜 Nuovo in Gilda: il Regolamento completo di punti, classifiche, esperienza e imprese"],
 ];
 function novitaScelte() {

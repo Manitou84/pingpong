@@ -26,3 +26,4 @@ Gli amici l'hanno ricevuta. Per un errore, le modifiche fatte dopo il rilascio (
 13. Punti e set: l'app ricorda l'ultima scelta (21/11 punti, 1/3 set) e la propone sia nella partita libera sia nella creazione del torneo.
 14. Gilda › Regolamento: pagina con il regolamento completo (set e vantaggi, conferme, classifica singolo e doppio, tornei, esperienza e livelli, bonus serie e taglie, imprese e mosse speciali, segni e premi scherzosi).
 15. Premio torneo: chi vince un torneo concluso prende +20 punti in classifica (stagione dell'ultima partita del torneo), indicati nella scheda del campione e nel Regolamento.
+16. Premio torneo esteso al podio: +20 al primo, +10 al secondo, +5 al terzo (nell'eliminazione diretta +5 a ciascun semifinalista sconfitto); punti mostrati sul podio e nel Regolamento.
