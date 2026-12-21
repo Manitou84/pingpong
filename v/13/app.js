@@ -584,7 +584,10 @@ function viewDash(top) {
   if (sfottoOk(me) && p.elo < 900 && p.w + p.l) marchi.push("🥣 Mendicante di punti");
   const forma = mie.slice(-10).map(m => vincitori(m).includes(me) ? "W" : "L");
   const nm = mv ? esc(mv.n) : "";
-  let h = top(`Il Blasone di ${p.name}`, `${g.name} · stagione ${D.anno}`) +
+  // solo per lo sviluppatore, nella versione in sviluppo: a colpo d'occhio se c'è una versione da rilasciare
+  const dv = S.dev || {}, daRil = VERSIONE > (dv.rilasciata || 0);
+  const pill = dv.sviluppatore && (window.PP_BASE || "./") === "./" ? `<button class="dev-pill ${daRil ? "da" : "ok"}" data-devpill>${daRil ? `🛠️ v${VERSIONE} da rilasciare` : `✓ v${VERSIONE} rilasciata`}</button>` : "";
+  let h = top(`Il Blasone di ${p.name}`, `${g.name} · stagione ${D.anno}`).replace('<div class="top">', '<div class="top">' + pill) +
     `<div class="card vetrina"><div class="vt-av">${av(p, 116)}</div>
       ${nm ? `<div class="vt-mossa">✦ ${nm} ✦</div>` : ""}
       <div class="vt-nome">${esc(p.name)} ${(PS.icone[me] || []).join("")}</div>
@@ -1374,6 +1377,7 @@ function bind() {
   $$("[data-arch]").forEach(r => r.onclick = () => { S.sub = r.dataset.arch ? "arch:" + r.dataset.arch : "arch"; draw(); scrollTo(0, 0); });
   $$("[data-p]").forEach(r => r.onclick = () => { S.daDash = S.tab === "dash"; if (S.daDash) S.tab = "classifica"; S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
   $$("#c-sez button").forEach(b => b.onclick = () => { const d = b.dataset.s === "diario"; S.tab = d ? "partite" : b.dataset.s; S.sub = d ? "diario" : null; S.ritorno = null; S.daDash = false; draw(); scrollTo(0, 0); });
+  $$("[data-devpill]").forEach(b => b.onclick = () => { S.tab = "gruppo"; S.sub = "dev"; draw(); scrollTo(0, 0); });
   $$("[data-vai]").forEach(b => b.onclick = () => { S.tab = b.dataset.vai; S.sub = null; S.daDash = false; draw(); scrollTo(0, 0); });
   $$("#c-vista button").forEach(b => b.onclick = () => { S.vista = b.dataset.v; draw(); });
   if ($("#go-conf")) $("#go-conf").onclick = () => { S.tab = "partite"; draw(); };

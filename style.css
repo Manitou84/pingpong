@@ -416,3 +416,11 @@ html[data-luce="chiaro"] body::before { opacity: .06; filter: invert(.6); }
 .vetrina .vt-leg p { margin: 0; font-size: 15px; line-height: 1.5; font-style: italic; color: var(--text); }
 .vetrina .vt-lv { font-size: 14px; color: var(--text2); margin-bottom: 8px; } .vetrina .vt-lv .lv { margin: 0 2px 0 0; }
 html[data-luce="chiaro"] .vetrina .vt-mossa { color: #9A6A00; text-shadow: none; } html[data-luce="chiaro"] .vetrina .vt-leg span { color: #9A6A00; }
+
+/* pillola dello sviluppatore nel Blasone (in alto a destra) */
+.top { position: sticky; } .dev-pill { position: absolute; right: 14px; top: calc(env(safe-area-inset-top) + 14px); border: 0; border-radius: 999px; padding: 5px 10px;
+  font: 700 12px/1.2 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; z-index: 2; }
+.dev-pill.da { background: color-mix(in srgb, #FF9F1C 22%, var(--card)); color: #FFB347; box-shadow: inset 0 0 0 1px color-mix(in srgb, #FF9F1C 55%, transparent), 0 0 14px -4px #FF9F1C; }
+.dev-pill.ok { background: color-mix(in srgb, var(--win) 14%, var(--card)); color: var(--win); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--win) 40%, transparent); }
+html[data-luce="chiaro"] .dev-pill.da { color: #B35C00; }
+.top:has(.dev-pill) small { display: block; padding-right: 168px; }
