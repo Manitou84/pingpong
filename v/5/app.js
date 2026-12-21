@@ -318,10 +318,10 @@ const tutte = D => D.matches.concat(D.doppi).sort((x, y) => x.played_on < y.play
 const fn = (m, singolo, dop) => m.doppio ? dop : singolo;   // nome della funzione del database giusta
 
 /* ---------- statistiche: Elo (1200 di partenza), percentuali, testa a testa ---------- */
-/* ---------- peso di una partita: al meglio dei 3 set vale il triplo di una da 1 set ----------
+/* ---------- peso di una partita: al meglio dei 3 set vale una volta e mezza una da 1 set ----------
    (2 o 3 set giocati = partita da 3 set; 1 set, o «solo chi ha vinto» = partita da 1 set)
-   classifica: 30 punti in palio da 3 set, 10 da 1 set — esperienza: 10/30 da 3 set, un terzo da 1 set; in doppio la metà */
-const peso = m => (m.sets || []).length >= 2 ? 3 : 1;
+   classifica: 30 punti in palio da 3 set, 20 da 1 set — esperienza: 10/30 da 3 set, 7/20 da 1 set; in doppio la metà */
+const peso = m => (m.sets || []).length >= 2 ? 3 : 2;
 const kElo = m => 10 * peso(m);
 
 /* ---------- stagioni: le classifiche valgono per l'anno solare (si azzerano il 31/12), i livelli no ---------- */
@@ -521,7 +521,7 @@ function draw() {
       <div class="card"><div class="row tap" data-arch="" style="border:0;padding:2px 0"><span class="pos">📜</span><span class="n"><b>Archivio delle stagioni</b><em>${passate.length ? `Classifiche finali: ${passate.join(", ")}` : `La stagione ${D.anno} si chiude il 31 dicembre`}</em></span><b class="chev">›</b></div></div>
       ${D.daFare ? `<button class="btn pri wide" id="go-conf">${D.daFare === 1 ? (D.toFix.length ? "1 correzione da confermare" : "1 partita da confermare") : D.daFare + " cose da confermare"}</button>` : ""}
       <div class="card"><h3>Ultime partite</h3>${matchList(D.tutte.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
-      <p class="hint" style="text-align:center">Ogni anno la classifica riparte da capo: il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te. Una partita al meglio dei 3 set vale il triplo di una da 1 set, sia per la classifica sia per l'esperienza. Il livello sale con l'esperienza: in una partita da 3 set 10 punti se la giochi, 30 se la vinci; in doppio vale la metà.</p>`;
+      <p class="hint" style="text-align:center">Ogni anno la classifica riparte da capo: il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te. Una partita al meglio dei 3 set vale una volta e mezza una da 1 set, sia per la classifica sia per l'esperienza. Il livello sale con l'esperienza: in una partita da 3 set 10 punti se la giochi, 30 se la vinci; in doppio vale la metà.</p>`;
   } else if (S.tab === "partite" && S.sub) {   // dettaglio di una partita, oppure la sua correzione
     const edit = S.sub.startsWith("edit:"), m = D.tutte.find(x => x.id === (edit ? S.sub.slice(5) : S.sub));
     if (!m) { S.sub = null; return draw(); }
