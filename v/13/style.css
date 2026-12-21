@@ -24,7 +24,8 @@ main { padding: calc(env(safe-area-inset-top) + 14px) 0 calc(var(--tb-h) + 20px)
 .form { display: flex; gap: 5px; } .W, .L { padding: 3px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 800; } .W { background: var(--wBg); } .L { background: var(--lBg); }
 .match { padding: 10px 0; border-top: 1px solid var(--line); } .match:first-child { border-top: 0; }
 .match .l1 { display: flex; justify-content: space-between; gap: 10px; } .match .l2 { display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
-.match .w { color: var(--accInk); font-weight: 750; }
+.match .w, .lotto .w { color: color-mix(in srgb, var(--oro, #F5C542) 75%, var(--text)); font-weight: 800; } .match .p, .lotto .p { color: var(--text2); }
+.match .ris, .lotto .ris { color: var(--muted); font-weight: 600; margin: 0 2px; }
 .badge { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--acc) 18%, var(--card)); color: var(--accInk); }
 .btn { display: inline-block; border: 0; border-radius: 12px; padding: 10px 14px; font: inherit; font-weight: 650; background: var(--card2); color: var(--text); cursor: pointer; }
 .btn.pri { background: var(--acc); color: var(--accText); } .btn.ok { background: var(--wBg); } .btn.no { background: var(--card3); } .btn.danger { background: transparent; color: var(--lose); }
@@ -395,3 +396,8 @@ html[data-luce="chiaro"] body::before { opacity: .06; filter: invert(.6); }
 .vinte .vr:first-of-type { border-top: 0; } .vinte .vr span { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .vinte .step { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; } .vinte .step b { width: 40px; text-align: center; font-size: 22px; font-weight: 900; }
 .vinte .step button { width: 42px; height: 42px; border-radius: 12px; border: 0; background: var(--card2); color: var(--text); font-size: 22px; font-weight: 700; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+
+/* blocco di partite senza punteggio */
+.lotto { padding: 10px 12px; margin: 8px 0; border-radius: 14px; background: var(--card2); box-shadow: inset 0 0 0 1px var(--line); }
+.lotto .lt-h { font-size: 12.5px; color: var(--muted); font-weight: 600; } .lotto .lt-s { font-size: 17px; margin: 4px 0 6px; }
+.lotto .lt-b { padding: 8px 0 2px; border-top: 1px solid var(--line); } .lotto .lt-b > span { display: block; font-size: 14.5px; margin-bottom: 6px; }

@@ -1056,10 +1056,10 @@ function disegna() {
       ${!puoCorr && !puoDel ? `<p class="hint" style="text-align:center">La possono correggere solo i giocatori che l'hanno giocata.</p>` : ""}`;
   } else if (S.tab === "partite") {
     const mine = D.toConfirm, pend = D.tutte.filter(m => m.status === "pending" && !mine.includes(m) && !D.daApprovare.includes(m)), conf = D.tutte.filter(m => m.status === "confirmed").reverse();
-    h = top("Cronache", g.name) + sezCron() + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.length >= 2 ? `<button class="btn ok wide" id="conf-tutte" style="margin:0 0 10px;width:100%">✅ Confermo tutte (${mine.length})</button>` : ""}${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
+    h = top("Cronache", g.name) + sezCron() + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.length >= 2 ? `<button class="btn ok wide" id="conf-tutte" style="margin:0 0 10px;width:100%">✅ Confermo tutte (${mine.length})</button>` : ""}${raggruppa(mine).map(m => m.lotto ? lottoBox(m, true) : matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
       ${D.toFix.map(m => matchRow(m, propostaBox(m, true))).join("")}</div>` : "") +
       (D.daApprovare.length ? `<div class="card"><h3>🔎 Da approvare</h3><p class="hint" style="margin-top:0">Partite con data di più di 7 giorni fa: contano solo con il tuo ok.</p>${D.daApprovare.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-apv="${m.id}">Approva</button><button class="btn no sm" data-apn="${m.id}">Rifiuta</button></div>`, true)).join("")}</div>` : "") +
-      (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, "", true)).join("")}</div>` : "") +
+      (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${raggruppa(pend).map(m => m.lotto ? lottoBox(m, false) : matchRow(m, "", true)).join("")}</div>` : "") +
       `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, "", true)).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>` +
       (D.tutte.some(m => m.status === "annullata") ? `<div class="card annullate"><h3>🚫 Annullate</h3>${D.tutte.filter(m => m.status === "annullata").reverse().map(m => matchRow(m, `<p class="hint" style="margin:4px 0 0">Motivo: ${esc(m.annullata_motivo || "")}</p>`, true)).join("")}</div>` : "") +
       `<p class="hint" style="text-align:center">Tocca una partita per correggerla: la correzione vale quando l'hanno confermata tutti i giocatori.</p>`;
@@ -1243,6 +1243,30 @@ function disegna() {
   $("#app").innerHTML = h;
   bind();
 }
+/* partite «solo chi ha vinto» inserite insieme (stessa persona, stessi giocatori, stesso giorno, a pochi minuti l'una dall'altra) = un blocco */
+function raggruppa(ms) {
+  const chiave = m => [m.created_by, m.doppio ? "d" : "s", m.doppio ? [[m.p1, m.a2].sort().join("+"), [m.p2, m.b2].sort().join("+")].sort().join("|") : [m.p1, m.p2].sort().join("|"), m.played_on].join("#");
+  const out = [], aperti = {};
+  ms.forEach(m => {
+    if (m.sets.length || m.tournament_id) return out.push(m);
+    const k = chiave(m), g = aperti[k], t = new Date(m.created_at).getTime();
+    if (g && Math.abs(t - g.t) < 15 * 60000) { g.ms.push(m); g.t = t; } else { const n = { lotto: true, ms: [m], t }; aperti[k] = n; out.push(n); }
+  });
+  return out.map(x => x.lotto && x.ms.length === 1 ? x.ms[0] : x);
+}
+// un blocco: in cima il risultato complessivo, sotto le vittorie di ognuno (da confermare o contestare separatamente)
+function lottoBox(L, conBottoni) {
+  const D = S.data, m0 = L.ms[0], per = {};
+  L.ms.forEach(m => { const k = vincitori(m).join("+"); (per[k] = per[k] || { chi: vincitori(m), ms: [] }).ms.push(m); });
+  const lati = [[m0.p1, m0.doppio ? m0.a2 : null], [m0.p2, m0.doppio ? m0.b2 : null]].map(x => x.filter(Boolean));
+  const n = lato => (Object.values(per).find(b => b.chi.includes(lato[0])) || { ms: [] }).ms.length, n1 = n(lati[0]), n2 = n(lati[1]);
+  const nomi = ids => ids.map(id => esc(D.name(id))).join(" e ");
+  return `<div class="lotto"><div class="lt-h">📦 ${L.ms.length} partite senza punteggio · ${dlab(m0.played_on)}${m0.doppio ? " · doppio" : ""}</div>
+    <div class="lt-s"><span class="${n1 > n2 ? "w" : "p"}">${n1 > n2 ? "🏆 " : ""}${nomi(lati[0])}</span> <span class="ris">${n1}–${n2}</span> <span class="${n2 > n1 ? "w" : "p"}">${n2 > n1 ? "🏆 " : ""}${nomi(lati[1])}</span></div>
+    ${Object.values(per).map(b => `<div class="lt-b"><span>🏆 <b>${nomi(b.chi)}</b> ${b.chi.length > 1 ? "hanno" : "ha"} vinto <b>${b.ms.length}</b> ${b.ms.length === 1 ? "partita" : "partite"}</span>
+      ${conBottoni ? `<div class="btns"><button class="btn ok sm" data-lok="${b.ms.map(m => m.id).join(",")}">Confermo</button><button class="btn no sm" data-lko="${b.ms.map(m => m.id).join(",")}">Non è andata così</button></div>` : ""}</div>`).join("")}
+    ${conBottoni ? "" : `<div class="l2" style="margin-top:4px"><span>Inserite da ${esc(D.name(m0.created_by))}</span><span>da confermare</span></div>`}</div>`;
+}
 function matchRow(m, extra, tap) {
   const D = S.data, a = lato(m, 1), b = lato(m, 2), sa = m.sets.filter(([x, y]) => x > y).length, sb = m.sets.length - sa;
   const t = m.tournament_id && D.tournaments.find(x => x.id === m.tournament_id);
@@ -1251,7 +1275,7 @@ function matchRow(m, extra, tap) {
   const cr = S.data && m.status === "confirmed" ? cronaca(m) : "";
   const tg = S.data && S.data.serie && S.data.serie.inc[m.id];
   const l3 = vinc.length ? `<div class="l3">${m.doppio ? "Vincono" : "Vince"} con ${vinc.map(x => `✦ ${esc(x.n)}`).join(" + ")}${riv ? ` · <b>⚔️ rivalità</b>` : ""}${tg ? ` · <b>💰 taglia +${tg}</b>` : ""}</div>` : "";
-  return `<div class="match${tap ? " tap" : ""}"${tap ? ` data-mid="${m.id}"` : ""}><div class="l1"><span><span class="${m.winner === m.p1 ? "w" : ""}">${esc(a)}</span> ${m.sets.length ? `${sa}–${sb}` : "–"} <span class="${m.winner === m.p2 ? "w" : ""}">${esc(b)}</span></span><span style="color:var(--muted);font-size:13px">${m.sets.length ? m.sets.map(([x, y]) => `${x}-${y}`).join(" · ") : "senza punteggio"}</span></div>
+  return `<div class="match${tap ? " tap" : ""}"${tap ? ` data-mid="${m.id}"` : ""}><div class="l1"><span><span class="${m.winner === m.p1 ? "w" : "p"}">${m.winner === m.p1 ? "🏆 " : ""}${esc(a)}</span> <span class="ris">${m.sets.length ? `${sa}–${sb}` : "vs"}</span> <span class="${m.winner === m.p2 ? "w" : "p"}">${m.winner === m.p2 ? "🏆 " : ""}${esc(b)}</span></span><span style="color:var(--muted);font-size:13px">${m.sets.length ? m.sets.map(([x, y]) => `${x}-${y}`).join(" · ") : "senza punteggio"}</span></div>
     <div class="l2"><span>${dlab(m.played_on)}${m.doppio ? " · doppio" : ""}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "annullata" ? "annullata" : m.status === "pending" ? (m.serve_admin && !m.admin_ok && gioc(m).every(x => (m.conferme || []).includes(x)) ? "attende l'amministratore" : "da confermare") : m.proposta ? "correzione in attesa" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${l3}${cr ? `<div class="cron">${esc(cr)}</div>` : ""}${reazioniHtml(m, false)}${extra || ""}</div>`;
 }
 // riquadro della correzione proposta (con i pulsanti se tocca a me rispondere)
@@ -1334,6 +1358,12 @@ function bind() {
     try { for (const m of tutte) { await rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: true }); n++; } toast(`Confermate ${n} partite`); }
     catch (e) { toast((n ? `Confermate ${n} su ${tutte.length}. ` : "") + e.message); }
     await loadData(); draw(); };
+  const tutteLe = async (ids, ok) => { let n = 0; try { for (const id of ids) { const m = trova(id); await rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: id, ok }); n++; } }
+    catch (e) { toast((n ? `Fatte ${n} su ${ids.length}. ` : "") + e.message); await loadData(); draw(); return; }
+    toast(ok ? `Confermate ${n} partite` : `Rifiutate ${n} partite`); await loadData(); draw(); };
+  $$("[data-lok]").forEach(b => b.onclick = () => { b.disabled = true; tutteLe(b.dataset.lok.split(","), true); });
+  $$("[data-lko]").forEach(b => b.onclick = async () => { const ids = b.dataset.lko.split(",");
+    if (await domanda(`Rifiutare queste ${ids.length === 1 ? "partita" : ids.length + " partite"}? Spariscono: chi le ha inserite può rimetterle giuste.`, "Rifiuta")) tutteLe(ids, false); });
   $$("[data-ok]").forEach(b => b.onclick = () => { const m = trova(b.dataset.ok);
     act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: true }), ultimo(m.conferme, m) ? "Confermata: entra in classifica" : "Conferma registrata: " + manca(m)); });
   // «Non è andata così»: si apre la correzione del punteggio (il nuovo risultato lo confermano gli altri); rifiutarla del tutto resta possibile da lì
