@@ -265,8 +265,16 @@ main { position: relative; z-index: 1; }
 .card h3::after { content: ""; position: absolute; left: 0; bottom: 0; width: 120px; height: 8px;
   background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 8'><path d='M2 4 H96' stroke='%23DCE3EE' stroke-width='2'/><path d='M96 4 L104 1 L104 7 Z' fill='%23DCE3EE'/><path d='M18 0 V8' stroke='%23E9B949' stroke-width='3'/><circle cx='4' cy='4' r='3' fill='%23E9B949'/></svg>") left/contain no-repeat; }
 /* il primo in classifica: alone dorato e corona */
-.row.tap[data-p]:first-of-type { background: radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--oro) 16%, transparent), transparent 70%); border-radius: 14px; margin: 0 -8px; padding-left: 8px; padding-right: 8px; }
-.row.tap[data-p]:first-of-type .pos { color: var(--oro); font-size: 0; } .row.tap[data-p]:first-of-type .pos::before { content: "👑"; font-size: 18px; }
+/* i primi tre in classifica: oro (con corona), argento e bronzo */
+.row.r1, .row.r2, .row.r3 { --med: var(--oro); border-radius: 14px; margin: 2px -8px; padding-left: 8px; padding-right: 8px; border-top-color: transparent;
+  background: radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--med) 20%, transparent), transparent 72%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--med) 35%, transparent); }
+.row.r2 { --med: #C9D3DF; } .row.r3 { --med: #D08A4E; }
+.row.r1 + .row, .row.r2 + .row, .row.r3 + .row { border-top-color: transparent; }
+.row.r1 .pos, .row.r2 .pos, .row.r3 .pos { font-size: 0; width: 24px; } .row.r1 .pos::before { content: "👑"; font-size: 19px; }
+.row.r2 .pos::before { content: "🥈"; font-size: 18px; } .row.r3 .pos::before { content: "🥉"; font-size: 18px; }
+.row.r1 .av, .row.r2 .av, .row.r3 .av { box-shadow: 0 0 0 2px var(--med), 0 0 12px color-mix(in srgb, var(--med) 45%, transparent); }
+.row.r1 .pts, .row.r2 .pts, .row.r3 .pts { color: color-mix(in srgb, var(--med) 70%, var(--text)); }
 /* pulsanti principali: oro con un riflesso magico */
 .btn.pri { background: linear-gradient(115deg, var(--acc) 0%, color-mix(in srgb, var(--acc) 70%, #fff) 45%, var(--acc) 60%) !important; box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--acc) 70%, transparent), inset 0 0 0 1px rgba(255,255,255,.35); }
 /* barra: la voce attiva brilla di magia */
@@ -303,3 +311,32 @@ html[data-luce="chiaro"] body::before { opacity: .06; filter: invert(.6); }
 .avs small em b { color: var(--text); }
 .g-art span { font-size: 54px; } .g-art img { width: 88px; height: 88px; border-radius: 22px; }
 .g-dots i { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+
+/* torneo finito: campione e podio */
+.card.campione-t { text-align: center; padding: 18px 16px; background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--oro, #F5C542) 22%, var(--card)), var(--card) 70%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--oro, #F5C542) 60%, transparent), 0 0 28px color-mix(in srgb, var(--oro, #F5C542) 18%, transparent); }
+.campione-t .ct-tit { font-size: 12.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--oro, #F5C542); }
+.campione-t .ct-av { display: flex; justify-content: center; margin: 12px 0 8px; } .campione-t .ct-av .av { box-shadow: 0 0 0 3px var(--oro, #F5C542), 0 0 22px color-mix(in srgb, var(--oro, #F5C542) 55%, transparent); }
+.campione-t .ct-nome { font-size: 24px; font-weight: 900; } .campione-t .ct-mossa { font-size: 13.5px; color: var(--oro, #F5C542); font-weight: 700; margin-top: 2px; }
+.campione-t .ct-cron { margin: 12px 0 0; font-size: 14px; line-height: 1.45; color: var(--text2); font-style: italic; }
+.podio-t { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: 8px; margin-top: 6px; }
+.podio-t .pd { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.podio-t .pd-av { display: flex; justify-content: center; margin-bottom: 6px; } .podio-t .pd-av .av + .av { margin-left: -10px; }
+.podio-t .pd-n { font-size: 13px; font-weight: 700; line-height: 1.25; margin-bottom: 6px; overflow-wrap: anywhere; }
+.podio-t .pd-b { width: 100%; border-radius: 12px 12px 4px 4px; display: flex; align-items: flex-start; justify-content: center; padding-top: 8px; font-size: 22px;
+  background: linear-gradient(180deg, var(--card3), var(--card2)); box-shadow: inset 0 0 0 1px var(--line); }
+.podio-t .pd1 .pd-b { height: 86px; background: linear-gradient(180deg, color-mix(in srgb, var(--oro, #F5C542) 35%, var(--card3)), var(--card2)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--oro, #F5C542) 60%, transparent); }
+.podio-t .pd2 .pd-b { height: 62px; } .podio-t .pd3 .pd-b { height: 46px; }
+
+/* podio della classifica */
+.podio-c { padding: 14px 12px 12px; } .podio-c .podio-t { margin-top: 0; gap: 6px; }
+.podio-c .pd { cursor: pointer; } .podio-c .pd-ico { font-size: 20px; line-height: 1; margin-bottom: 4px; } .podio-c .pd1 .pd-ico { font-size: 26px; }
+.podio-c .pd-n { margin-bottom: 2px; font-size: 14px; } .podio-c .pd-l { min-height: 18px; margin-bottom: 6px; } .podio-c .pd-l .lv { margin: 0; font-size: 10.5px; }
+.podio-c .pd-b { flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; font-size: 13px; }
+.podio-c .pd-b b { font-size: 18px; font-weight: 900; } .podio-c .pd1 .pd-b b { font-size: 21px; color: color-mix(in srgb, var(--oro) 60%, var(--text)); }
+.podio-c .pd-b small { font-size: 11px; font-weight: 700; } .podio-c .pd-b em { font-style: normal; font-size: 11.5px; color: var(--muted); }
+.podio-c .pd1 .pd-b { height: 104px; } .podio-c .pd2 .pd-b { height: 82px; } .podio-c .pd3 .pd-b { height: 68px; }
+.podio-c .pd2 .pd-b { background: linear-gradient(180deg, color-mix(in srgb, #C9D3DF 28%, var(--card3)), var(--card2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #C9D3DF 45%, transparent); }
+.podio-c .pd3 .pd-b { background: linear-gradient(180deg, color-mix(in srgb, #D08A4E 28%, var(--card3)), var(--card2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #D08A4E 45%, transparent); }
+.podio-c .pd1 .av { box-shadow: 0 0 0 3px var(--oro), 0 0 18px color-mix(in srgb, var(--oro) 50%, transparent); }
+.podio-c .pd2 .av { box-shadow: 0 0 0 2px #C9D3DF; } .podio-c .pd3 .av { box-shadow: 0 0 0 2px #D08A4E; }

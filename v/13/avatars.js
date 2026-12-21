@@ -133,7 +133,12 @@
     `<rect x="30" y="16" width="5" height="40" rx="2" fill="#6B3A12" transform="rotate(25 32 36)"/>` +
     `<path d="M22 12c10-2 18 2 20 10-6 0-12 3-16 8-4-6-6-12-4-18z" fill="#D9E2EC" stroke="#52606D" stroke-width="1.5" transform="rotate(25 32 36)"/>` +
     `<text x="44" y="54" font-size="11" font-weight="900" fill="#FFF3B0" font-family="sans-serif">11-0</text>`)));
+  add("a35", "Stendardo del campione", k => svg(k, "#7B2CBF", "#10002B", oro(k,
+    `<rect x="17" y="10" width="3.5" height="46" rx="1.6" fill="#E0A82E"/><circle cx="18.7" cy="10" r="3" fill="#F5C542"/>` +
+    `<path d="M21 14h27l-5 9 5 9H21z" fill="#C1121F" stroke="#F5C542" stroke-width="1.8" stroke-linejoin="round"/>` +
+    `<path d="M29 18h10v4c0 4-2 6-5 6s-5-2-5-6z" fill="#F5C542"/><path d="M29 19.5h-2.5c0 3 1.2 4 2.8 4M39 19.5h2.5c0 3-1.2 4-2.8 4" fill="none" stroke="#F5C542" stroke-width="1.3"/>` +
+    `<rect x="32.8" y="27.5" width="2.4" height="2.5" fill="#F5C542"/><rect x="30.5" y="29.5" width="7" height="2" rx=".8" fill="#E0A82E"/>` + ball(k, 42, 47, 6))));
   // quali imprese sbloccano le mosse speciali
-  window.AVATAR_SPECIALI = { a27: "leggenda", a28: "v100", a29: "giganti", a30: "v200", a31: "taglia", a32: "rimonta", a33: "imbattuto", a34: "cappotto" };
+  window.AVATAR_SPECIALI = { a27: "leggenda", a28: "v100", a29: "giganti", a30: "v200", a31: "taglia", a32: "rimonta", a33: "imbattuto", a34: "cappotto", a35: "torneo" };
   window.AVATARS = A;
 })();
