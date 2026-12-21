@@ -6,7 +6,7 @@
 "use strict";
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
-const VERSIONE = 5;
+const VERSIONE = 6;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -448,7 +448,7 @@ function tabsBar() {
   $("#tabs").hidden = false;
   $("#tabs").innerHTML = [["classifica", "Classifica"], ["partite", "Storico"], ["nuova", "Nuova"], ["tornei", "Tornei"], ["gruppo", "Gruppo"]].map(([k, l]) =>
     `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="tl">${l}</span>${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
-  $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.profilo = false; draw(); scrollTo(0, 0); });
+  $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.profilo = false; S.scelta = null; S.pickD = null; draw(); scrollTo(0, 0); });
 }
 // avatar: il disegno scelto (avatars.js) oppure l'iniziale su un colore
 const av = (p, sz) => { const A = p && p.avatar && window.AVATARS && AVATARS[p.avatar], dim = sz ? `width:${sz}px;height:${sz}px;` : "";
@@ -466,9 +466,30 @@ function livello(id) {
 }
 const lvBadge = id => { const L = livello(id); return `<span class="lv t${L.n <= 3 ? 1 : L.n <= 6 ? 2 : 3}">Lv ${L.n}</span>`; };
 
+/* ---------- mosse (avatar): una per giocatore nel gruppo, obbligatoria ---------- */
+function gridAvatar() {
+  const D = S.data, mio = (D.members.find(m => m.user_id === uid()) || {}).avatar, presi = {};
+  D.members.forEach(m => { if (m.avatar && m.user_id !== uid() && m.status === "approved") presi[m.avatar] = m.display_name; });
+  return `<div class="avs">${Object.entries(window.AVATARS || {}).map(([k, a]) => `<button type="button" class="${mio === k ? "on" : ""}${presi[k] ? " preso" : ""}" ${presi[k] ? "disabled" : ""} data-avatar="${k}" aria-label="${esc(a.n)}"><i class="ic">${a.svg}</i><small>${esc(a.n)}${presi[k] ? `<em>di ${esc(presi[k])}</em>` : ""}</small></button>`).join("")}</div>`;
+}
+// riga di un giocatore da scegliere: immagine, nome, livello e mossa
+function rigaScelta(id, attr, on) {
+  const D = S.data, p = D.players[id] || {}, L = livello(id), mossa = p.avatar && window.AVATARS && AVATARS[p.avatar] ? AVATARS[p.avatar].n : "";
+  return `<div class="row tap scelta${on ? " on" : ""}" ${attr}>${av(p, 48)}<span class="n"><b>${esc(p.name || D.name(id))} ${lvBadge(id)}</b><em class="lvn">${L.ico} ${esc(L.nome)}</em>${mossa ? `<em>✦ ${esc(mossa)}</em>` : ""}</span>${on ? `<b class="chev" style="color:var(--accInk)">✓</b>` : `<b class="chev">›</b>`}</div>`;
+}
 function draw() {
   tabsBar();
   const D = S.data, P = D.players, g = D.group;
+  const mioM = D.members.find(m => m.user_id === uid());
+  if (mioM && mioM.status === "approved" && !mioM.avatar && window.AVATARS) {   // senza mossa non si entra: va scelta per prima cosa
+    $("#tabs").hidden = true;
+    $("#app").innerHTML = `<div class="top"><small>${esc(g.name)}</small><h1>Scegli la tua mossa</h1></div>
+      <p class="hint" style="margin:0 18px 6px">È la tua immagine nel gruppo e la vedono tutti. Ognuno ha la sua: quelle già prese da altri non si possono scegliere. Potrai cambiarla quando vuoi da Gruppo › Il tuo profilo.</p>
+      <div class="card">${gridAvatar()}</div>`;
+    $$("[data-avatar]").forEach(b => b.onclick = () => { if (b.disabled) return; act(() => rpc("pp_set_avatar", { a: b.dataset.avatar }), "Mossa scelta: benvenuto!"); });
+    return;
+  }
+  $("#tabs").hidden = false;
   const top = (t, small, back) => `<div class="top">${back ? `<button class="back" id="back">‹ ${esc(back)}</button>` : `<small>${esc(small || "")}</small>`}<h1>${esc(t)}</h1></div>`;
   let h = "";
   const daGruppo = S.tab === "gruppo" && String(S.sub || "").startsWith("g:");
@@ -543,8 +564,15 @@ function draw() {
       (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, "", true)).join("")}</div>` : "") +
       `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, "", true)).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>` +
       `<p class="hint" style="text-align:center">Tocca una partita per correggerla: la correzione vale quando l'hanno confermata tutti i giocatori.</p>`;
+  } else if (S.tab === "nuova" && !S.scelta) {   // prima si sceglie con chi si gioca
+    const altri = D.ranking.filter(p => p.id !== uid()), dop = S.doppio && D.ranking.length >= 4, pd = S.pickD;
+    const tipo = `<div class="seg" id="m-tipo" style="margin:0 14px 10px"><button data-tipo="s" class="${dop ? "" : "on"}">Singolo</button><button data-tipo="d" class="${dop ? "on" : ""}">Doppio</button></div>`;
+    if (!dop) h = top("Nuova partita", g.name) + tipo + `<p class="hint" style="margin:0 18px">Contro chi giochi?</p><div class="card">${altri.map(p => rigaScelta(p.id, `data-pick="${p.id}"`)).join("") || `<p class="empty">Serve almeno un altro giocatore nel gruppo.</p>`}</div>`;
+    else if (!pd || !pd.a2) h = top("Nuova partita", g.name) + tipo + `<p class="hint" style="margin:0 18px">Chi è il tuo compagno?</p><div class="card">${altri.map(p => rigaScelta(p.id, `data-comp="${p.id}"`)).join("")}</div>`;
+    else h = top("Nuova partita", g.name) + tipo + `<div class="card"><div class="kv"><span>Il tuo compagno</span><b>${esc(D.name(pd.a2))} <button class="btn sm" id="m-cambia-comp" style="margin-left:6px">Cambia</button></b></div></div>
+      <p class="hint" style="margin:0 18px">Scegli i due avversari (${(pd.avv || []).length}/2)</p><div class="card">${altri.filter(p => p.id !== pd.a2).map(p => rigaScelta(p.id, `data-avv="${p.id}"`, (pd.avv || []).includes(p.id))).join("")}</div>`;
   } else if (S.tab === "nuova") {
-    h = top("Nuova partita", g.name) + newMatchForm();
+    h = top("Nuova partita", g.name) + `<button class="btn wide" id="m-ricomincia" style="margin-top:0">‹ Cambia giocatori</button>` + newMatchForm();
   } else if (S.tab === "tornei" && S.sub === "new") {
     h = top("Nuovo torneo", "", "Tornei") + `<div class="card"><label class="f"><span>Nome</span><input id="t-n" maxlength="60" placeholder="es. Torneo di Natale"></label>
       <label class="f"><span>Formula</span><div class="seg" id="t-k"><button data-k="girone" class="on">Girone all'italiana</button><button data-k="eliminazione">Eliminazione diretta</button></div></label>
@@ -614,8 +642,7 @@ function draw() {
         ${D.isAdmin ? `<div class="row tap" data-gsub="inviti"><span class="n"><b>Inviti in attesa</b><em>${D.invites.length ? D.invites.length + (D.invites.length === 1 ? " invito" : " inviti") : "nessuno"}</em></span><b class="chev">›</b></div>` : ""}</div>
       <div class="card"><h3>Il tuo profilo</h3><div class="row" style="border:0;padding-top:0">${av(P[uid()], 56)}<span class="n"><b>${esc(me ? me.display_name : "")}</b><em>${me && me.avatar && window.AVATARS && AVATARS[me.avatar] ? `La tua mossa: <b style="display:inline;color:var(--accInk)">${esc(AVATARS[me.avatar].n)}</b>` : "Nessuna immagine scelta"}</em></span>
           <button class="btn sm" id="g-prof">${S.profilo ? "Fatto" : "Modifica"}</button></div>
-        ${S.profilo ? `<p class="hint" style="margin:2px 0 8px">Scegli l'immagine che vedono gli altri:</p><div class="avs">${Object.entries(window.AVATARS || {}).map(([k, a]) => `<button type="button" class="${me && me.avatar === k ? "on" : ""}" data-avatar="${k}" title="${esc(a.n)}" aria-label="${esc(a.n)}"><i class="ic">${a.svg}</i><small>${esc(a.n)}</small></button>`).join("")}
-          <button type="button" class="ini ${me && !me.avatar ? "on" : ""}" data-avatar="" aria-label="Iniziale"><i class="ic"><span style="background:${(P[uid()] || {}).color || "#555"}">${esc(initials(me ? me.display_name : "?"))}</span></i><small>Solo l'iniziale</small></button></div>
+        ${S.profilo ? `<p class="hint" style="margin:2px 0 8px">Scegli la tua mossa: è l'immagine che vedono gli altri. Ognuno ha la sua: quelle già prese non si possono scegliere.</p>${gridAvatar()}
         <label class="f" style="margin-top:12px"><span>Il tuo nome</span><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva il nome</button>` : ""}</div>
       <div class="card"><h3>Aspetto</h3><div class="temi">${TEMI.map(([k, n, c]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="background:radial-gradient(circle at 32% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 55%, color-mix(in srgb, ${c} 70%, #000))"></i>${n}</button>`).join("")}</div>
         <div class="seg" id="g-luce">${[["auto", "Automatico"], ["scuro", "Scuro"], ["chiaro", "Chiaro"]].map(([k, n]) => `<button type="button" data-lu="${k}" class="${leggiAspetto().m === k ? "on" : ""}">${n}</button>`).join("")}</div>
@@ -674,10 +701,11 @@ function newMatchForm(pre) {
   const bo = t ? t.best_of : Math.max(setMemo(), E ? E.sets.length : 0), soloV = E && !E.sets.length, sv = (i, j) => E && E.sets[i] ? E.sets[i][j] : "";
   const opt = sel => ppl.map(p => `<option value="${p.id}" ${p.id === sel ? "selected" : ""}>${esc(p.name)}${p.id === me ? " (tu)" : ""}</option>`).join("");
   const dop = E ? !!E.doppio : !pre && S.doppio && ppl.length >= 4, altri = ppl.filter(p => p.id !== me).map(p => p.id);
-  const a = pre ? pre.a : me, b = pre ? pre.b : altri[dop ? 1 : 0], a2 = pre ? pre.a2 : altri[0], b2 = pre ? pre.b2 : altri[2];
+  const Sc = !pre && S.scelta || {};
+  const a = pre ? pre.a : me, b = pre ? pre.b : Sc.b || altri[dop ? 1 : 0], a2 = pre ? pre.a2 : Sc.a2 || altri[0], b2 = pre ? pre.b2 : Sc.b2 || altri[2];
   if (ppl.length < 2) return `<div class="card"><p class="empty">Serve almeno un altro giocatore nel gruppo.</p></div>`;
   const chi = dop ? "tutti e quattro i giocatori" : "tutti e due i giocatori";
-  return `${!pre ? `<div class="seg" id="m-tipo" style="margin:0 14px 10px"><button data-tipo="s" class="${dop ? "" : "on"}">Singolo</button><button data-tipo="d" class="${dop ? "on" : ""}">Doppio</button></div>` : ""}
+  return `${!pre && !S.scelta ? `<div class="seg" id="m-tipo" style="margin:0 14px 10px"><button data-tipo="s" class="${dop ? "" : "on"}">Singolo</button><button data-tipo="d" class="${dop ? "on" : ""}">Doppio</button></div>` : ""}
     <div class="card">${t ? `<p class="hint" style="margin-top:0">Torneo: <b>${esc(t.name)}</b></p>` : ""}${!pre && S.doppio && ppl.length < 4 ? `<p class="hint" style="margin-top:0">Per il doppio servono almeno 4 giocatori nel gruppo.</p>` : ""}
     <div class="seg" id="m-mode" style="margin-bottom:10px"><button data-mm="set" class="${soloV ? "" : "on"}">Con i punteggi</button><button data-mm="win" class="${soloV ? "on" : ""}">Solo chi ha vinto</button></div>
     ${dop ? `<div class="sets cop"><span></span><b>Coppia 1</b><b>Coppia 2</b></div>
@@ -739,7 +767,13 @@ function bind() {
       $("#m-sets").innerHTML = setRows(n, (i, j) => old[i + (j ? "b" : "a")] || "");
     });
   }
-  $$("#m-tipo button").forEach(x => x.onclick = () => { S.doppio = x.dataset.tipo === "d"; draw(); });
+  $$("#m-tipo button").forEach(x => x.onclick = () => { S.doppio = x.dataset.tipo === "d"; S.pickD = null; draw(); });
+  $$("[data-pick]").forEach(r => r.onclick = () => { S.scelta = { b: r.dataset.pick }; draw(); scrollTo(0, 0); });
+  $$("[data-comp]").forEach(r => r.onclick = () => { S.pickD = { a2: r.dataset.comp, avv: [] }; draw(); scrollTo(0, 0); });
+  $$("[data-avv]").forEach(r => r.onclick = () => { const v = S.pickD.avv, id = r.dataset.avv; S.pickD.avv = v.includes(id) ? v.filter(x => x !== id) : v.concat(id).slice(-2);
+    if (S.pickD.avv.length === 2) { S.scelta = { a2: S.pickD.a2, b: S.pickD.avv[0], b2: S.pickD.avv[1] }; scrollTo(0, 0); } draw(); });
+  if ($("#m-cambia-comp")) $("#m-cambia-comp").onclick = () => { S.pickD = null; draw(); };
+  if ($("#m-ricomincia")) $("#m-ricomincia").onclick = () => { S.scelta = null; S.pickD = null; draw(); };
   if ($("#m-go")) $("#m-go").onclick = async () => {
     const a = $("#m-a").value, b = $("#m-b").value, sets = [], onlyWin = $("#m-mode .on").dataset.mm === "win";
     const dop = !!$("#m-a2"), a2 = dop ? $("#m-a2").value : null, b2 = dop ? $("#m-b2").value : null;
@@ -761,12 +795,12 @@ function bind() {
     }
     if (dop) {
       try { await rpc("pp_add_doppio", { g: g.id, a1: a, a2, b1: b, b2, s: sets, day: $("#m-d").value || todayIso(), win });
-        toast("Salvata: aspetta la conferma degli altri giocatori"); await loadData(); S.tab = "partite"; S.sub = null; draw(); }
+        toast("Salvata: aspetta la conferma degli altri giocatori"); await loadData(); S.tab = "partite"; S.sub = null; S.scelta = null; S.pickD = null; draw(); }
       catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
       return;
     }
     try { await rpc("pp_add_match", { g: g.id, a, b, s: sets, day: $("#m-d").value || todayIso(), tour: $("#m-go").dataset.tour || null, rkey: $("#m-go").dataset.key || null, win });
-      toast([a, b].includes(uid()) ? "Salvata: aspetta la conferma dell'avversario" : "Salvata: aspetta la conferma dei due giocatori"); await loadData(); S.tab = "partite"; S.sub = null; draw(); }
+      toast([a, b].includes(uid()) ? "Salvata: aspetta la conferma dell'avversario" : "Salvata: aspetta la conferma dei due giocatori"); await loadData(); S.tab = "partite"; S.sub = null; S.scelta = null; S.pickD = null; draw(); }
     catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
   };
   $$("[data-play]").forEach(r => r.onclick = () => { const [a, b, key] = r.dataset.play.split("|");
@@ -826,7 +860,7 @@ function bind() {
   $$("[data-tm]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-tema", b.dataset.tm); } catch (e) { } applicaAspetto(); draw(); });
   $$("[data-lu]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-luce", b.dataset.lu); } catch (e) { } applicaAspetto(); draw(); });
   if ($("#g-prof")) $("#g-prof").onclick = () => { S.profilo = !S.profilo; draw(); };
-  $$("[data-avatar]").forEach(b => b.onclick = () => act(() => rpc("pp_set_avatar", { a: b.dataset.avatar || null }), "Immagine salvata"));
+  $$("[data-avatar]").forEach(b => b.onclick = () => { if (b.disabled || !b.dataset.avatar) return; act(() => rpc("pp_set_avatar", { a: b.dataset.avatar }), "Mossa scelta"); });
   if ($("#g-me-s")) $("#g-me-s").onclick = () => act(() => rpc("pp_rename_me", { g: g.id, my_name: $("#g-me").value }), "Nome salvato");
   if ($("#g-save")) $("#g-save").onclick = () => act(() => rpc("pp_group_settings", { g: g.id, gname: $("#g-n").value, bo: null }), "Nome salvato");
   $$("[data-grp]").forEach(r => r.onclick = async () => { const x = S.groups.find(y => y.group_id === r.dataset.grp); if (!x || x.status !== "approved") return toast("Non sei ancora stato accettato");
