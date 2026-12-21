@@ -6,7 +6,7 @@
 "use strict";
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
-const VERSIONE = 13;
+const VERSIONE = 14;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
