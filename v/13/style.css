@@ -340,3 +340,29 @@ html[data-luce="chiaro"] body::before { opacity: .06; filter: invert(.6); }
 .podio-c .pd3 .pd-b { background: linear-gradient(180deg, color-mix(in srgb, #D08A4E 28%, var(--card3)), var(--card2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #D08A4E 45%, transparent); }
 .podio-c .pd1 .av { box-shadow: 0 0 0 3px var(--oro), 0 0 18px color-mix(in srgb, var(--oro) 50%, transparent); }
 .podio-c .pd2 .av { box-shadow: 0 0 0 2px #C9D3DF; } .podio-c .pd3 .av { box-shadow: 0 0 0 2px #D08A4E; }
+
+/* Blasone: bacheca personale */
+.dash-hero { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center;
+  background: radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--acc) 16%, var(--card)), var(--card) 65%); }
+.dash-hero .bar, .dash-hero .hint { grid-column: 1 / -1; } .dh-t { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dh-t b { font-size: 22px; font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; } .dh-t em { font-style: normal; font-size: 13.5px; color: var(--text2); }
+.dh-t em.dh-m { color: var(--oro, #F5C542); font-weight: 700; }
+.dtiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dt { background: var(--card2); border-radius: 14px; padding: 10px 6px; text-align: center; box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
+.dt b { display: block; font-size: 19px; font-weight: 900; line-height: 1.2; white-space: nowrap; } .dt b small { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-left: 1px; }
+.dt b small.up { color: var(--win); } .dt b small.dn { color: var(--lose); }
+.dt span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.25; }
+.dt.oro { box-shadow: inset 0 0 0 1.5px var(--oro); } .dt.oro b { color: color-mix(in srgb, var(--oro) 65%, var(--text)); }
+.dt.arg { box-shadow: inset 0 0 0 1.5px #C9D3DF; } .dt.bro { box-shadow: inset 0 0 0 1.5px #D08A4E; }
+.dsub { margin: 14px 0 8px; font-size: 13px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.spark { width: 100%; height: 80px; display: block; } .spark .line { fill: none; stroke: var(--acc); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.spark .area { fill: color-mix(in srgb, var(--acc) 16%, transparent); stroke: none; } .spark .base { stroke: var(--muted); stroke-dasharray: 4 4; stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .6; }
+.row.h2h { padding: 8px 0; } .row.h2h .n .bar { margin-top: 6px; } .row.h2h .pts { font-size: 15px; }
+.dimp { display: flex; flex-wrap: wrap; gap: 8px; } .dimp span { display: flex; flex-direction: column; align-items: center; width: calc((100% - 24px) / 4); font-size: 24px; text-align: center; }
+.dimp small { font-size: 9.5px; overflow-wrap: normal; word-break: keep-all; color: var(--text2); line-height: 1.2; margin-top: 3px; }
+.dsp { display: flex; flex-wrap: wrap; gap: 10px; } .dsp > span { display: flex; flex-direction: column; align-items: center; width: 74px; text-align: center; }
+.dsp small { font-size: 10.5px; color: var(--text2); line-height: 1.2; margin-top: 4px; }
+
+/* leggenda della mossa */
+.card.bio { background: linear-gradient(160deg, color-mix(in srgb, var(--oro, #F5C542) 10%, var(--card)), var(--card) 60%); }
+.card.bio p { margin: 0; font-size: 14.5px; line-height: 1.5; font-style: italic; color: var(--text2); }

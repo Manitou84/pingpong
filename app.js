@@ -19,7 +19,7 @@ const initials = n => (n || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).
 function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 2600); }
 
 /* ---------- stato ---------- */
-const S = { session: null, groups: [], g: null, data: null, tab: "classifica", sub: null };
+const S = { session: null, groups: [], g: null, data: null, tab: "dash", sub: null };
 try { S.session = JSON.parse(localStorage.getItem("pp-session") || "null"); } catch (e) { }
 // con Face ID «forte» la sessione si salva solo cifrata (vedi FID più sotto)
 const saveSession = () => { try { if (FID.forte()) { localStorage.removeItem("pp-session"); FID.sigilla(S.session).catch(() => { }); } else localStorage.setItem("pp-session", JSON.stringify(S.session)); } catch (e) { } };
@@ -349,7 +349,7 @@ function computeStats(anno) {
   D.tutte = tutte(D); D.serie = serie(D);
   Object.entries(D.serie.xpExtra).forEach(([id, n]) => xp(id, n));   // bonus esperienza: serie vincenti e taglie incassate
   D.members.filter(m => m.status === "approved").forEach((m, i) => P[m.user_id] = { id: m.user_id, name: m.display_name, color: COLORS[i % COLORS.length], role: m.role, avatar: m.avatar,
-    elo: 1000, delta: 0, w: 0, l: 0, dw: 0, dl: 0, ns: 0, sw: 0, sl: 0, pw: 0, pl: 0, form: [], best: 0, cur: 0, dec: [0, 0], h2h: {}, tw: 0, tf: 0 });
+    elo: 1000, delta: 0, hist: [], w: 0, l: 0, dw: 0, dl: 0, ns: 0, sw: 0, sl: 0, pw: 0, pl: 0, form: [], best: 0, cur: 0, dec: [0, 0], h2h: {}, tw: 0, tf: 0 });
   const name = id => (P[id] || D.members.find(m => m.user_id === id) || { display_name: "?" }).name || (D.members.find(m => m.user_id === id) || {}).display_name || "?";
   D.name = name;
   const conf = D.matches.filter(m => m.status === "confirmed" && annoDi(m.played_on) === anno);
@@ -364,6 +364,7 @@ function computeStats(anno) {
     [W, L].forEach(p => { p.form.push(p === W ? "W" : "L"); });
     W.cur = W.cur > 0 ? W.cur + 1 : 1; L.cur = L.cur < 0 ? L.cur - 1 : -1; W.best = Math.max(W.best, W.cur);
     if (W.cur === 5 || W.cur === 10) { const b = W.cur === 5 ? 2 : 5; W.elo += b; W.delta += b; W.bonus = (W.bonus || 0) + b; }   // bonus in classifica: 5 e 10 vittorie di fila in singolo
+    A.hist.push(A.elo); B.hist.push(B.elo);
     if (nSet >= 3) { const a = m.sets.filter(([x, y]) => x > y).length, b = nSet - a; if (Math.abs(a - b) === 1) { W.dec[0]++; W.dec[1]++; L.dec[1]++; } }
     const h = (p, o) => p.h2h[o.id] = p.h2h[o.id] || [0, 0]; h(W, L)[0]++; h(L, W)[1]++;
   });
@@ -450,15 +451,15 @@ function seedBracket(players) {
 }
 
 /* ---------- schermate ---------- */
-const ICONS = { classifica: '<path d="M8 21V10M16 21V4M4 21v-6M12 21v-8M20 21v-3"/>', partite: '<circle cx="12" cy="12" r="9"/><path d="M3.5 9h17M3.5 15h17"/>',
+const ICONS = { dash: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>', classifica: '<path d="M8 21V10M16 21V4M4 21v-6M12 21v-8M20 21v-3"/>', partite: '<circle cx="12" cy="12" r="9"/><path d="M3.5 9h17M3.5 15h17"/>',
   nuova: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', tornei: '<path d="M8 4h8v4a4 4 0 0 1-8 0zM6 5H4v1a3 3 0 0 0 3 3M18 5h2v1a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/>',
   gruppo: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-4-5.6"/>' };
 function tabsBar() {
   const D = S.data, n = { partite: D.daFare, tornei: D.invitiT.length };
   $("#tabs").hidden = false;
-  $("#tabs").innerHTML = [["classifica", "Gloria"], ["partite", "Cronache"], ["nuova", "Duello"], ["tornei", "Giostre"], ["gruppo", "Gilda"]].map(([k, l]) =>
-    `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="tl">${l}</span>${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
-  $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.profilo = false; S.scelta = null; S.pickD = null; S.idee = null; draw(); scrollTo(0, 0); });
+  $("#tabs").innerHTML = [["dash", "Blasone"], ["partite", "Cronache"], ["nuova", "Duello"], ["tornei", "Giostre"], ["gruppo", "Gilda"]].map(([k, l]) =>
+    `<button data-tab="${k}" class="${S.tab === k || (k === "partite" && S.tab === "classifica") ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="tl">${l}</span>${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
+  $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.daDash = false; S.ritorno = null; S.profilo = false; S.scelta = null; S.pickD = null; S.idee = null; draw(); scrollTo(0, 0); });
 }
 // avatar: il disegno scelto (avatars.js) oppure l'iniziale su un colore
 /* ---------- la mossa si potenzia con il livello: cornice bronzo (Lv 3-4), argento (5-6), oro (7-8), aura di fuoco (9) ---------- */
@@ -530,6 +531,102 @@ function serie(D) {
 }
 const segnoSerie = id => { const n = (S.data.serie.cur || {})[id] || 0; return SERIE.find(([k]) => n >= k) || null; };
 
+
+/* ---------- Blasone: la bacheca personale con tutte le statistiche ---------- */
+const sezCron = () => `<div class="seg" id="c-sez" style="margin:0 14px 10px"><button data-s="classifica" class="${S.tab === "classifica" ? "on" : ""}">🏆 Classifica</button><button data-s="partite" class="${S.tab === "partite" ? "on" : ""}">📜 Partite</button></div>`;
+// la leggenda della mossa scelta (per tutti, nel Blasone e nella scheda di ogni giocatore)
+const bioMossa = id => { const mv = mossaDi(id), b = mv && (window.AVATAR_BIO || {})[mv.k]; if (!b) return "";
+  return `<div class="card bio"><h3>📖 La leggenda di ✦ ${esc(mv.n)}</h3><p>${esc(b)}</p>${(window.AVATAR_SPECIALI || {})[mv.k] ? `<p class="hint" style="margin:6px 0 0">✨ Mossa speciale, sbloccata con un'impresa.</p>` : ""}</div>`; };
+const GIORNI = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
+function viewDash(top) {
+  const D = S.data, me = uid(), g = S.g;
+  // piazzamenti nelle stagioni passate (calcolati prima: ricalcolare la stagione cambia i dati)
+  const arch = stagioniPassate(D).map(a => { const r = stagione(a), i = r.ranking.findIndex(x => x.id === me); return i < 0 ? null : { a, pos: i + 1, tot: r.ranking.length, elo: r.ranking[i].elo }; }).filter(Boolean);
+  const P = D.players, p = P[me]; if (!p) return top("Il tuo Blasone", g.name) + `<div class="card"><p class="empty">Non fai ancora parte del gruppo.</p></div>`;
+  const L = livello(me), mv = mossaDi(me), Sr = D.serie, PS = premiSettimana(), im = Sr.imp[me] || {};
+  const mie = D.tutte.filter(m => m.status === "confirmed" && gioc(m).includes(me)), vinte = mie.filter(m => vincitori(m).includes(me)).length;
+  const pct0 = (a, b) => b ? Math.round(a * 100 / b) + "%" : "—", ord = n => n + "°";
+  // contatori di sempre
+  const c = { capD: 0, capP: 0, rim: 0, rimS: 0, tirV: 0, tirP: 0, disD: 0, disS: 0, pf: 0, ps: 0, sv: 0, sp: 0, s1: 0, s3: 0 }, contro = {}, comp = {}, gg = [0, 0, 0, 0, 0, 0, 0], mesi = {};
+  mie.forEach(m => { const w = vincitori(m).includes(me), sw = setW(m), f = forza(m), noi = w ? vincitori(m) : perdenti(m), loro = w ? perdenti(m) : vincitori(m);
+    if (cappotto(m)) w ? c.capD++ : c.capP++;
+    if (sw.length >= 2 && sw[0][0] < sw[0][1]) w ? c.rim++ : c.rimS++;
+    if (f === "tirata") w ? c.tirV++ : c.tirP++; if (f === "distruttiva") w ? c.disD++ : c.disS++;
+    sw.forEach(([a, b]) => { const io = w ? a : b, lui = w ? b : a; c.pf += io; c.ps += lui; io > lui ? c.sv++ : c.sp++; });
+    if (sw.length) peso(m) === 3 ? c.s3++ : c.s1++;
+    if (!m.doppio) loro.forEach(o => { const x = contro[o] = contro[o] || [0, 0]; w ? x[0]++ : x[1]++; });
+    else noi.filter(x => x !== me).forEach(o => { const x = comp[o] = comp[o] || [0, 0]; w ? x[0]++ : x[1]++; });
+    gg[new Date(m.played_on + "T12:00").getDay()]++;
+    const mk = String(m.played_on).slice(0, 7), mm = mesi[mk] = mesi[mk] || [0, 0]; w ? mm[0]++ : mm[1]++; });
+  const max = (o, f, min = 1) => { const e = Object.entries(o).filter(x => f(x[1]) >= min).sort((a, b) => f(b[1]) - f(a[1])); return e[0] || null; };
+  const nemesi = max(contro, x => x[1], 2), vittima = max(contro, x => x[0], 2), spesso = max(contro, x => x[0] + x[1]), socio = max(comp, x => x[0]);
+  const meseTop = max(mesi, x => x[0]), gTop = gg.indexOf(Math.max(...gg));
+  // tornei di sempre
+  let tW = 0, tF = 0; D.tournaments.filter(t => t.status !== "iscrizioni").forEach(t => { const st = tourState(t); if (st.champion === me) tW++; else if (st.finalists && st.finalists.includes(me)) tF++; });
+  const rk = D.ranking.filter(x => x.w + x.l), pos = rk.findIndex(x => x.id === me), dpos = D.doppioRank.findIndex(x => x.id === me), dp = D.doppioRank[dpos];
+  const tile = (v, l, cls = "") => `<div class="dt ${cls}"><b>${v}</b><span>${l}</span></div>`;
+  const kv = (l, v) => `<div class="kv"><span>${l}</span><b>${v}</b></div>`;
+  const chi = e => e ? esc(D.name(e[0])) : "—";
+  // grafico dei punti della stagione
+  const hs = [1000].concat(p.hist || []), lo = Math.min(...hs, 1000) - 5, hi = Math.max(...hs, 1000) + 5, W = 300, H = 80;
+  const xy = (v, i) => `${(i * W / Math.max(hs.length - 1, 1)).toFixed(1)},${(H - (v - lo) * H / (hi - lo)).toFixed(1)}`;
+  const graf = hs.length > 2 ? `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${H - (1000 - lo) * H / (hi - lo)}" y2="${H - (1000 - lo) * H / (hi - lo)}" class="base"/>
+      <polyline points="${hs.map(xy).join(" ")} ${W},${H} 0,${H}" class="area"/><polyline points="${hs.map(xy).join(" ")}" class="line"/></svg>
+      <div class="kv" style="margin-top:6px"><span>Minimo ${Math.min(...hs)} · massimo ${Math.max(...hs)}</span><b>${p.elo >= 1000 ? "+" : ""}${p.elo - 1000} dall'inizio</b></div>` : `<p class="empty">Il grafico compare dopo un paio di partite in singolo.</p>`;
+  // prossime imprese
+  const best = Sr.best[me] || 0, traguardi = [["prima", vinte, 1], ["v10", vinte, 10], ["v50", vinte, 50], ["v100", vinte, 100], ["v150", vinte, 150], ["v200", vinte, 200], ["fiamme", best, 3], ["inarr", best, 5], ["leggenda", best, 8]]
+    .filter(([k]) => !im[k]).map(([k, v, t]) => ({ k, v, t, perc: Math.min(100, Math.round(v * 100 / t)) })).sort((a, b) => b.perc - a.perc).slice(0, 3);
+  const impInfo = k => IMPRESE.find(x => x[0] === k), fatte = IMPRESE.filter(x => im[x[0]]);
+  const SP = window.AVATAR_SPECIALI || {}, sbl = Object.entries(SP).filter(([, k]) => im[k]).map(([a]) => a);
+  // premi e marchi in corso
+  const sg = segnoSerie(me), premi = PS.premi.filter(x => x.id === me), marchi = [];
+  if (sg) marchi.push(`${sg[1]} ${esc(sg[2])}`); if (Sr.campione === me) marchi.push("👑 Campione del mese"); if (sfottoOk(me) && pietrificato(me)) marchi.push("🗿 Pietrificato");
+  if (sfottoOk(me) && p.elo < 900 && p.w + p.l) marchi.push("🥣 Mendicante di punti");
+  const forma = mie.slice(-10).map(m => vincitori(m).includes(me) ? "W" : "L");
+  const nm = mv ? esc(mv.n) : "";
+  let h = top(`Il Blasone di ${p.name}`, `${g.name} · stagione ${D.anno}`) +
+    `<div class="card dash-hero"><div class="dh-av">${av(p, 76)}</div><div class="dh-t"><b>${esc(p.name)} ${(PS.icone[me] || []).join("")}</b>${nm ? `<em class="dh-m">✦ ${nm}</em>` : ""}
+      <em>${lvBadge(me)} ${L.ico} ${esc(L.nome)}</em></div>
+      <div class="bar" style="margin-top:12px"><i style="width:${L.perc}%"></i></div><p class="hint" style="margin:6px 0 0">${Math.round(L.xp)} punti esperienza${L.prossimo ? ` · mancano ${Math.ceil(L.manca)} per «${esc(L.prossimo)}»` : " · livello massimo"}</p></div>` +
+    bioMossa(me) + (D.daFare ? `<button class="btn pri wide" data-vai="partite">${D.daFare === 1 ? "1 cosa da confermare" : D.daFare + " cose da confermare"} ›</button>` : "");
+  if (!mie.length) return h + `<div class="card"><p class="empty">Ancora nessuna partita confermata. Il tuo blasone si riempie a ogni duello!</p><button class="btn pri wide" data-vai="nuova" style="margin:6px 0 0">⚔️ Sfida qualcuno</button></div>`;
+  h += `<div class="card"><h3>📅 Stagione ${D.anno}</h3><div class="dtiles">
+      ${tile(pos >= 0 ? ord(pos + 1) + `<small>/${rk.length}</small>` : "—", "in classifica", pos === 0 ? "oro" : pos === 1 ? "arg" : pos === 2 ? "bro" : "")}
+      ${tile(p.elo + (p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"}${Math.abs(p.delta)}</small>` : ""), "punti")}
+      ${tile(pct0(p.w, p.w + p.l), `vinte · ${p.w}V ${p.l}P`)}
+      ${tile(dp ? ord(dpos + 1) + `<small>/${D.doppioRank.length}</small>` : "—", dp ? `doppio · ${dp.elo}` : "in doppio")}
+      ${tile(p.ns ? pct0(p.sw, p.sw + p.sl) : "—", "set vinti")}${tile(p.ns ? pct0(p.pw, p.pw + p.pl) : "—", "punti vinti")}</div>
+      <h4 class="dsub">Andamento dei punti</h4>${graf}
+      <div class="kv" style="margin-top:8px"><span>Forma</span><span class="form">${forma.map(f => `<span class="${f}">${f === "W" ? "V" : "P"}</span>`).join("")}</span></div></div>`;
+  h += `<div class="card"><h3>🏰 Le tue gesta di sempre</h3><div class="dtiles">
+      ${tile(mie.length, "partite")}${tile(vinte, "vittorie")}${tile(pct0(vinte, mie.length), "vinte")}${tile(best || "—", "serie migliore")}${tile(c.sv + "–" + c.sp, "set vinti–persi")}${tile(c.pf + "–" + c.ps, "punti fatti–subiti")}</div>
+      ${kv("⚔️ Partite tirate", `${c.tirV} vinte · ${c.tirP} perse`)}${kv("💥 Partite distruttive", `${c.disD} date · ${c.disS} subite`)}
+      ${kv("🔨 Cappotti", `${c.capD} dati · ${c.capP} presi`)}${kv("🌋 Rimonte", `${c.rim} fatte · ${c.rimS} subite`)}
+      ${kv("🎯 Taglie incassate", Sr.taglie[me] || 0)}${kv("🏆 Trofei rivalità", (D.trofei || {})[me] || 0)}
+      ${kv("⚜️ Tornei", tW || tF ? [tW ? `${tW} vint${tW === 1 ? "o" : "i"}` : "", tF ? `${tF} final${tF === 1 ? "e" : "i"}` : ""].filter(Boolean).join(" · ") : "—")}
+      ${kv("✨ Esperienza bonus", "+" + Math.round(Sr.xpExtra[me] || 0))}</div>`;
+  h += `<div class="card"><h3>🗡️ Avversari e compagni</h3>
+      ${kv("😈 La tua nemesi", nemesi ? `${chi(nemesi)} · ti ha battuto ${nemesi[1][1]} volte` : "nessuna, per ora")}
+      ${kv("🍗 Vittima preferita", vittima ? `${chi(vittima)} · battuto ${vittima[1][0]} volte` : "nessuna, per ora")}
+      ${kv("🤝 Avversario più sfidato", spesso ? `${chi(spesso)} · ${spesso[1][0]}–${spesso[1][1]}` : "—")}
+      ${kv("🛡️ Compagno di doppio", socio ? `${chi(socio)} · ${socio[1][0]}V ${socio[1][1]}P` : "—")}
+      ${Object.keys(contro).length ? `<h4 class="dsub">Testa a testa in singolo</h4>${Object.entries(contro).sort((a, b) => (b[1][0] + b[1][1]) - (a[1][0] + a[1][1])).map(([o, [a, b]]) =>
+        `<div class="row tap h2h" data-p="${o}">${av(P[o] || { name: D.name(o), color: "#888" }, 32)}<span class="n"><b>${esc(D.name(o))}</b><div class="bar"><i style="width:${pct(a, a + b)}%"></i></div></span><span class="pts">${a}–${b}</span></div>`).join("")}` : ""}</div>`;
+  h += `<div class="card"><h3>🏅 Imprese <small style="color:var(--muted);font-weight:500">${fatte.length} di ${IMPRESE.length}</small></h3>
+      ${fatte.length ? `<div class="dimp">${fatte.map(([, e, t]) => `<span title="${esc(t)}">${e}<small>${esc(t)}</small></span>`).join("")}</div>` : `<p class="empty">Ancora nessuna impresa.</p>`}
+      ${traguardi.length ? `<h4 class="dsub">Le prossime</h4>${traguardi.map(x => { const [, e, t, d] = impInfo(x.k); return `<div class="kv"><span>${e} ${esc(t)}</span><b>${x.v} su ${x.t}</b></div><div class="bar"><i style="width:${x.perc}%"></i></div>`; }).join("")}` : ""}
+      ${sbl.length ? `<h4 class="dsub">Mosse speciali sbloccate</h4><div class="dsp">${sbl.map(a => `<span><span class="av img" style="width:40px;height:40px">${AVATARS[a].svg}</span><small>${esc(AVATARS[a].n)}</small></span>`).join("")}</div>` : ""}</div>`;
+  h += `<div class="card"><h3>🎖️ Premi e marchi</h3>${premi.map(x => kv(`${x.ico} ${esc(x.nome)}`, esc(x.perche))).join("")}${marchi.map(x => `<div class="kv"><span>${x}</span><b>in corso</b></div>`).join("")}
+      ${!premi.length && !marchi.length ? `<p class="empty">Nessun premio o marchio questa settimana.</p>` : ""}
+${taglia(Sr.cur[me] || 0) ? kv("💰 Taglia sulla tua testa", `${taglia(Sr.cur[me])} esperienza a chi ti ferma`) : ""}</div>`;
+  h += `<div class="card"><h3>🍺 Abitudini</h3>
+      ${kv("Giorno preferito", gg[gTop] ? `${GIORNI[gTop]} · ${gg[gTop]} partite` : "—")}
+      ${meseTop ? kv("Mese migliore", `${new Date(meseTop[0] + "-15").toLocaleDateString("it-IT", { month: "long", year: "numeric" })} · ${meseTop[1][0]} vinte`) : ""}
+      ${kv("Partite da 1 set / 3 set", `${c.s1} / ${c.s3}`)}${kv("In doppio", `${p.dw + p.dl ? `${p.dw}V ${p.dl}P quest'anno` : "nessuna quest'anno"}`)}</div>`;
+  if (arch.length) h += `<div class="card"><h3>📜 Stagioni passate</h3>${arch.map(x => kv(`Stagione ${x.a}`, `${x.pos <= 3 ? ["🥇", "🥈", "🥉"][x.pos - 1] + " " : ""}${ord(x.pos)} su ${x.tot} · ${x.elo} punti`)).join("")}</div>`;
+  h += sfottoScheda(me) + `<div class="card"><h3>Le tue ultime partite</h3>${mie.slice(-5).reverse().map(m => matchRow(m, "", true)).join("")}</div>`;
+  return h;
+}
 /* ---------- podio della classifica: i primi tre (con almeno una partita) stanno sopra, gli altri nell'elenco ---------- */
 const nPodio = R => { let n = 0; while (n < 3 && R[n] && R[n].w + R[n].l) n++; return n; };
 function podioClassifica(R) {
@@ -708,7 +805,7 @@ function viewGuida(i) {
       <div class="g-box">⚔️ Si combatte duro al tavolo, si rispettano le regole, si confermano i risultati con lealtà… e poi ci si prende in giro alla taverna. Con stile.</div>
       <p class="g-motto">«Vinci con onore, perdi con dignità,<br>sfotti con eleganza.»</p>`],
     ["🏓", "Il campo di battaglia", `<p>Qui tieni la <b>classifica</b>, le <b>partite</b> e i <b>tornei</b> del gruppo.</p>
-      <div class="g-tabs"><span>📊 <b>Gloria</b> la classifica: chi è il più forte</span><span>🗂️ <b>Cronache</b> lo storico delle partite e quelle da confermare</span><span>➕ <b>Duello</b> segna una nuova partita</span><span>🏆 <b>Giostre</b> i tornei: gironi ed eliminazione diretta</span><span>👥 <b>Gilda</b> il gruppo: giocatori, profilo e impostazioni</span></div>`],
+      <div class="g-tabs"><span>🛡️ <b>Blasone</b> la tua bacheca: statistiche, imprese e premi</span><span>🗂️ <b>Cronache</b> la classifica, lo storico delle partite e quelle da confermare</span><span>➕ <b>Duello</b> segna una nuova partita</span><span>🏆 <b>Giostre</b> i tornei: gironi ed eliminazione diretta</span><span>👥 <b>Gilda</b> il gruppo: giocatori, profilo e impostazioni</span></div>`],
     ["➕", "Segnare una partita", `<ol><li>Tocca <b>Duello</b> e scegli <b>Singolo</b> o <b>Doppio</b>.</li><li>Scegli l'avversario (nel doppio: prima il tuo compagno, poi la squadra avversaria).</li><li>Scegli <b>1 set</b> o <b>3 set</b> e scrivi i punteggi.</li></ol>
       <div class="g-box">✅ La partita conta solo quando l'hanno <b>confermata tutti i giocatori</b>. Se il punteggio è sbagliato tocca <b>Non è andata così</b> e correggilo: poi lo confermano gli altri.</div>`],
     ["📊", "Punti e classifica", `<p>Tutti partono da <b>1000 punti</b>. A ogni partita <b>chi vince prende punti dall'avversario</b>: così la classifica dice chi è più forte adesso, non chi gioca di più.</p>
@@ -716,7 +813,7 @@ function viewGuida(i) {
       <p class="hint">Es.: tu e Marco a 1000, vinci al meglio dei 3 → 1015 a 985.</p>
 `],
     ["🎆", "Ogni anno si riparte", `<p>La classifica vale per l'<b>anno solare</b>: il <b>31 dicembre</b> si chiude e a gennaio tutti ripartono da 1000.</p>
-      <div class="g-box">📜 Le classifiche finali restano nell'<b>Archivio delle stagioni</b>, in fondo alla pagina <b>Gloria</b>, con il podio 🥇🥈🥉 e i tornei vinti.</div>
+      <div class="g-box">📜 Le classifiche finali restano nell'<b>Archivio delle stagioni</b>, in fondo alla <b>Classifica</b> (in Cronache), con il podio 🥇🥈🥉 e i tornei vinti.</div>
       <p>Le classifiche sono tre: <b>Generale</b>, <b>Dal mio ingresso</b> (solo le partite da quando sei nel gruppo) e <b>Doppio</b>, separata dal singolo.</p>`],
     ["⭐", "Livelli ed esperienza", `<p>Il <b>livello</b> invece non si azzera mai: sale con l'esperienza di tutte le partite giocate.</p>
       <table class="g-tab"><tr><th></th><th>1 set</th><th>3 set</th></tr><tr><td>Partita giocata</td><td>7</td><td>10</td></tr><tr><td>Partita vinta</td><td>20</td><td><b>30</b></td></tr></table>
@@ -743,7 +840,7 @@ function viewGuida(i) {
     ["🔥", "Sfottò: le reazioni", `<p>Apri una partita confermata e reagisci con un'emoji. Una sola per partita: tocca di nuovo per toglierla.</p>
       <div class="g-reaz"><span>🔥<small>che colpi!</small></span><span>😂<small>che ridere</small></span><span>🥶<small>gelato</small></span><span>🫡<small>rispetto</small></span><span>🤡<small>pagliaccio</small></span></div>
       <div class="g-box">👀 Tutti vedono chi ha reagito e con cosa. Nell'elenco delle partite compaiono i conteggi, tipo <b>😂 3 🔥 1</b>.</div>`],
-    ["🏅", "Sfottò: premi e marchi", `<p>Ogni <b>lunedì</b> arrivano i premi scherzosi della settimana prima, in cima alla pagina <b>Gloria</b>:</p>
+    ["🏅", "Sfottò: premi e marchi", `<p>Ogni <b>lunedì</b> arrivano i premi scherzosi della settimana prima, in cima alla <b>Classifica</b>:</p>
       <table class="g-tab"><tr><td>🥄 <b>Cucchiaio di legno</b></td><td>più sconfitte</td></tr><tr><td>🧱 <b>Muro di gomma</b></td><td>più partite perse al 3° set</td></tr><tr><td>🎭 <b>Re del dramma</b></td><td>più rimonte subite</td></tr><tr><td>🐢 <b>Bradipo del tavolo</b></td><td>nessuna partita in settimana</td></tr></table>`],
     ["🧥", "Sfottò: i marchi", `<p>Accanto al nome compaiono dei <b>marchi</b>, che vanno e vengono:</p>
       <table class="g-tab"><tr><td>🧥 / 🔨</td><td>ha preso / ha dato un <b>cappotto</b> (un set 11-0, 11-1 o 11-2), per 7 giorni</td></tr><tr><td>🗿</td><td><b>Pietrificato</b>: 3 sconfitte di fila, la foto diventa di pietra fino alla prima vittoria</td></tr><tr><td>🥣</td><td><b>Mendicante di punti</b>: sotto i 900 punti</td></tr></table>
@@ -819,9 +916,10 @@ function disegna() {
   const daGruppo = S.tab === "gruppo" && String(S.sub || "").startsWith("g:");
   const arch = S.tab === "classifica" && String(S.sub || "").startsWith("arch");
   const riga = (p, i) => `<div class="row"><span class="pos">${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>${av(P[p.id] || p)}<span class="n"><b>${esc(p.name)}</b><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span><span class="pts">${p.elo}</span></div>`;
-  if (arch && S.sub === "arch") {   // archivio: elenco delle stagioni passate
+  if (S.tab === "dash") h = viewDash(top);
+  else if (arch && S.sub === "arch") {   // archivio: elenco delle stagioni passate
     const anni = stagioniPassate(D);
-    h = top("Archivio", "", "Gloria") + `<p class="hint" style="margin:0 18px 8px">Le classifiche si azzerano il 31 dicembre: qui restano quelle finali di ogni anno.</p>
+    h = top("Archivio", "", "Classifica") + `<p class="hint" style="margin:0 18px 8px">Le classifiche si azzerano il 31 dicembre: qui restano quelle finali di ogni anno.</p>
       <div class="card">${anni.length ? anni.map(a => { const st = stagione(a), c = st.ranking[0];
         return `<div class="row tap" data-arch="${a}"><span class="pos">📜</span><span class="n"><b>Stagione ${a}</b><em>${c ? `🏆 ${esc(c.name)} · ` : ""}${st.partite + st.doppi} partite</em></span><b class="chev">›</b></div>`; }).join("")
         : `<p class="empty">Ancora nessuna stagione conclusa. La prima finisce il 31 dicembre ${ANNO()}.</p>`}</div>`;
@@ -837,8 +935,8 @@ function disegna() {
     const p = P[daGruppo ? S.sub.slice(2) : S.sub]; if (!p) { S.sub = daGruppo ? "giocatori" : null; return draw(); }
     const n = p.w + p.l, others = D.ranking.filter(o => o.id !== p.id && p.h2h[o.id]);
     const L = livello(p.id);
-    h = top(p.name, "", daGruppo ? "Giocatori" : "Gloria") + `<p class="hint" style="margin:-2px 18px 8px">Numeri della stagione ${D.anno}: si azzerano il 31 dicembre. Il livello invece resta.</p><div class="card"><div class="row" style="border:0;padding:0 0 10px">${av(p, 52)}<span class="n"><b>${lvBadge(p.id)} ${L.ico} ${esc(L.nome)}</b><em>${Math.round(L.xp)} punti esperienza${L.prossimo ? ` · mancano ${Math.ceil(L.manca)} per «${esc(L.prossimo)}»` : " · livello massimo"}</em></span></div>
-      <div class="bar"><i style="width:${L.perc}%"></i></div></div><div class="card"><div class="big"><div><b>${pct(p.w, n)}%</b><span>partite vinte</span></div><div><b>${p.ns ? pct(p.sw, p.sw + p.sl) + "%" : "—"}</b><span>set vinti</span></div><div><b>${p.ns ? pct(p.pw, p.pw + p.pl) + "%" : "—"}</b><span>punti vinti</span></div></div>
+    h = top(p.name, "", daGruppo ? "Giocatori" : S.daDash ? "Blasone" : "Classifica") + `<p class="hint" style="margin:-2px 18px 8px">Numeri della stagione ${D.anno}: si azzerano il 31 dicembre. Il livello invece resta.</p><div class="card"><div class="row" style="border:0;padding:0 0 10px">${av(p, 52)}<span class="n"><b>${lvBadge(p.id)} ${L.ico} ${esc(L.nome)}</b><em>${Math.round(L.xp)} punti esperienza${L.prossimo ? ` · mancano ${Math.ceil(L.manca)} per «${esc(L.prossimo)}»` : " · livello massimo"}</em></span></div>
+      <div class="bar"><i style="width:${L.perc}%"></i></div></div>${bioMossa(p.id)}<div class="card"><div class="big"><div><b>${pct(p.w, n)}%</b><span>partite vinte</span></div><div><b>${p.ns ? pct(p.sw, p.sw + p.sl) + "%" : "—"}</b><span>set vinti</span></div><div><b>${p.ns ? pct(p.pw, p.pw + p.pl) + "%" : "—"}</b><span>punti vinti</span></div></div>
       ${p.ns < n ? `<p class="hint" style="margin:8px 0 0">Set e punti contano solo ${p.ns === 1 ? "la partita" : "le " + p.ns + " partite"} con il punteggio; ${n - p.ns === 1 ? "l'altra vale" : "le altre " + (n - p.ns) + " valgono"} solo come vittoria o sconfitta.</p>` : ""}
       <div class="kv" style="margin-top:10px"><span>Punteggio</span><b>${p.elo}${p.delta ? ` <small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</b></div>
       <div class="kv"><span>Partite</span><b>${p.w} vinte · ${p.l} perse</b></div>
@@ -869,7 +967,7 @@ function disegna() {
   } else if (S.tab === "classifica") {
     const dop = S.vista === "doppio" && D.doppi.length, mia = !dop && S.vista === "mia" && D.mine, R = dop ? D.doppioRank : mia ? D.mine.ranking : D.ranking;
     const passate = stagioniPassate(D), vuota = !D.ranking.some(p => p.w + p.l), PS = premiSettimana();
-    h = top("Albo della Gloria", `${g.name} · stagione ${D.anno}`) +
+    h = top("Albo della Gloria", `${g.name} · stagione ${D.anno}`) + sezCron() +
       (vuota && passate.length ? `<p class="hint" style="margin:0 18px 8px">🎉 Nuova stagione: si riparte tutti da 1000. La classifica del ${passate[0]} è nell'Archivio.</p>` : "") +
       (D.mine || D.doppi.length ? `<div class="seg" id="c-vista" style="margin:0 14px 4px"><button data-v="generale" class="${mia || dop ? "" : "on"}">Generale</button>${D.mine ? `<button data-v="mia" class="${mia ? "on" : ""}">Dal mio ingresso</button>` : ""}${D.doppi.length ? `<button data-v="doppio" class="${dop ? "on" : ""}">Doppio</button>` : ""}</div>
         <p class="hint" style="margin:6px 18px 0">${dop ? "Solo le partite in doppio: la coppia vale la media dei due, e i compagni prendono gli stessi punti." : mia ? `Conta solo le partite in singolo dal ${dlab(D.mine.dal)}, da quando fai parte del gruppo.` : "Conta tutte le partite in singolo del gruppo."}</p>` : "") +
@@ -893,7 +991,7 @@ function disegna() {
     const puoCorr = gioca, puoDel = gioca && pend;
     const puoConf = D.toConfirm.includes(m);
     if (edit && puoCorr) h = top("Correggi", "", "Partita") + newMatchForm({ a: m.p1, b: m.p2, a2: m.a2, b2: m.b2, tour: m.tournament_id, edit: m });
-    else h = top("Partita", "", S.ritorno === "diario" ? "Diario" : "Cronache") + `<div class="card">${matchRow(m)}
+    else h = top("Partita", "", S.ritorno === "diario" ? "Diario" : S.ritorno === "dash" ? "Blasone" : "Cronache") + `<div class="card">${matchRow(m)}
         <p class="hint" style="margin:10px 0 0">${m.status === "annullata" ? `🚫 <b>Annullata dall'amministratore</b>${m.annullata_da ? ` (${esc(D.name(m.annullata_da))})` : ""}: «${esc(m.annullata_motivo || "")}». Non conta in classifica.` : pend ? `${gioc(m).every(x => (m.conferme || []).includes(x)) ? "Confermata dai giocatori" : `In attesa di conferma: ${mancano(m.conferme, m)}`}.${m.serve_admin && !m.admin_ok ? " 🔎 È di più di 7 giorni fa: serve anche l'ok dell'amministratore." : ""}` : (m.doppio ? "Confermata da tutti e quattro: conta nella classifica del doppio." : "Confermata da tutti e due: conta in classifica.")}</p>
         <p class="hint" style="margin:6px 0 0">✍️ Inserita da <b>${esc(D.name(m.created_by))}</b>${m.created_at ? ` il ${dlab(String(m.created_at).slice(0, 10))} alle ${new Date(m.created_at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : ""}${m.serve_admin && m.admin_ok ? ` · approvata da ${esc(D.name(m.admin_ok))}` : ""}.</p>
         ${m.proposta ? propostaBox(m, D.toFix.includes(m)) : ""}</div>
@@ -906,7 +1004,7 @@ function disegna() {
       ${!puoCorr && !puoDel ? `<p class="hint" style="text-align:center">La possono correggere solo i giocatori che l'hanno giocata.</p>` : ""}`;
   } else if (S.tab === "partite") {
     const mine = D.toConfirm, pend = D.tutte.filter(m => m.status === "pending" && !mine.includes(m) && !D.daApprovare.includes(m)), conf = D.tutte.filter(m => m.status === "confirmed").reverse();
-    h = top("Cronache", g.name) + `<div class="card"><div class="row tap" data-diario style="border:0;padding:2px 0"><span class="pos">📰</span><span class="n"><b>Diario della taverna</b><em>Le gesta delle ultime partite, raccontate dai bardi</em></span><b class="chev">›</b></div></div>` + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
+    h = top("Cronache", g.name) + sezCron() + `<div class="card"><div class="row tap" data-diario style="border:0;padding:2px 0"><span class="pos">📰</span><span class="n"><b>Diario della taverna</b><em>Le gesta delle ultime partite, raccontate dai bardi</em></span><b class="chev">›</b></div></div>` + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
       ${D.toFix.map(m => matchRow(m, propostaBox(m, true))).join("")}</div>` : "") +
       (D.daApprovare.length ? `<div class="card"><h3>🔎 Da approvare</h3><p class="hint" style="margin-top:0">Partite con data di più di 7 giorni fa: contano solo con il tuo ok.</p>${D.daApprovare.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-apv="${m.id}">Approva</button><button class="btn no sm" data-apn="${m.id}">Rifiuta</button></div>`, true)).join("")}</div>` : "") +
       (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, "", true)).join("")}</div>` : "") +
@@ -1125,10 +1223,15 @@ async function act(fn, ok) {
 }
 function bind() {
   const D = S.data, g = D.group;
-  if ($("#back")) $("#back").onclick = () => { const x = String(S.sub || ""); const dalDiario = S.tab === "partite" && S.ritorno === "diario" && x && !x.startsWith("edit:") && x !== "diario";
+  if ($("#back")) $("#back").onclick = () => { const x = String(S.sub || "");
+    // tornare al Blasone se la scheda o la partita sono state aperte da lì
+    if ((S.tab === "partite" && S.ritorno === "dash" && x && !x.startsWith("edit:")) || (S.tab === "classifica" && S.daDash && x && !x.startsWith("arch"))) {
+      S.tab = "dash"; S.sub = null; S.ritorno = null; S.daDash = false; draw(); scrollTo(0, 0); return; } const dalDiario = S.tab === "partite" && S.ritorno === "diario" && x && !x.startsWith("edit:") && x !== "diario";
     S.sub = dalDiario ? "diario" : x.startsWith("edit:") ? x.slice(5) : x.startsWith("g:") ? "giocatori" : x.startsWith("arch:") ? "arch" : null; if (!dalDiario && x === "diario") S.ritorno = null; draw(); scrollTo(0, 0); };
   $$("[data-arch]").forEach(r => r.onclick = () => { S.sub = r.dataset.arch ? "arch:" + r.dataset.arch : "arch"; draw(); scrollTo(0, 0); });
-  $$("[data-p]").forEach(r => r.onclick = () => { S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
+  $$("[data-p]").forEach(r => r.onclick = () => { S.daDash = S.tab === "dash"; if (S.daDash) S.tab = "classifica"; S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
+  $$("#c-sez button").forEach(b => b.onclick = () => { S.tab = b.dataset.s; S.sub = null; S.daDash = false; draw(); scrollTo(0, 0); });
+  $$("[data-vai]").forEach(b => b.onclick = () => { S.tab = b.dataset.vai; S.sub = null; S.daDash = false; draw(); scrollTo(0, 0); });
   $$("#c-vista button").forEach(b => b.onclick = () => { S.vista = b.dataset.v; draw(); });
   if ($("#go-conf")) $("#go-conf").onclick = () => { S.tab = "partite"; draw(); };
   const ultimo = (ok, m) => gioc(m).every(p => p === uid() || (ok || []).includes(p));   // dopo di me l'hanno confermata tutti?
@@ -1143,7 +1246,7 @@ function bind() {
   $$("[data-cok]").forEach(b => b.onclick = () => { const m = trova(b.dataset.cok);
     act(() => rpc(fn(m, "pp_rispondi_correzione", "pp_rispondi_correzione_doppio"), { mid: m.id, ok: true }), ultimo(m.proposta_ok, m) ? "Correzione applicata" : "Conferma registrata: " + manca(m)); });
   $$("[data-cko]").forEach(b => b.onclick = async () => { const m = trova(b.dataset.cko); if (await domanda("Rifiutare la correzione? Resta il risultato di prima.")) act(() => rpc(fn(m, "pp_rispondi_correzione", "pp_rispondi_correzione_doppio"), { mid: m.id, ok: false }), "Correzione rifiutata"); });
-  $$("[data-mid]").forEach(r => r.onclick = () => { S.ritorno = S.tab === "partite" && S.sub === "diario" ? "diario" : null; S.tab = "partite"; S.sub = r.dataset.mid; draw(); scrollTo(0, 0); });
+  $$("[data-mid]").forEach(r => r.onclick = () => { S.ritorno = S.tab === "partite" && S.sub === "diario" ? "diario" : S.tab === "dash" ? "dash" : null; S.tab = "partite"; S.sub = r.dataset.mid; draw(); scrollTo(0, 0); });
   if ($("#m-edit")) $("#m-edit").onclick = () => { S.sub = "edit:" + S.sub; draw(); scrollTo(0, 0); };
   if ($("#m-mode")) {
     const tx = id => { const x = $(id); return x ? x.options[x.selectedIndex].text.replace(" (tu)", "") : ""; };
@@ -1278,7 +1381,7 @@ function bind() {
   if ($("#g-me-s")) $("#g-me-s").onclick = () => act(() => rpc("pp_rename_me", { g: g.id, my_name: $("#g-me").value }), "Nome salvato");
   if ($("#g-save")) $("#g-save").onclick = () => act(() => rpc("pp_group_settings", { g: g.id, gname: $("#g-n").value, bo: null }), "Nome salvato");
   $$("[data-grp]").forEach(r => r.onclick = async () => { const x = S.groups.find(y => y.group_id === r.dataset.grp); if (!x || x.status !== "approved") return toast("Non sei ancora stato accettato");
-    S.g = x; try { localStorage.setItem("pp-group", x.group_id); } catch (e) { } S.tab = "classifica"; S.sub = null; await loadData(); draw(); });
+    S.g = x; try { localStorage.setItem("pp-group", x.group_id); } catch (e) { } S.tab = "dash"; S.sub = null; await loadData(); draw(); });
   $$("[data-gsub]").forEach(r => r.onclick = () => { S.sub = r.dataset.gsub; draw(); scrollTo(0, 0); });
   $$("[data-gp]").forEach(r => r.onclick = () => { S.sub = "g:" + r.dataset.gp; draw(); scrollTo(0, 0); });
   if ($("#g-stat")) $("#g-stat").onclick = () => { S.tab = "classifica"; S.sub = $("#g-stat").dataset.stat; draw(); scrollTo(0, 0); };
