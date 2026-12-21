@@ -593,13 +593,10 @@ function viewGuida(i) {
       <div class="g-tabs"><span>📊 <b>Gloria</b> la classifica: chi è il più forte</span><span>🗂️ <b>Cronache</b> lo storico delle partite e quelle da confermare</span><span>➕ <b>Duello</b> segna una nuova partita</span><span>🏆 <b>Giostre</b> i tornei: gironi ed eliminazione diretta</span><span>👥 <b>Gilda</b> il gruppo: giocatori, profilo e impostazioni</span></div>`],
     ["➕", "Segnare una partita", `<ol><li>Tocca <b>Duello</b> e scegli <b>Singolo</b> o <b>Doppio</b>.</li><li>Scegli l'avversario (nel doppio: prima il tuo compagno, poi la squadra avversaria).</li><li>Scegli <b>1 set</b> o <b>3 set</b> e scrivi i punteggi.</li></ol>
       <div class="g-box">✅ La partita conta solo quando l'hanno <b>confermata tutti i giocatori</b>. Se il punteggio è sbagliato tocca <b>Non è andata così</b> e correggilo: poi lo confermano gli altri.</div>`],
-    ["📊", "Punti e classifica", `<p>Tutti partono da <b>1000 punti</b>: è solo la linea di partenza, uguale per tutti. Conta chi sale sopra e chi scende sotto.</p>
-      <div class="g-box">⚖️ <b>I punti sono una posta in gioco</b>: a ogni partita chi vince li prende <b>dall'avversario</b>. Così la classifica dice chi è più forte <b>adesso</b>, non chi ha giocato di più.</div>
-      <p><b>Quanti punti?</b> Dipende da chi hai davanti:</p>
-      <table class="g-tab"><tr><td>Battere uno <b>più forte</b></td><td>tanti punti 🔥</td></tr><tr><td>Battere uno <b>alla pari</b></td><td>metà della posta</td></tr><tr><td>Battere uno <b>più debole</b></td><td>pochi punti</td></tr></table>
-      <p class="hint">Esempio, partita da 3 set: tu e Marco avete 1000 punti, vinci e prendi 15 punti da lui (1015 a 985). Se Marco avesse avuto 1100 ne avresti presi di più.</p>
-      <table class="g-tab"><tr><th></th><th>1 set</th><th>3 set</th></tr><tr><td>Posta massima</td><td>20</td><td><b>30</b></td></tr></table>
-      <p>Classifiche: <b>Generale</b>, <b>Dal mio ingresso</b> (solo le partite da quando sei nel gruppo) e <b>Doppio</b>, separata dal singolo.</p>`],
+    ["📊", "Punti e classifica", `<p>Tutti partono da <b>1000 punti</b>. A ogni partita <b>chi vince prende punti dall'avversario</b>: così la classifica dice chi è più forte adesso, non chi gioca di più.</p>
+      <table class="g-tab"><tr><td>Batti uno <b>più forte</b></td><td>tanti punti 🔥</td></tr><tr><td>Batti uno <b>alla pari</b></td><td>metà posta</td></tr><tr><td>Batti uno <b>più debole</b></td><td>pochi punti</td></tr><tr><td>Posta massima</td><td>20 (1 set) · <b>30</b> (3 set)</td></tr></table>
+      <p class="hint">Es.: tu e Marco a 1000, vinci al meglio dei 3 → 1015 a 985.</p>
+      <p>Classifiche: <b>Generale</b>, <b>Dal mio ingresso</b> e <b>Doppio</b>.</p>`],
     ["🎆", "Ogni anno si riparte", `<p>La classifica vale per l'<b>anno solare</b>: il <b>31 dicembre</b> si chiude e a gennaio tutti ripartono da 1000.</p>
       <div class="g-box">📜 Le classifiche finali restano nell'<b>Archivio delle stagioni</b>, in fondo alla pagina <b>Gloria</b>, con il podio 🥇🥈🥉 e i tornei vinti.</div>`],
     ["⭐", "Livelli ed esperienza", `<p>Il <b>livello</b> invece non si azzera mai: sale con l'esperienza di tutte le partite giocate.</p>
