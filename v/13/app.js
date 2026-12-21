@@ -837,7 +837,7 @@ function disegna() {
     const puoCorr = gioca, puoDel = gioca && pend;
     const puoConf = D.toConfirm.includes(m);
     if (edit && puoCorr) h = top("Correggi", "", "Partita") + newMatchForm({ a: m.p1, b: m.p2, a2: m.a2, b2: m.b2, tour: m.tournament_id, edit: m });
-    else h = top("Partita", "", "Cronache") + `<div class="card">${matchRow(m)}
+    else h = top("Partita", "", S.ritorno === "diario" ? "Diario" : "Cronache") + `<div class="card">${matchRow(m)}
         <p class="hint" style="margin:10px 0 0">${m.status === "annullata" ? `🚫 <b>Annullata dall'amministratore</b>${m.annullata_da ? ` (${esc(D.name(m.annullata_da))})` : ""}: «${esc(m.annullata_motivo || "")}». Non conta in classifica.` : pend ? `${gioc(m).every(x => (m.conferme || []).includes(x)) ? "Confermata dai giocatori" : `In attesa di conferma: ${mancano(m.conferme, m)}`}.${m.serve_admin && !m.admin_ok ? " 🔎 È di più di 7 giorni fa: serve anche l'ok dell'amministratore." : ""}` : (m.doppio ? "Confermata da tutti e quattro: conta nella classifica del doppio." : "Confermata da tutti e due: conta in classifica.")}</p>
         <p class="hint" style="margin:6px 0 0">✍️ Inserita da <b>${esc(D.name(m.created_by))}</b>${m.created_at ? ` il ${dlab(String(m.created_at).slice(0, 10))} alle ${new Date(m.created_at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : ""}${m.serve_admin && m.admin_ok ? ` · approvata da ${esc(D.name(m.admin_ok))}` : ""}.</p>
         ${m.proposta ? propostaBox(m, D.toFix.includes(m)) : ""}</div>
@@ -1066,7 +1066,8 @@ async function act(fn, ok) {
 }
 function bind() {
   const D = S.data, g = D.group;
-  if ($("#back")) $("#back").onclick = () => { const x = String(S.sub || ""); S.sub = x.startsWith("edit:") ? x.slice(5) : x.startsWith("g:") ? "giocatori" : x.startsWith("arch:") ? "arch" : null; draw(); scrollTo(0, 0); };
+  if ($("#back")) $("#back").onclick = () => { const x = String(S.sub || ""); const dalDiario = S.tab === "partite" && S.ritorno === "diario" && x && !x.startsWith("edit:") && x !== "diario";
+    S.sub = dalDiario ? "diario" : x.startsWith("edit:") ? x.slice(5) : x.startsWith("g:") ? "giocatori" : x.startsWith("arch:") ? "arch" : null; if (!dalDiario && x === "diario") S.ritorno = null; draw(); scrollTo(0, 0); };
   $$("[data-arch]").forEach(r => r.onclick = () => { S.sub = r.dataset.arch ? "arch:" + r.dataset.arch : "arch"; draw(); scrollTo(0, 0); });
   $$("[data-p]").forEach(r => r.onclick = () => { S.sub = r.dataset.p; draw(); scrollTo(0, 0); });
   $$("#c-vista button").forEach(b => b.onclick = () => { S.vista = b.dataset.v; draw(); });
@@ -1083,7 +1084,7 @@ function bind() {
   $$("[data-cok]").forEach(b => b.onclick = () => { const m = trova(b.dataset.cok);
     act(() => rpc(fn(m, "pp_rispondi_correzione", "pp_rispondi_correzione_doppio"), { mid: m.id, ok: true }), ultimo(m.proposta_ok, m) ? "Correzione applicata" : "Conferma registrata: " + manca(m)); });
   $$("[data-cko]").forEach(b => b.onclick = async () => { const m = trova(b.dataset.cko); if (await domanda("Rifiutare la correzione? Resta il risultato di prima.")) act(() => rpc(fn(m, "pp_rispondi_correzione", "pp_rispondi_correzione_doppio"), { mid: m.id, ok: false }), "Correzione rifiutata"); });
-  $$("[data-mid]").forEach(r => r.onclick = () => { S.tab = "partite"; S.sub = r.dataset.mid; draw(); scrollTo(0, 0); });
+  $$("[data-mid]").forEach(r => r.onclick = () => { S.ritorno = S.tab === "partite" && S.sub === "diario" ? "diario" : null; S.tab = "partite"; S.sub = r.dataset.mid; draw(); scrollTo(0, 0); });
   if ($("#m-edit")) $("#m-edit").onclick = () => { S.sub = "edit:" + S.sub; draw(); scrollTo(0, 0); };
   if ($("#m-mode")) {
     const tx = id => { const x = $(id); return x ? x.options[x.selectedIndex].text.replace(" (tu)", "") : ""; };
