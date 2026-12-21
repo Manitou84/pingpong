@@ -169,11 +169,14 @@ function viewLogin(mode) {
   const hero = (t, sub) => `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>${t}</h1><p class="hint">${sub}</p></div>`;
   const uField = `<label class="f"><span>Nome utente</span><input id="l-u" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="nome.cognome" value="${val("u")}"></label>`;
   const conFid = mode === "login" && FID.attivo(), soloFid = conFid && !S.conPw;   // con Face ID attivo: solo Face ID, la password su richiesta
-  if (soloFid) $("#app").innerHTML = `<div class="hero" style="padding-top:8vh"><img src="icons/icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">Bentornato!</p></div>
-      <button class="fid-big" id="l-fid" aria-label="Entra con ${FID.nome()}" style="border:0;cursor:pointer;margin-top:4vh">${ICO_FID}</button>
-      <p style="text-align:center;font-weight:650;margin:14px 0 4px">Tocca per entrare con ${FID.nome()}</p>
-      <p class="err" id="l-ferr" style="text-align:center;margin:0 14px"></p>
-      <button class="btn wide" id="l-conpw" style="background:none;color:var(--muted);margin-top:5vh">Usa la password</button>`;
+  if (soloFid) $("#app").innerHTML = `<div class="lockscr"><div class="lk-in">   <!-- come la schermata di sblocco dell'app CdI: tutto al centro, la password in fondo -->
+      <img class="lk-logo" src="icons/icon-192.png" alt="">
+      <p class="lk-app">Ping Pong</p>
+      <h1 class="lk-hi">Bentornato!</h1>
+      <button class="fid-big lk-face" id="l-fid" aria-label="Entra con ${FID.nome()}">${ICO_FID}</button>
+      <p class="lk-tip">Tocca per entrare con ${FID.nome()}</p>
+      <p class="err lk-err" id="l-ferr"></p></div>
+      <button class="lk-pw" id="l-conpw">Usa la password</button></div>`;
   else if (mode === "login") $("#app").innerHTML = hero("Ping Pong", conFid ? "Bentornato!" : "Classifica, partite e tornei tra amici.")
     + (conFid ? `<button class="btn wide fid pri" id="l-fid">${ICO_FID}<span>Entra con ${FID.nome()}</span></button><p class="err" id="l-ferr" style="text-align:center;margin:0 14px"></p><p class="hint" style="text-align:center">oppure con la password</p>` : "")
     + `<div class="card">${uField}
