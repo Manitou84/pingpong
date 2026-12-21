@@ -318,7 +318,7 @@ const lato = (m, i) => { const D = S.data; return i === 1 ? (m.doppio ? `${D.nam
 const tutte = D => D.matches.concat(D.doppi).sort((x, y) => x.played_on < y.played_on ? -1 : x.played_on > y.played_on ? 1 : (x.created_at < y.created_at ? -1 : 1));
 const fn = (m, singolo, dop) => m.doppio ? dop : singolo;   // nome della funzione del database giusta
 
-/* ---------- statistiche: Elo (1200 di partenza), percentuali, testa a testa ---------- */
+/* ---------- statistiche: Elo (1000 di partenza), percentuali, testa a testa ---------- */
 /* ---------- peso di una partita: al meglio dei 3 set vale una volta e mezza una da 1 set ----------
    (2 o 3 set giocati = partita da 3 set; 1 set, o «solo chi ha vinto» = partita da 1 set)
    classifica: 30 punti in palio da 3 set, 20 da 1 set — esperienza: 10/30 da 3 set, 7/20 da 1 set; in doppio la metà */
@@ -346,7 +346,7 @@ function computeStats(anno) {
   D.matches.filter(m => m.status === "confirmed").forEach(m => [m.p1, m.p2].forEach(id => xp(id, (id === m.winner ? 30 : 10) * peso(m) / 3)));
   D.doppi.filter(m => m.status === "confirmed").forEach(m => m.giocatori.forEach((id, i) => xp(id, ((i < 2) === (m.vince === "a") ? 15 : 5) * peso(m) / 3)));
   D.members.filter(m => m.status === "approved").forEach((m, i) => P[m.user_id] = { id: m.user_id, name: m.display_name, color: COLORS[i % COLORS.length], role: m.role, avatar: m.avatar,
-    elo: 1200, delta: 0, w: 0, l: 0, dw: 0, dl: 0, ns: 0, sw: 0, sl: 0, pw: 0, pl: 0, form: [], best: 0, cur: 0, dec: [0, 0], h2h: {}, tw: 0, tf: 0 });
+    elo: 1000, delta: 0, w: 0, l: 0, dw: 0, dl: 0, ns: 0, sw: 0, sl: 0, pw: 0, pl: 0, form: [], best: 0, cur: 0, dec: [0, 0], h2h: {}, tw: 0, tf: 0 });
   const name = id => (P[id] || D.members.find(m => m.user_id === id) || { display_name: "?" }).name || (D.members.find(m => m.user_id === id) || {}).display_name || "?";
   D.name = name;
   const conf = D.matches.filter(m => m.status === "confirmed" && annoDi(m.played_on) === anno);
@@ -365,7 +365,7 @@ function computeStats(anno) {
   });
   D.tournaments.filter(t => t.status !== "iscrizioni" && annoDi(t.created_at) === anno).forEach(t => { const st = tourState(t); if (st.champion && P[st.champion]) P[st.champion].tw++; if (st.finalists) st.finalists.forEach(f => { if (f !== st.champion && P[f]) P[f].tf++; }); });
   // classifica del doppio: ogni coppia vale la media dei due, e i compagni guadagnano o perdono gli stessi punti
-  const Dp = {}; Object.values(P).forEach(p => Dp[p.id] = { id: p.id, name: p.name, color: p.color, avatar: p.avatar, elo: 1200, delta: 0, w: 0, l: 0 });
+  const Dp = {}; Object.values(P).forEach(p => Dp[p.id] = { id: p.id, name: p.name, color: p.color, avatar: p.avatar, elo: 1000, delta: 0, w: 0, l: 0 });
   D.doppi.filter(m => m.status === "confirmed" && annoDi(m.played_on) === anno).forEach(m => {
     const A = [Dp[m.a1], Dp[m.a2]], B = [Dp[m.b1], Dp[m.b2]]; if (A.concat(B).some(x => !x)) return;
     const ra = (A[0].elo + A[1].elo) / 2, rb = (B[0].elo + B[1].elo) / 2, aw = m.vince === "a";
@@ -382,7 +382,7 @@ function computeStats(anno) {
   const io = D.members.find(m => m.user_id === uid()), dal = io && io.approved_at ? isoLocale(io.approved_at) : null;
   D.mine = null;
   if (dal && conf.some(m => m.played_on < dal)) {
-    const Q = {}; Object.values(P).forEach(p => Q[p.id] = { id: p.id, name: p.name, color: p.color, elo: 1200, delta: 0, w: 0, l: 0 });
+    const Q = {}; Object.values(P).forEach(p => Q[p.id] = { id: p.id, name: p.name, color: p.color, elo: 1000, delta: 0, w: 0, l: 0 });
     conf.filter(m => m.played_on >= dal).forEach(m => {
       const A = Q[m.p1], B = Q[m.p2]; if (!A || !B) return;
       const aw = m.winner === m.p1, ea = 1 / (1 + Math.pow(10, (B.elo - A.elo) / 400)), k = kElo(m);
@@ -538,9 +538,9 @@ function premiSettimana() {
     metti("🐢", "Bradipo del tavolo", () => "nessuna partita in settimana", [f.user_id, 0]); }
   D.tutte.filter(m => m.status === "confirmed" && m.played_on >= sette && cappotto(m) && perdenti(m).every(sfottoOk)).forEach(m => {
     perdenti(m).forEach(id => (icone[id] = icone[id] || []).includes("🧥") || icone[id].push("🧥")); vincitori(m).forEach(id => (icone[id] = icone[id] || []).includes("🔨") || icone[id].push("🔨")); });
-  // 🗿 pietrificato: le ultime 3 partite tutte perse; 🥣 mendicante: sotto i 1100 punti in classifica
+  // 🗿 pietrificato: le ultime 3 partite tutte perse; 🥣 mendicante: sotto i 900 punti in classifica
   D.members.filter(x => x.status === "approved" && sfottoOk(x.user_id)).forEach(x => { const id = x.user_id, ic = icone[id] = icone[id] || [];
-    if (pietrificato(id)) ic.push("🗿"); const pl = D.players[id]; if (pl && pl.w + pl.l && pl.elo < 1100) ic.push("🥣"); });
+    if (pietrificato(id)) ic.push("🗿"); const pl = D.players[id]; if (pl && pl.w + pl.l && pl.elo < 900) ic.push("🥣"); });
   return { premi, icone, da, a };
 }
 const pietrificato = id => { const ult = S.data.tutte.filter(m => m.status === "confirmed" && gioc(m).includes(id)).slice(-3); return ult.length === 3 && ult.every(m => perdenti(m).includes(id)); };
@@ -555,7 +555,7 @@ function sfottoScheda(id) {
     const cli = D.members.filter(x => x.user_id !== id && x.status === "approved").map(x => [x.user_id, tra(id, x.user_id).filter(m => m.winner === x.user_id).length]).filter(x => x[1] >= 5).sort((a, b) => b[1] - a[1])[0];
     if (cli) righe.push(`🏷️ <b>Il cliente preferito di ${esc(D.name(cli[0]))}</b>: ${cli[1]} sconfitte contro di lui.`);
     if (pietrificato(id)) righe.push(`🗿 <b>Pietrificato</b>: tre sconfitte di fila. Torna di carne alla prima vittoria.`);
-    const pl = D.players[id]; if (pl && pl.w + pl.l && pl.elo < 1100) righe.push(`🥣 <b>Il mendicante di punti</b>: sotto quota 1100. Qualcuno gli offra una partita facile!`);
+    const pl = D.players[id]; if (pl && pl.w + pl.l && pl.elo < 900) righe.push(`🥣 <b>Il mendicante di punti</b>: sotto quota 900. Qualcuno gli offra una partita facile!`);
   }
   return righe.length ? `<div class="card"><h3>😜 Sfottò</h3>${righe.map(r => `<p class="sfo">${r}</p>`).join("")}</div>` : "";
 }
@@ -593,11 +593,14 @@ function viewGuida(i) {
       <div class="g-tabs"><span>📊 <b>Gloria</b> la classifica: chi è il più forte</span><span>🗂️ <b>Cronache</b> lo storico delle partite e quelle da confermare</span><span>➕ <b>Duello</b> segna una nuova partita</span><span>🏆 <b>Giostre</b> i tornei: gironi ed eliminazione diretta</span><span>👥 <b>Gilda</b> il gruppo: giocatori, profilo e impostazioni</span></div>`],
     ["➕", "Segnare una partita", `<ol><li>Tocca <b>Duello</b> e scegli <b>Singolo</b> o <b>Doppio</b>.</li><li>Scegli l'avversario (nel doppio: prima il tuo compagno, poi la squadra avversaria).</li><li>Scegli <b>1 set</b> o <b>3 set</b> e scrivi i punteggi.</li></ol>
       <div class="g-box">✅ La partita conta solo quando l'hanno <b>confermata tutti i giocatori</b>. Se il punteggio è sbagliato tocca <b>Non è andata così</b> e correggilo: poi lo confermano gli altri.</div>`],
-    ["📊", "Punti e classifica", `<p>Tutti partono da <b>1200 punti</b>. Chi vince prende punti, chi perde li cede.</p>
-      <div class="g-box">⚖️ Battere chi sta <b>sopra</b> di te vale di più; perdere con chi sta <b>sotto</b> costa di più.</div>
-      <table class="g-tab"><tr><th></th><th>1 set</th><th>3 set</th></tr><tr><td>Punti in palio</td><td>20</td><td><b>30</b></td></tr></table>
-      <p>Ci sono tre classifiche: <b>Generale</b>, <b>Dal mio ingresso</b> (solo le partite da quando sei nel gruppo) e <b>Doppio</b>, che è separata dal singolo.</p>`],
-    ["🎆", "Ogni anno si riparte", `<p>La classifica vale per l'<b>anno solare</b>: il <b>31 dicembre</b> si chiude e a gennaio tutti ripartono da 1200.</p>
+    ["📊", "Punti e classifica", `<p>Tutti partono da <b>1000 punti</b>: è solo la linea di partenza, uguale per tutti. Conta chi sale sopra e chi scende sotto.</p>
+      <div class="g-box">⚖️ <b>I punti sono una posta in gioco</b>: a ogni partita chi vince li prende <b>dall'avversario</b>. Così la classifica dice chi è più forte <b>adesso</b>, non chi ha giocato di più.</div>
+      <p><b>Quanti punti?</b> Dipende da chi hai davanti:</p>
+      <table class="g-tab"><tr><td>Battere uno <b>più forte</b></td><td>tanti punti 🔥</td></tr><tr><td>Battere uno <b>alla pari</b></td><td>metà della posta</td></tr><tr><td>Battere uno <b>più debole</b></td><td>pochi punti</td></tr></table>
+      <p class="hint">Esempio, partita da 3 set: tu e Marco avete 1000 punti, vinci e prendi 15 punti da lui (1015 a 985). Se Marco avesse avuto 1100 ne avresti presi di più.</p>
+      <table class="g-tab"><tr><th></th><th>1 set</th><th>3 set</th></tr><tr><td>Posta massima</td><td>20</td><td><b>30</b></td></tr></table>
+      <p>Classifiche: <b>Generale</b>, <b>Dal mio ingresso</b> (solo le partite da quando sei nel gruppo) e <b>Doppio</b>, separata dal singolo.</p>`],
+    ["🎆", "Ogni anno si riparte", `<p>La classifica vale per l'<b>anno solare</b>: il <b>31 dicembre</b> si chiude e a gennaio tutti ripartono da 1000.</p>
       <div class="g-box">📜 Le classifiche finali restano nell'<b>Archivio delle stagioni</b>, in fondo alla pagina <b>Gloria</b>, con il podio 🥇🥈🥉 e i tornei vinti.</div>`],
     ["⭐", "Livelli ed esperienza", `<p>Il <b>livello</b> invece non si azzera mai: sale con l'esperienza di tutte le partite giocate.</p>
       <table class="g-tab"><tr><th></th><th>1 set</th><th>3 set</th></tr><tr><td>Partita giocata</td><td>7</td><td>10</td></tr><tr><td>Partita vinta</td><td>20</td><td><b>30</b></td></tr></table>
@@ -621,7 +624,7 @@ function viewGuida(i) {
     ["🏅", "Sfottò: premi e marchi", `<p>Ogni <b>lunedì</b> arrivano i premi scherzosi della settimana prima, in cima alla pagina <b>Gloria</b>:</p>
       <table class="g-tab"><tr><td>🥄 <b>Cucchiaio di legno</b></td><td>più sconfitte</td></tr><tr><td>🧱 <b>Muro di gomma</b></td><td>più partite perse al 3° set</td></tr><tr><td>🎭 <b>Re del dramma</b></td><td>più rimonte subite</td></tr><tr><td>🐢 <b>Bradipo del tavolo</b></td><td>nessuna partita in settimana</td></tr></table>
       <p>E accanto al nome compaiono dei <b>marchi</b>:</p>
-      <table class="g-tab"><tr><td>🧥 / 🔨</td><td>ha preso / ha dato un <b>cappotto</b> (un set 11-0, 11-1 o 11-2), per 7 giorni</td></tr><tr><td>🗿</td><td><b>Pietrificato</b>: 3 sconfitte di fila, la foto diventa di pietra fino alla prima vittoria</td></tr><tr><td>🥣</td><td><b>Mendicante di punti</b>: sotto i 1100 punti</td></tr></table>`],
+      <table class="g-tab"><tr><td>🧥 / 🔨</td><td>ha preso / ha dato un <b>cappotto</b> (un set 11-0, 11-1 o 11-2), per 7 giorni</td></tr><tr><td>🗿</td><td><b>Pietrificato</b>: 3 sconfitte di fila, la foto diventa di pietra fino alla prima vittoria</td></tr><tr><td>🥣</td><td><b>Mendicante di punti</b>: sotto i 900 punti</td></tr></table>`],
     ["⚔️", "Sfottò: vendette e soprannomi", `<p>Nella <b>scheda di ogni giocatore</b> trovi il riquadro 😜 Sfottò:</p>
       <div class="g-box">⚔️ <b>Vendetta in sospeso</b>: se l'ultima partita contro di lui l'hai persa, te lo ricorda finché non lo batti. Se l'hai vinta tu: «😎 medita vendetta».</div>
       <div class="g-box">🏷️ <b>Soprannome</b>: dopo 5 sconfitte contro la stessa persona diventi «Il cliente preferito di…».</div>
@@ -731,17 +734,17 @@ function disegna() {
     const dop = S.vista === "doppio" && D.doppi.length, mia = !dop && S.vista === "mia" && D.mine, R = dop ? D.doppioRank : mia ? D.mine.ranking : D.ranking;
     const passate = stagioniPassate(D), vuota = !D.ranking.some(p => p.w + p.l), PS = premiSettimana();
     h = top("Albo della Gloria", `${g.name} · stagione ${D.anno}`) +
-      (vuota && passate.length ? `<p class="hint" style="margin:0 18px 8px">🎉 Nuova stagione: si riparte tutti da 1200. La classifica del ${passate[0]} è nell'Archivio.</p>` : "") +
+      (vuota && passate.length ? `<p class="hint" style="margin:0 18px 8px">🎉 Nuova stagione: si riparte tutti da 1000. La classifica del ${passate[0]} è nell'Archivio.</p>` : "") +
       (D.mine || D.doppi.length ? `<div class="seg" id="c-vista" style="margin:0 14px 4px"><button data-v="generale" class="${mia || dop ? "" : "on"}">Generale</button>${D.mine ? `<button data-v="mia" class="${mia ? "on" : ""}">Dal mio ingresso</button>` : ""}${D.doppi.length ? `<button data-v="doppio" class="${dop ? "on" : ""}">Doppio</button>` : ""}</div>
         <p class="hint" style="margin:6px 18px 0">${dop ? "Solo le partite in doppio: la coppia vale la media dei due, e i compagni prendono gli stessi punti." : mia ? `Conta solo le partite in singolo dal ${dlab(D.mine.dal)}, da quando fai parte del gruppo.` : "Conta tutte le partite in singolo del gruppo."}</p>` : "") +
       `<div class="card">${dop && !R.length ? `<p class="empty">Ancora nessun doppio confermato.</p>` : ""}${R.map((p, i) => `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)} ${(PS.icone[p.id] || []).join("")} ${lvBadge(p.id)}</b><em class="lvn">${livello(p.id).ico} ${esc(livello(p.id).nome)}</em><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
         <span class="pts">${p.elo}${p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</span></div>`).join("")}</div>
       ${PS.premi.length ? `<div class="card premi"><h3>🏅 Premi della settimana <small>${dlab(PS.da)} – ${dlab(PS.a)}</small></h3>${PS.premi.map(x => `<div class="row"><span class="pos" style="font-size:22px">${x.ico}</span>${av(P[x.id], 34)}<span class="n"><b>${esc(x.nome)}</b><em>${esc(D.name(x.id))} · ${esc(x.perche)}</em></span></div>`).join("")}
-        <p class="hint" style="margin:8px 0 0">Premi per ridere, non cambiano i punti. 🧥 = ha preso un cappotto (un set finito 11-0, 11-1 o 11-2) negli ultimi 7 giorni, 🔨 = l'ha dato, 🗿 = tre sconfitte di fila, 🥣 = sotto i 1100 punti.</p></div>` : ""}
+        <p class="hint" style="margin:8px 0 0">Premi per ridere, non cambiano i punti. 🧥 = ha preso un cappotto (un set finito 11-0, 11-1 o 11-2) negli ultimi 7 giorni, 🔨 = l'ha dato, 🗿 = tre sconfitte di fila, 🥣 = sotto i 900 punti.</p></div>` : ""}
       <div class="card"><div class="row tap" data-arch="" style="border:0;padding:2px 0"><span class="pos">📜</span><span class="n"><b>Archivio delle stagioni</b><em>${passate.length ? `Classifiche finali: ${passate.join(", ")}` : `La stagione ${D.anno} si chiude il 31 dicembre`}</em></span><b class="chev">›</b></div></div>
       ${D.daFare ? `<button class="btn pri wide" id="go-conf">${D.daFare === 1 ? (D.toFix.length ? "1 correzione da confermare" : "1 partita da confermare") : D.daFare + " cose da confermare"}</button>` : ""}
       <div class="card"><h3>Ultime partite</h3>${matchList(D.tutte.filter(m => m.status !== "rejected").slice(-5).reverse())}</div>
-      <p class="hint" style="text-align:center">Ogni anno la classifica riparte da capo: il punteggio parte da 1200 e sale o scende a ogni partita, di più se batti chi sta sopra di te. Una partita al meglio dei 3 set vale una volta e mezza una da 1 set, sia per la classifica sia per l'esperienza. Il livello sale con l'esperienza: in una partita da 3 set 10 punti se la giochi, 30 se la vinci; in doppio vale la metà.</p>`;
+      <p class="hint" style="text-align:center">Ogni anno la classifica riparte da capo: il punteggio parte da 1000 e sale o scende a ogni partita, di più se batti chi sta sopra di te. Una partita al meglio dei 3 set vale una volta e mezza una da 1 set, sia per la classifica sia per l'esperienza. Il livello sale con l'esperienza: in una partita da 3 set 10 punti se la giochi, 30 se la vinci; in doppio vale la metà.</p>`;
   } else if (S.tab === "partite" && S.sub === "diario") {   // giornale delle cronache
     const conf = D.tutte.filter(m => m.status === "confirmed").reverse().slice(0, 40), sett = {};
     conf.forEach(m => { const d = new Date(m.played_on), l = new Date(d); l.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = l.toISOString().slice(0, 10); (sett[k] = sett[k] || []).push(m); });
