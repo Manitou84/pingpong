@@ -650,7 +650,7 @@ function viewGuida(i) {
     ["🔥", "Bonus per chi vince tanto", `<p><b>Serie vincenti</b>: vinci di fila e accanto al nome compare un marchio, che sparisce alla prima sconfitta.</p>
       <table class="g-tab"><tr><td>🔥 <b>In fiamme</b></td><td>3 di fila</td></tr><tr><td>⚡ <b>Inarrestabile</b></td><td>5 di fila · <b>+2 punti</b> in classifica</td></tr><tr><td>🐉 <b>Leggenda vivente</b></td><td>8 di fila · aura di fuoco</td></tr><tr><td>10 di fila</td><td><b>+5 punti</b> in classifica</td></tr></table>
       <div class="g-box">⭐ Dalla 3ª vittoria di fila prendi <b>esperienza extra</b> (+5, +10, +15). 💰 Chi è in serie ha una <b>taglia</b>: chi lo ferma la incassa in esperienza.</div>
-      <p>🏅 Nella scheda di ognuno ci sono <b>12 imprese</b> da collezionare, e chi vince più partite nel mese è 👑 <b>Campione del mese</b> per tutto il mese dopo.</p>`],
+      <p>🏅 Nella scheda di ognuno ci sono <b>12 imprese</b> da collezionare, che <b>restano per sempre</b> (non si azzerano a gennaio), e chi vince più partite nel mese è 👑 <b>Campione del mese</b> per tutto il mese dopo.</p>`],
     ["✦", "La tua mossa", `<p>La <b>mossa</b> è la tua immagine nel gruppo: tipo <i>Racchetta di fuoco</i> o <i>Top spin del demone</i>.</p>
       <div class="g-box">🔒 Ognuno ha la <b>sua</b>: quelle già prese non si possono scegliere. È <b>obbligatoria</b> e la cambi quando vuoi dalla Gilda › Il tuo profilo.</div>
       <p>Quando vinci, sotto la partita compare <b>«Vince con ✦ la tua mossa»</b>. E più sali di livello, più la mossa si potenzia:</p>
