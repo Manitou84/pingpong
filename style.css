@@ -383,3 +383,7 @@ html[data-luce="chiaro"] body::before { opacity: .06; filter: invert(.6); }
 .foglio.novita ul { max-height: 52dvh; overflow-y: auto; margin-bottom: 14px; } .foglio.novita li { padding: 7px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.35; }
 .foglio.novita li:first-child { border-top: 0; }
 .acc-azioni .btn { width: 100%; margin: 0 0 10px; } .acc-azioni .btn:last-child { margin-bottom: 0; }
+
+/* gesto indietro: velo scuro che si schiarisce mentre la pagina scorre */
+.indietro-ombra { position: fixed; inset: 0; background: #000; opacity: .35; pointer-events: none; z-index: 0; }
+#app { will-change: auto; }

@@ -790,6 +790,7 @@ const NOVITA = [
   [13, "💡 Cassetto delle idee per proporre migliorie"],
   [13, "🏰 Nuova grafica medievale e nuova icona"],
   [13, "⚙️ Gilda riordinata: impostazioni, amministratore e guida"],
+  [13, "👈 Per tornare indietro basta scorrere dal bordo sinistro dello schermo"],
 ];
 function novitaScelte() {
   const sc = S.scelte; if (!sc) return [];
@@ -1543,6 +1544,38 @@ window.addEventListener("pageshow", assesta);
 window.addEventListener("orientationchange", () => setTimeout(assesta, 300));
 document.addEventListener("focusout", e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && setTimeout(() => { const a = document.activeElement; if (!a || !/INPUT|TEXTAREA|SELECT/.test(a.tagName)) assesta(); }, 150));
 if (window.visualViewport) visualViewport.addEventListener("resize", () => { const a = document.activeElement; if (!a || !/INPUT|TEXTAREA|SELECT/.test(a.tagName)) assesta(); });
+/* gesto «indietro» come su iPhone: si trascina dal bordo sinistro verso destra.
+   La pagina segue il dito; superata una certa distanza si torna alla pagina precedente (come il tasto ‹ in alto). */
+(function () {
+  const BORDO = 28, SOGLIA = 90;
+  let x0 = 0, y0 = 0, dx = 0, attivo = false, deciso = false, ombra = null;
+  const app = () => document.getElementById("app");
+  const bloccato = () => !document.getElementById("back") || document.querySelector(".foglio-ov, #guida-ov") ||
+    (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+  const metti = (x, anim) => { const a = app(); if (!a) return;
+    a.style.transition = anim ? "transform .22s ease-out" : "none"; a.style.transform = x ? `translateX(${x}px)` : "";
+    if (ombra) { ombra.style.transition = anim ? "opacity .22s ease-out" : "none"; ombra.style.opacity = Math.max(0, .35 - x / innerWidth * .35); } };
+  document.addEventListener("touchstart", e => {
+    const t = e.touches[0]; attivo = false; deciso = false; dx = 0;
+    if (e.touches.length !== 1 || t.clientX > BORDO || bloccato()) return;
+    attivo = true; x0 = t.clientX; y0 = t.clientY;
+  }, { passive: true });
+  document.addEventListener("touchmove", e => {
+    if (!attivo) return; const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
+    if (!deciso) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      if (Math.abs(my) > Math.abs(mx) || mx < 0) { attivo = false; return; }   // scorrimento in verticale: non è il gesto
+      deciso = true; ombra = document.createElement("div"); ombra.className = "indietro-ombra"; document.body.appendChild(ombra); }
+    dx = Math.max(0, mx); metti(dx, false); if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  const fine = () => {
+    if (!attivo || !deciso) { attivo = false; return; } attivo = false;
+    const o = ombra; ombra = null;
+    if (dx > SOGLIA) { metti(innerWidth, true); setTimeout(() => { const b = document.getElementById("back"); if (b) b.click(); metti(0, false); if (o) o.remove(); }, 200); }
+    else { ombra = o; metti(0, true); setTimeout(() => { if (o) o.remove(); ombra = null; }, 230); }
+  };
+  document.addEventListener("touchend", fine); document.addEventListener("touchcancel", fine);
+})();
+
 let nascostaDa = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { nascostaDa = Date.now(); return; }
