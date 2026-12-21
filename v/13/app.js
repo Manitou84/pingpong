@@ -681,35 +681,53 @@ function forza(m) {
   if (vinti.every(([w, l]) => w - l <= 2) || pl >= pw * .9) return "tirata";
   return "";
 }
-function cronaca(m) {
-  if (m.status !== "confirmed") return "";
+function cronacaDati(m) {
   const D = S.data, W = vincitori(m), L = perdenti(m), pl = m.doppio;
   const V = W.map(D.name).join(" e "), P = L.map(D.name).join(" e "), mo = mossaDi(W[0]), M = mo ? mo.n : "colpo segreto";
   const sw = setW(m), rimonta = sw.length >= 2 && sw[0][0] < sw[0][1], fz = forza(m), combattuta = sw.length >= 3 || sw.some(([w, l]) => w > 11),
     netta = sw.length && sw.every(([w, l]) => w - l >= 5);
-  if (!L.every(sfottoOk)) return pl ? `Vittoria di ${V}. Bella partita a tutti!` : `Vittoria di ${V}. Bella partita a entrambi!`;
+  if (!L.every(sfottoOk)) return { k: "gentile", F: pl ? [`Vittoria di ${V}. Bella partita a tutti!`, `Vincono ${V} questa volta. Complimenti a tutti e quattro!`, `Bel duello: la spuntano ${V}. Alla prossima!`, `Onore a ${V} per la vittoria e a ${P} per la sfida.`]
+    : [`Vittoria di ${V}. Bella partita a entrambi!`, `${V} vince questa volta. Complimenti a tutti e due!`, `Bel duello: la spunta ${V}. Alla prossima!`, `Onore a ${V} per la vittoria e a ${P} per la sfida.`, `${V} vince, ${P} combatte fino in fondo. Bravi!`] };
   const F = pl ? {
-    cappotto: [`${P} sono stati spazzati via come polvere dal pavimento della taverna. Un set da dimenticare!`, `${V} hanno servito a ${P} un cappotto fumante. Si consiglia una sciarpa.`],
-    rival: [`La profezia si è compiuta: ${V} hanno abbattuto la nemica giurata. ${P} meditano vendetta.`],
-    rimonta: [`${P} pregustavano già la vittoria… poi ${V} hanno risvegliato il drago. Rimonta!`],
-    distruttiva: [`Non è stata una partita, è stato un saccheggio: ${V} hanno raso al suolo ${P}.`, `${P} cercano ancora la pallina sotto il tavolo. ${V} non hanno avuto pietà.`],
-    tirata: [`Finale al cardiopalma: ${V} vincono sul filo, ${P} a un soffio dall'impresa.`, `Due punti, solo due punti. ${V} esultano, ${P} maledicono la sorte.`],
-    combattuta: [`Battaglia epica: la spuntano ${V}, ma ${P} hanno venduto cara la pelle.`, `Sudore, sangue e racchette: vincono ${V}, ma ${P} meritano una pinta.`],
-    netta: [`${V} hanno passeggiato sul tavolo: per ${P} è stato solo un brutto sogno.`, `${P} hanno visto la pallina solo nei replay. Dominio di ${V}.`],
-    normale: [`${V} conquistano il tavolo, ${P} si ritirano a lucidare le racchette.`, `${P} giurano che la rete era storta. Vincono ${V}.`, `Vittoria pulita per ${V}. ${P} danno la colpa alla luce.`] } : {
-    cappotto: [`${P} è stato spazzato via come polvere dal pavimento della taverna. Un set da dimenticare!`, `${V} ha servito a ${P} un cappotto fumante. Si consiglia una sciarpa.`, `Si cercano volontari per raccogliere i resti di ${P}. Il ✦ ${M} non perdona.`],
-    rival: [`La profezia si è compiuta: ${V} ha abbattuto la nemica giurata. ${P} medita vendetta.`, `Nella faida eterna delle mosse, oggi trionfa il ✦ ${M}. ${P} torna nel suo antro.`],
-    rimonta: [`${P} pregustava già la vittoria… poi ${V} ha risvegliato il drago. Rimonta!`, `Mai dare per morto ${V}: sotto di un set, ha ribaltato tutto. ${P} ancora se lo chiede.`],
-    distruttiva: [`Non è stata una partita, è stato un saccheggio: ${V} ha raso al suolo ${P}.`, `${P} cerca ancora la pallina sotto il tavolo. Il ✦ ${M} di ${V} non ha avuto pietà.`,
+    cappotto: [`${P} sono usciti dal set senza un graffio… e senza un punto. Cappotto di ${V}.`, `${P} sono stati spazzati via come polvere dal pavimento della taverna. Un set da dimenticare!`, `${V} hanno servito a ${P} un cappotto fumante. Si consiglia una sciarpa.`],
+    rival: [`Antica faida, nuovo capitolo: ${V} piegano la nemica di sempre. ${P} giurano vendetta.`, `La profezia si è compiuta: ${V} hanno abbattuto la nemica giurata. ${P} meditano vendetta.`],
+    rimonta: [`Sembrava finita, poi ${V} si sono rialzati. ${P} non ci credono ancora.`, `${P} pregustavano già la vittoria… poi ${V} hanno risvegliato il drago. Rimonta!`],
+    distruttiva: [`${V} sono passati sopra ${P} come un carro da guerra.`, `Il villaggio di ${P} è stato messo a ferro e fuoco da ${V}.`, `Non è stata una partita, è stato un saccheggio: ${V} hanno raso al suolo ${P}.`, `${P} cercano ancora la pallina sotto il tavolo. ${V} non hanno avuto pietà.`],
+    tirata: [`Un soffio, un niente: vincono ${V}, ${P} recriminano.`, `Il fato ha lanciato la moneta ed è caduta dalla parte di ${V}.`, `Finale al cardiopalma: ${V} vincono sul filo, ${P} a un soffio dall'impresa.`, `Due punti, solo due punti. ${V} esultano, ${P} maledicono la sorte.`],
+    combattuta: [`Scambi infiniti, cuori in gola: alla fine alzano le braccia ${V}. Onore a ${P}.`, `Fino all'ultimo colpo: la spuntano ${V}, ma ${P} hanno fatto tremare le mura.`, `Battaglia epica: la spuntano ${V}, ma ${P} hanno venduto cara la pelle.`, `Sudore, sangue e racchette: vincono ${V}, ma ${P} meritano una pinta.`],
+    netta: [`Nessuna storia: ${V} comandano dall'inizio alla fine, ${P} inseguono l'ombra.`, `${P} cercavano un varco, ${V} hanno chiuso tutte le porte del castello.`, `${V} hanno passeggiato sul tavolo: per ${P} è stato solo un brutto sogno.`, `${P} hanno visto la pallina solo nei replay. Dominio di ${V}.`],
+    normale: [`Le trombe suonano per ${V}: ${P} tornano alla locanda a testa bassa.`, `${V} piantano il loro stendardo sul tavolo. ${P} lo guardano da lontano.`, `${P} avevano un piano. ${V} avevano le racchette. Hanno vinto le racchette.`, `Gioco di squadra da manuale: vincono ${V}, ${P} litigano su chi doveva prenderla.`, `${V} brindano insieme, ${P} si dividono il conto.`, `Il tavolo parla chiaro: oggi comandano ${V}. ${P} prendono appunti.`, `${P} giurano di aver giocato in tre contro due. Vincono ${V}.`, `I cronisti del regno annotano: vittoria di ${V}, ${P} ci riproveranno.`, `${V} escono dall'arena tra gli applausi, ${P} dalla porta sul retro.`, `Coppia d'acciaio: ${V} non hanno lasciato scampo a ${P}.`, `${P} hanno lottato con coraggio, ma il destino aveva già scelto ${V}.`, `${V} riscuotono la gloria, ${P} solo una pacca sulla spalla.`, `Il menestrello canta di ${V}. ${P} cambiano taverna per stasera.`, `${P} si guardano in faccia e si danno la colpa a vicenda. Vincono ${V}.`, `${V} conquistano il tavolo, ${P} si ritirano a lucidare le racchette.`, `${P} giurano che la rete era storta. Vincono ${V}.`, `Vittoria pulita per ${V}. ${P} danno la colpa alla luce.`] } : {
+    cappotto: [`Un set senza graffi… e senza punti per ${P}. Cappotto di ${V}.`, `${P} è stato spazzato via come polvere dal pavimento della taverna. Un set da dimenticare!`, `${V} ha servito a ${P} un cappotto fumante. Si consiglia una sciarpa.`, `Si cercano volontari per raccogliere i resti di ${P}. Il ✦ ${M} non perdona.`],
+    rival: [`Antica faida, nuovo capitolo: il ✦ ${M} di ${V} piega la nemica di sempre. ${P} giura vendetta.`, `Due mosse nemiche, un solo vincitore: ${V}. ${P} affila la lama per la prossima.`, `La profezia si è compiuta: ${V} ha abbattuto la nemica giurata. ${P} medita vendetta.`, `Nella faida eterna delle mosse, oggi trionfa il ✦ ${M}. ${P} torna nel suo antro.`],
+    rimonta: [`Sembrava finita, i bardi avevano già scritto la sconfitta. Poi ${V} ha ripreso in mano la spada. ${P} non ci crede ancora.`, `${V} era all'angolo, ${P} pregustava la festa: la festa l'ha fatta ${V}.`, `${P} pregustava già la vittoria… poi ${V} ha risvegliato il drago. Rimonta!`, `Mai dare per morto ${V}: sotto di un set, ha ribaltato tutto. ${P} ancora se lo chiede.`],
+    distruttiva: [`${V} travolge ${P} come un carro da guerra. Restano solo le ruote.`, `Il villaggio di ${P} è stato messo a ferro e fuoco dal ✦ ${M}.`, `Non è stata una partita, è stato un saccheggio: ${V} ha raso al suolo ${P}.`, `${P} cerca ancora la pallina sotto il tavolo. Il ✦ ${M} di ${V} non ha avuto pietà.`,
       `I corvi volano bassi sulle rovine di ${P}: ${V} ha distrutto tutto.`, `${P} ha chiesto l'armistizio a metà partita. ${V} ha rifiutato.`],
-    tirata: [`Finale al cardiopalma: ${V} vince sul filo, ${P} a un soffio dall'impresa.`, `Due punti, solo due punti. ${V} esulta, ${P} maledice la sorte e la rete.`,
+    tirata: [`Un soffio, una corda di liuto, un niente: ${V} vince, ${P} recrimina.`, `Il fato ha lanciato la moneta ed è caduta dalla parte di ${V}. ${P} chiede di rilanciarla.`, `Finale al cardiopalma: ${V} vince sul filo, ${P} a un soffio dall'impresa.`, `Due punti, solo due punti. ${V} esulta, ${P} maledice la sorte e la rete.`,
       `Lame incrociate fino all'ultimo scambio: la spunta ${V}, ma ${P} esce a testa alta.`],
-    combattuta: [`Battaglia epica: ${V} la spunta, ma ${P} vende cara la pelle.`, `Sudore, sangue e racchette: vince ${V}, ma ${P} merita una pinta.`, `I bardi canteranno di questa sfida. Alla fine la spunta ${V}.`],
-    netta: [`${V} ha passeggiato sul tavolo: per ${P} è stato solo un brutto sogno.`, `Il ✦ ${M} di ${V} non ha lasciato scampo: ${P} torna a casa a piedi.`, `${P} ha visto la pallina solo nei replay. Dominio di ${V}.`],
-    normale: [`${V} conquista il tavolo, ${P} si ritira a lucidare la racchetta.`, `${P} giura che la rete era storta. Vince ${V}.`, `Vittoria pulita per ${V}. ${P} dà la colpa alla luce.`, `${V} incassa la vittoria e offre da bere. ${P} paga il conto.`] };
+    combattuta: [`Scambi infiniti, cuori in gola: alla fine alza le braccia ${V}. Onore a ${P}.`, `Una battaglia da raccontare ai nipoti: vince ${V}, ma ${P} ha fatto tremare le mura.`, `Fino all'ultimo colpo, fino all'ultima goccia di sudore: la spunta ${V}.`, `Battaglia epica: ${V} la spunta, ma ${P} vende cara la pelle.`, `Sudore, sangue e racchette: vince ${V}, ma ${P} merita una pinta.`, `I bardi canteranno di questa sfida. Alla fine la spunta ${V}.`],
+    netta: [`${V} ha danzato sul tavolo come un giullare a corte. ${P} ha solo applaudito.`, `Nessuna storia: ${V} comanda dall'inizio alla fine, ${P} insegue l'ombra.`, `${P} cercava un varco, ${V} ha chiuso tutte le porte del castello.`, `${V} ha passeggiato sul tavolo: per ${P} è stato solo un brutto sogno.`, `Il ✦ ${M} di ${V} non ha lasciato scampo: ${P} torna a casa a piedi.`, `${P} ha visto la pallina solo nei replay. Dominio di ${V}.`],
+    normale: [`Le trombe suonano per ${V}: ${P} torna alla locanda a testa bassa.`, `${V} pianta il suo stendardo sul tavolo. ${P} lo guarda da lontano.`, `Il ✦ ${M} colpisce ancora: ${P} non ha trovato contromosse.`, `${P} aveva un piano. ${V} aveva una racchetta. Ha vinto la racchetta.`, `Un altro nome nell'elenco delle vittime di ${V}: oggi tocca a ${P}.`, `${V} vince e saluta la folla. ${P} saluta il pavimento.`, `Cronaca breve: è arrivato ${V}, ha giocato, ha vinto. ${P} conferma.`, `${P} chiede la rivincita al locandiere. ${V} sorride e lucida il trofeo.`, `Gli scudieri di ${V} festeggiano, quelli di ${P} cercano scuse credibili.`, `${V} ha fatto girare la pallina come una moneta d'oro: è uscito il suo lato. ${P} chiede di rilanciarla.`, `${P} giura di aver giocato con la mano sbagliata. ${V} non ci crede.`, `Il tavolo ha un nuovo padrone per oggi: ${V}. ${P} torna in panchina.`, `${V} esce dall'arena tra gli applausi. ${P} esce dalla porta sul retro.`, `Duello concluso: la spada di ${V} era più affilata di quella di ${P}.`, `${P} ha lottato con coraggio, ma il destino aveva già scelto ${V}.`, `Un colpo, un altro, un altro ancora: ${V} non si ferma, ${P} sì.`, `${V} riscuote la gloria, ${P} riscuote solo una pacca sulla spalla.`, `I cronisti del regno annotano: vittoria di ${V}, ${P} ci riproverà.`, `${P} voleva l'impresa, ${V} gli ha lasciato solo la cronaca.`, `Il ✦ ${M} di ${V} ha parlato chiaro. ${P} ascolta in silenzio.`, `${V} si prende la partita e pure l'ultima fetta di torta. ${P} resta a digiuno.`, `Il menestrello accorda il liuto: «Ha vinto ${V}», canta. ${P} si tappa le orecchie.`, `Da sfidante a scudiero in una sola partita: giornata storta per ${P}. Vince ${V}.`, `${V} timbra un'altra vittoria nel registro della gilda. ${P} strappa la pagina.`, `Nemmeno la pozione portafortuna ha salvato ${P}: vince ${V}.`, `${V} gioca, ${P} insegue. Alla fine il tavolo dà ragione a ${V}.`, `${P} aveva scaldato i muscoli per niente: oggi è giornata di ${V}.`, `Il trono della taverna, per stasera, è di ${V}. ${P} porta i boccali.`, `${V} conquista il tavolo, ${P} si ritira a lucidare la racchetta.`, `${P} giura che la rete era storta. Vince ${V}.`, `Vittoria pulita per ${V}. ${P} dà la colpa alla luce.`, `${V} incassa la vittoria e offre da bere. ${P} paga il conto.`] };
   const k = cappotto(m) ? "cappotto" : vittoriaRivale(m).length ? "rival" : rimonta ? "rimonta" : fz === "distruttiva" ? "distruttiva" : fz === "tirata" ? "tirata"
     : combattuta ? "combattuta" : netta ? "netta" : "normale";
-  return F[k][hashN(m.id, F[k].length)];
+  return { k, F: F[k] };
+}
+/* la frase di ogni partita: scelta una volta per tutte, in ordine di tempo, evitando di ripetere
+   una delle frasi usate nelle ultime partite dello stesso tipo (così due cronache vicine non sono mai uguali) */
+function cronaca(m) {
+  if (m.status !== "confirmed") return "";
+  const D = S.data, x = cronacaDati(m), conf = D.tutte.filter(y => y.status === "confirmed");
+  const firma = conf.length + "|" + (conf[conf.length - 1] || {}).id + "|" + D.members.map(y => y.no_sfotto ? 1 : 0).join("");
+  if (D._frasiFirma !== firma) {
+    D._frasiFirma = firma; D._frasi = {}; const recenti = [];
+    conf.slice().sort((a, b) => String(a.played_on).localeCompare(String(b.played_on)) || String(a.created_at).localeCompare(String(b.created_at))).forEach(y => {
+      const d = cronacaDati(y), n = d.F.length, finestra = Math.min(n - 1, 14);
+      let i = hashN(y.id, n);
+      for (let t = 0; t < n; t++) { const c = (i + t) % n; if (!recenti.slice(-40).filter(r => r[0] === d.k).slice(-finestra).some(r => r[1] === c)) { i = c; break; } }
+      D._frasi[y.id] = i; recenti.push([d.k, i]);
+    });
+  }
+  const i = D._frasi[m.id];
+  return x.F[i != null && i < x.F.length ? i : hashN(m.id, x.F.length)];
 }
 const EMOJI = ["🔥", "😂", "🥶", "🫡", "🤡"];
 function reazioniHtml(m, tocca) {
