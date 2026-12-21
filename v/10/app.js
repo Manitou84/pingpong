@@ -585,7 +585,11 @@ function viewGuida(i) {
   const A = window.AVATARS || {}, ic = k => A[k] ? A[k].svg : "";
   const esAura = [["", "Lv 1–2"], ["aura1", "Lv 3–4 bronzo"], ["aura2", "Lv 5–6 argento"], ["aura3", "Lv 7–8 oro"], ["aura4", "Lv 9 fuoco"]];
   const P = [
-    ["🏓", "Benvenuto in Ping Pong!", `<p>Qui tieni la <b>classifica</b>, le <b>partite</b> e i <b>tornei</b> del gruppo.</p>
+    ["🛡️", "Benvenuto, gentiluomo", `<p>Questa non è solo un'app per segnare partite di ping pong.</p>
+      <p>È un <b>campo d'onore</b>: qui si sfidano <b>gentiluomini e gentildonne</b> della racchetta, ognuno con la sua <b>mossa</b>, il suo <b>livello</b> e la sua <b>reputazione</b> da difendere.</p>
+      <div class="g-box">⚔️ Si combatte duro al tavolo, si rispettano le regole, si confermano i risultati con lealtà… e poi ci si prende in giro alla taverna. Con stile.</div>
+      <p class="g-motto">«Vinci con onore, perdi con dignità,<br>sfotti con eleganza.»</p>`],
+    ["🏓", "Il campo di battaglia", `<p>Qui tieni la <b>classifica</b>, le <b>partite</b> e i <b>tornei</b> del gruppo.</p>
       <div class="g-tabs"><span>📊 <b>Gloria</b> la classifica: chi è il più forte</span><span>🗂️ <b>Cronache</b> lo storico delle partite e quelle da confermare</span><span>➕ <b>Duello</b> segna una nuova partita</span><span>🏆 <b>Giostre</b> i tornei: gironi ed eliminazione diretta</span><span>👥 <b>Gilda</b> il gruppo: giocatori, profilo e impostazioni</span></div>`],
     ["➕", "Segnare una partita", `<ol><li>Tocca <b>Duello</b> e scegli <b>Singolo</b> o <b>Doppio</b>.</li><li>Scegli l'avversario (nel doppio: prima il tuo compagno, poi la squadra avversaria).</li><li>Scegli <b>1 set</b> o <b>3 set</b> e scrivi i punteggi.</li></ol>
       <div class="g-box">✅ La partita conta solo quando l'hanno <b>confermata tutti i giocatori</b>. Se il punteggio è sbagliato tocca <b>Non è andata così</b> e correggilo: poi lo confermano gli altri.</div>`],

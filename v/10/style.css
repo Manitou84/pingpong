@@ -235,3 +235,4 @@ p.sfo { margin: 6px 0; font-size: 14px; line-height: 1.4; }
 .g-reaz { display: flex; justify-content: space-between; gap: 4px; margin: 12px 0; } .g-reaz span { display: grid; justify-items: center; gap: 4px; font-size: 30px; flex: 1; background: var(--card); border-radius: 14px; padding: 8px 0; }
 .g-reaz small { font-size: 10.5px; color: var(--muted); }
 .g-tab td { text-align: left !important; vertical-align: top; } .g-tab td + td { color: var(--text2); }
+.g-motto { text-align: center; font-style: italic; font-weight: 650; color: var(--accInk) !important; margin-top: 14px !important; font-size: 15px; }
