@@ -658,17 +658,21 @@ function viewGuida(i) {
     ["📊", "Punti e classifica", `<p>Tutti partono da <b>1000 punti</b>. A ogni partita <b>chi vince prende punti dall'avversario</b>: così la classifica dice chi è più forte adesso, non chi gioca di più.</p>
       <table class="g-tab"><tr><td>Batti uno <b>più forte</b></td><td>tanti punti 🔥</td></tr><tr><td>Batti uno <b>alla pari</b></td><td>metà posta</td></tr><tr><td>Batti uno <b>più debole</b></td><td>pochi punti</td></tr><tr><td>Posta massima</td><td>20 (1 set) · <b>30</b> (3 set)</td></tr></table>
       <p class="hint">Es.: tu e Marco a 1000, vinci al meglio dei 3 → 1015 a 985.</p>
-      <p>Classifiche: <b>Generale</b>, <b>Dal mio ingresso</b> e <b>Doppio</b>.</p>`],
+`],
     ["🎆", "Ogni anno si riparte", `<p>La classifica vale per l'<b>anno solare</b>: il <b>31 dicembre</b> si chiude e a gennaio tutti ripartono da 1000.</p>
-      <div class="g-box">📜 Le classifiche finali restano nell'<b>Archivio delle stagioni</b>, in fondo alla pagina <b>Gloria</b>, con il podio 🥇🥈🥉 e i tornei vinti.</div>`],
+      <div class="g-box">📜 Le classifiche finali restano nell'<b>Archivio delle stagioni</b>, in fondo alla pagina <b>Gloria</b>, con il podio 🥇🥈🥉 e i tornei vinti.</div>
+      <p>Le classifiche sono tre: <b>Generale</b>, <b>Dal mio ingresso</b> (solo le partite da quando sei nel gruppo) e <b>Doppio</b>, separata dal singolo.</p>`],
     ["⭐", "Livelli ed esperienza", `<p>Il <b>livello</b> invece non si azzera mai: sale con l'esperienza di tutte le partite giocate.</p>
       <table class="g-tab"><tr><th></th><th>1 set</th><th>3 set</th></tr><tr><td>Partita giocata</td><td>7</td><td>10</td></tr><tr><td>Partita vinta</td><td>20</td><td><b>30</b></td></tr></table>
-      <p class="hint">In doppio l'esperienza vale la metà.</p>
+      <div class="g-box">👥 In doppio l'esperienza vale la metà. Il livello si vede accanto al nome, con il suo titolo: più sali, più la tua mossa si potenzia.</div>`],
+    ["🏰", "I nove livelli", `<p>Dalla taverna al trono: ecco la scalata.</p>
       <div class="g-lv">${LIVELLI.map(([x, n, e], k) => `<span>${e} <b>Lv ${k + 1}</b> ${esc(n)}</span>`).join("")}</div>`],
-    ["🔥", "Bonus per chi vince tanto", `<p><b>Serie vincenti</b>: vinci di fila e accanto al nome compare un marchio, che sparisce alla prima sconfitta.</p>
-      <table class="g-tab"><tr><td>🔥 <b>In fiamme</b></td><td>3 di fila</td></tr><tr><td>⚡ <b>Inarrestabile</b></td><td>5 di fila · <b>+2 punti</b> in classifica</td></tr><tr><td>🐉 <b>Leggenda vivente</b></td><td>8 di fila · aura di fuoco</td></tr><tr><td>10 di fila</td><td><b>+5 punti</b> in classifica</td></tr></table>
-      <div class="g-box">⭐ Dalla 3ª vittoria di fila prendi <b>esperienza extra</b> (+5, +10, +15). 💰 Chi è in serie ha una <b>taglia</b>: chi lo ferma la incassa in esperienza.</div>
-      <p>🏅 Nella scheda di ognuno ci sono <b>14 imprese</b> da collezionare, che <b>restano per sempre</b> (non si azzerano a gennaio); alcune sbloccano ✨ <b>mosse speciali</b> con la cornice d'oro, e chi vince più partite nel mese è 👑 <b>Campione del mese</b> per tutto il mese dopo.</p>`],
+    ["🔥", "Serie vincenti", `<p>Vinci di fila e accanto al nome compare un marchio, che sparisce alla prima sconfitta.</p>
+      <table class="g-tab"><tr><td>🔥 <b>In fiamme</b></td><td>3 di fila</td></tr><tr><td>⚡ <b>Inarrestabile</b></td><td>5 di fila · <b>+2 punti</b></td></tr><tr><td>🐉 <b>Leggenda vivente</b></td><td>8 di fila · aura di fuoco</td></tr><tr><td>Dieci di fila</td><td><b>+5 punti</b> in classifica</td></tr></table>
+      <div class="g-box">⭐ Dalla 3ª vittoria di fila prendi <b>esperienza extra</b> (+5, +10, +15). 💰 Chi è in serie ha una <b>taglia</b>: chi lo ferma la incassa in esperienza.</div>`],
+    ["🏅", "Imprese e mosse speciali", `<p>Nella scheda di ognuno ci sono <b>14 imprese</b> da collezionare: prima vittoria, 10, 50, 100, 150 e 200 vittorie, serie, rimonte, cappotti… Restano <b>per sempre</b>, non si azzerano a gennaio.</p>
+      <div class="g-box">✨ Alcune imprese sbloccano le <b>mosse speciali</b> con la cornice d'oro, come il <i>Drago d'oro</i> o la <i>Corona dei mille regni</i>.</div>
+      <p>👑 Chi vince più partite nel mese è <b>Campione del mese</b> e porta la corona per tutto il mese dopo.</p>`],
     ["✦", "La tua mossa", `<p>La <b>mossa</b> è la tua immagine nel gruppo: tipo <i>Racchetta di fuoco</i> o <i>Top spin del demone</i>.</p>
       <div class="g-box">🔒 Ognuno ha la <b>sua</b>: quelle già prese non si possono scegliere. È <b>obbligatoria</b> e la cambi quando vuoi dalla Gilda › Il tuo profilo.</div>
       <p>Quando vinci, sotto la partita compare <b>«Vince con ✦ la tua mossa»</b>. E più sali di livello, più la mossa si potenzia:</p>
@@ -679,15 +683,15 @@ function viewGuida(i) {
     ["😜", "Sfottò: le cronache", `<p>Qui ci si prende in giro, ma con gentilezza: solo frasi scritte dall'app, mai testo libero, e <b>nessuno sfottò cambia i punti</b>.</p>
       <p><b>📜 Cronaca epica</b>: sotto ogni partita confermata i bardi raccontano com'è andata, in base al punteggio:</p>
       <div class="g-cron"><i>«Il ✦ Top spin del demone di Marco non ha lasciato scampo: Luca torna a casa a piedi.»</i><small>vittoria netta</small></div>
-      <div class="g-cron"><i>«Luca pregustava già la vittoria… poi Marco ha risvegliato il drago. Rimonta!»</i><small>rimonta</small></div>
       <p>Tutte le cronache, settimana per settimana, sono nel <b>📰 Diario della taverna</b>, in cima a <b>Cronache</b>.</p>`],
     ["🔥", "Sfottò: le reazioni", `<p>Apri una partita confermata e reagisci con un'emoji. Una sola per partita: tocca di nuovo per toglierla.</p>
       <div class="g-reaz"><span>🔥<small>che colpi!</small></span><span>😂<small>che ridere</small></span><span>🥶<small>gelato</small></span><span>🫡<small>rispetto</small></span><span>🤡<small>pagliaccio</small></span></div>
       <div class="g-box">👀 Tutti vedono chi ha reagito e con cosa. Nell'elenco delle partite compaiono i conteggi, tipo <b>😂 3 🔥 1</b>.</div>`],
     ["🏅", "Sfottò: premi e marchi", `<p>Ogni <b>lunedì</b> arrivano i premi scherzosi della settimana prima, in cima alla pagina <b>Gloria</b>:</p>
-      <table class="g-tab"><tr><td>🥄 <b>Cucchiaio di legno</b></td><td>più sconfitte</td></tr><tr><td>🧱 <b>Muro di gomma</b></td><td>più partite perse al 3° set</td></tr><tr><td>🎭 <b>Re del dramma</b></td><td>più rimonte subite</td></tr><tr><td>🐢 <b>Bradipo del tavolo</b></td><td>nessuna partita in settimana</td></tr></table>
-      <p>E accanto al nome compaiono dei <b>marchi</b>:</p>
-      <table class="g-tab"><tr><td>🧥 / 🔨</td><td>ha preso / ha dato un <b>cappotto</b> (un set 11-0, 11-1 o 11-2), per 7 giorni</td></tr><tr><td>🗿</td><td><b>Pietrificato</b>: 3 sconfitte di fila, la foto diventa di pietra fino alla prima vittoria</td></tr><tr><td>🥣</td><td><b>Mendicante di punti</b>: sotto i 900 punti</td></tr></table>`],
+      <table class="g-tab"><tr><td>🥄 <b>Cucchiaio di legno</b></td><td>più sconfitte</td></tr><tr><td>🧱 <b>Muro di gomma</b></td><td>più partite perse al 3° set</td></tr><tr><td>🎭 <b>Re del dramma</b></td><td>più rimonte subite</td></tr><tr><td>🐢 <b>Bradipo del tavolo</b></td><td>nessuna partita in settimana</td></tr></table>`],
+    ["🧥", "Sfottò: i marchi", `<p>Accanto al nome compaiono dei <b>marchi</b>, che vanno e vengono:</p>
+      <table class="g-tab"><tr><td>🧥 / 🔨</td><td>ha preso / ha dato un <b>cappotto</b> (un set 11-0, 11-1 o 11-2), per 7 giorni</td></tr><tr><td>🗿</td><td><b>Pietrificato</b>: 3 sconfitte di fila, la foto diventa di pietra fino alla prima vittoria</td></tr><tr><td>🥣</td><td><b>Mendicante di punti</b>: sotto i 900 punti</td></tr></table>
+      <p class="hint">Nessun marchio cambia i punti.</p>`],
     ["⚔️", "Sfottò: vendette e soprannomi", `<p>Nella <b>scheda di ogni giocatore</b> trovi il riquadro 😜 Sfottò:</p>
       <div class="g-box">⚔️ <b>Vendetta in sospeso</b>: se l'ultima partita contro di lui l'hai persa, te lo ricorda finché non lo batti. Se l'hai vinta tu: «😎 medita vendetta».</div>
       <div class="g-box">🏷️ <b>Soprannome</b>: dopo 5 sconfitte contro la stessa persona diventi «Il cliente preferito di…».</div>
@@ -711,7 +715,7 @@ function viewGuida(i) {
     const prova = document.createElement("div"); prova.className = "g-sheet g-misura"; document.body.appendChild(prova);
     S.guidaH = Math.max(...P.map((_, k) => { prova.innerHTML = foglio(k); return prova.scrollHeight; })); S.guidaW = innerWidth; prova.remove();
   }
-  ov.innerHTML = `<div class="g-sheet" role="dialog" aria-label="Guida" style="height:min(${S.guidaH}px, 92dvh)">${foglio(i)}</div>`;
+  ov.innerHTML = `<div class="g-sheet" role="dialog" aria-label="Guida" style="height:min(${S.guidaH}px, 96dvh)">${foglio(i)}</div>`;
   ov.querySelector(".g-sheet").scrollTop = 0;
   const fine = () => { try { localStorage.setItem("pp-guida-" + uid(), "1"); } catch (e) { } S.guida = null; ov.remove(); draw(); };
   $("#g-av").onclick = () => ultima ? fine() : viewGuida(i + 1);
