@@ -453,3 +453,9 @@ html, body { touch-action: manipulation; } button, a, .tap, [data-tab] { touch-a
 .lockscr .lk-err { min-height: 1.4em; margin: 8px 0 0; max-width: 300px; }
 .lockscr .lk-pw { position: absolute; bottom: calc(28px + env(safe-area-inset-bottom)); border: 0; background: none; color: var(--muted); font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; padding: 10px 16px; }
 .lockscr .lk-face { width: 104px; height: 104px; border-radius: 30px; box-shadow: 0 12px 30px -10px rgba(0,0,0,.5), inset 0 0 0 1px var(--line); } .lockscr .lk-face svg { width: 58px; height: 58px; }
+
+/* regolamento */
+.regole ul { margin: 6px 0; padding-left: 18px; font-size: 14px; line-height: 1.45; } .regole li { margin: 4px 0; } .regole p { font-size: 14px; line-height: 1.45; margin: 6px 0; }
+.regole .g-tab { background: var(--bg2, rgba(127,127,127,.08)); } .regole .g-tab td:last-child { text-align: right; } .regole .g-tab td { font-size: 13px; }
+.reg-imp > div { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); } .reg-imp > div:last-child { border-bottom: 0; }
+.reg-imp span { font-size: 20px; width: 26px; text-align: center; flex: none; } .reg-imp p { margin: 0 !important; } .reg-imp b { display: block; font-size: 14px; } .reg-imp small { color: var(--muted); font-size: 13px; }

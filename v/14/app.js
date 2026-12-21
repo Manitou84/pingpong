@@ -536,6 +536,53 @@ function serie(D) {
 const segnoSerie = id => { const n = (S.data.serie.cur || {})[id] || 0; return SERIE.find(([k]) => n >= k) || null; };
 
 
+/* ---------- regolamento completo del punteggio (Gilda › Regolamento): i numeri vengono dalle stesse regole del calcolo ---------- */
+function regolamento() {
+  const C = (tit, corpo) => `<div class="card regole"><h3>${tit}</h3>${corpo}</div>`;
+  const tab = (th, righe) => `<table class="g-tab"><tr>${th.map(x => `<th>${x}</th>`).join("")}</tr>${righe.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</table>`;
+  const xpS = (v, p) => Math.round((v ? 30 : 10) * p / 3), xpD = (v, p) => Math.round((v ? 15 : 5) * p / 3);
+  const spec = Object.entries(window.AVATAR_SPECIALI || {}).map(([a, k]) => { const i = IMPRESE.find(x => x[0] === k); return i && AVATARS[a] ? [`${i[1]} ${i[2]}`, `✦ ${esc(AVATARS[a].n)}`] : null; }).filter(Boolean);
+  return C("🏓 1. Set e partite", `<ul>
+      <li>Il set si gioca a <b>21 punti</b>. Se si arriva <b>20-20</b> si va ai vantaggi: vince chi va avanti di <b>2</b> (22-20, 25-23…).</li>
+      <li>Prima della partita, o alla creazione del torneo, si può scegliere il set a <b>11 punti</b>: stesse regole, vantaggi dal <b>10-10</b>.</li>
+      <li>Si gioca <b>al meglio di 1 set</b> o <b>al meglio di 3 set</b> (vince chi ne prende 2: dopo un 2-0 il terzo non si gioca).</li>
+      <li>Si può anche segnare <b>solo chi ha vinto</b>, senza punteggi: conta come una partita da 1 set.</li></ul>`)
+    + C("✅ 2. Quando una partita conta", `<ul>
+      <li>Una partita libera entra in classifica solo quando l'hanno <b>confermata tutti i giocatori</b>.</li>
+      <li>Le partite giocate <b>più di 7 giorni fa</b> le approva anche un amministratore.</li>
+      <li>Le partite dei <b>tornei</b> contano subito, senza conferma.</li>
+      <li>Un risultato sbagliato si corregge con <b>Non è andata così</b>: la correzione vale quando la confermano gli altri.</li></ul>`)
+    + C("🏆 3. Classifica della stagione", `<p>Tutti partono da <b>1000 punti</b> e la classifica <b>riparte da capo ogni anno</b> (il 1° gennaio). A ogni partita il vincitore prende punti e il perdente perde gli stessi punti.</p>
+      ${tab(["", "1 set", "3 set"], [["Punti in palio", "20", "<b>30</b>"], ["Contro uno alla pari", "+10 / −10", "+15 / −15"]])}
+      <ul><li>Batti uno <b>più forte</b> di te: prendi più della metà dei punti in palio, tanto di più quanto più è forte. Batti uno <b>più debole</b>: ne prendi meno.</li>
+      <li>Perdi contro uno più forte: perdi poco. Perdi contro uno più debole: perdi tanto.</li>
+      <li>Le partite dei tornei contano in classifica come le altre.</li>
+      <li><b>Bonus serie</b> (solo singolo): <b>+2</b> alla 5ª vittoria di fila, <b>+5</b> alla 10ª.</li>
+      <li>A pari punti passa avanti chi ha più vittorie meno sconfitte.</li></ul>`)
+    + C("👥 4. Classifica del doppio", `<ul><li>È una classifica a parte: anche qui si parte da <b>1000</b> e si riparte ogni anno.</li>
+      <li>Ogni coppia vale la <b>media</b> dei punti dei due compagni; i compagni vincono o perdono <b>gli stessi punti</b>.</li>
+      <li>Punti in palio come nel singolo: 20 da 1 set, 30 da 3 set.</li></ul>`)
+    + C("⚜️ 5. Tornei (giostre)", `<ul>
+      <li><b>Girone all'italiana</b>: tutti contro tutti. Ordine: vittorie, poi differenza set, poi differenza punti.</li>
+      <li><b>Eliminazione diretta</b>: tabellone fatto all'avvio in base alla classifica, i più forti si incontrano il più tardi possibile.</li>
+      <li>Una partita è finita quando qualcuno ha vinto i set necessari, con ogni set completo. Il torneo si chiude solo quando sono finite <b>tutte</b> le partite.</li>
+      <li>Il vincitore conquista l'impresa ⚜️ <b>Vincitore di torneo</b>.</li></ul>`)
+    + C("✨ 6. Esperienza e livelli", `<p>L'esperienza fa salire di livello e <b>non si azzera mai</b>: contano tutte le partite di sempre.</p>
+      ${tab(["", "Vinta", "Persa"], [["Singolo · 3 set", `<b>${xpS(1, 3)}</b>`, xpS(0, 3)], ["Singolo · 1 set", xpS(1, 2), xpS(0, 2)], ["Doppio · 3 set", xpD(1, 3), xpD(0, 3)], ["Doppio · 1 set", xpD(1, 2), xpD(0, 2)]])}
+      <h4 class="dsub">Esperienza extra</h4><ul>
+      <li><b>Serie vincente</b> (singolo e doppio): +5 alla 3ª vittoria di fila, +10 alla 4ª, <b>+15</b> dalla 5ª in poi.</li>
+      <li><b>Taglia</b>: chi è in serie da 3 o più vittorie ha una taglia sulla testa. Chi lo ferma incassa 10 esperienza per una serie di 3, 20 per 4, e così via fino a <b>50</b>. Nel doppio la taglia si divide tra i due vincitori.</li></ul>
+      <h4 class="dsub">Livelli</h4>${tab(["Livello", "Da"], LIVELLI.map(([xp, n, ic], i) => [`${i + 1}. ${ic} ${n}`, `${xp}`]))}`)
+    + C("🏅 7. Imprese", `<p>Le imprese si conquistano una volta e <b>restano per sempre</b>. Non danno punti in classifica.</p>
+      <div class="reg-imp">${IMPRESE.map(([, e, t, d]) => `<div><span>${e}</span><p><b>${t}</b><small>${d}</small></p></div>`).join("")}</div>
+      ${spec.length ? `<h4 class="dsub">Mosse speciali sbloccate dalle imprese</h4>${tab(["Impresa", "Mossa"], spec)}` : ""}`)
+    + C("🎭 8. Segni, trofei e premi scherzosi", `<ul>
+      <li>🔥 In fiamme (3 di fila), ⚡ Inarrestabile (5), 🐉 Leggenda vivente (8): segni accanto al nome finché dura la serie.</li>
+      <li>👑 <b>Campione del mese</b>: chi ha vinto più partite il mese scorso (almeno 2, senza pari merito).</li>
+      <li>⚔️ <b>Rivalità</b>: ogni mossa ha una nemica giurata. Batterla vale un <b>trofeo</b>, ma non cambia i punti.</li>
+      <li>Premi della settimana (🥄 Cucchiaio di legno, 🧱 Muro di gomma, 🎭 Re del dramma, 🐢 Bradipo del tavolo) e segni come 🔨/🧥 cappotto, 🗿 pietrificato (3 sconfitte di fila) e 🥣 mendicante (sotto i 900 punti) sono <b>solo sfottò</b>: non tolgono niente. Chi ha scelto «No, grazie» negli sfottò non li riceve.</li></ul>`);
+}
+
 /* ---------- Blasone: la bacheca personale con tutte le statistiche ---------- */
 const sezCron = () => `<div class="seg" id="c-sez" style="margin:0 14px 10px"><button data-s="classifica" class="${S.tab === "classifica" ? "on" : ""}">🏆 Classifica</button><button data-s="partite" class="${S.tab === "partite" && S.sub !== "diario" ? "on" : ""}">📜 Partite</button><button data-s="diario" class="${S.tab === "partite" && S.sub === "diario" ? "on" : ""}">📰 Diario</button></div>`;
 // la leggenda della mossa scelta (per tutti, nel Blasone e nella scheda di ogni giocatore)
@@ -832,6 +879,7 @@ const NOVITA = [
   [14, "👀 Tornei: chi non gioca li segue da osservatore; segnano e chiudono solo i giocatori"],
   [14, "✅ Tornei: controlli sui set e il torneo si chiude solo a partite finite"],
   [14, "🎯 Set a 21 punti (o a 11, se preferite): si sceglie per ogni partita e per ogni torneo"],
+  [14, "📜 Nuovo in Gilda: il Regolamento completo di punti, classifiche, esperienza e imprese"],
 ];
 function novitaScelte() {
   const sc = S.scelte; if (!sc) return [];
@@ -1211,6 +1259,8 @@ function disegna() {
       ${dev ? `<div class="card"><h3>Idee ricevute${altre.filter(x => x.stato === "nuova").length ? ` <span class="badge st-nuova">${altre.filter(x => x.stato === "nuova").length} ${altre.filter(x => x.stato === "nuova").length === 1 ? "nuova" : "nuove"}</span>` : ""}</h3>${altre.map(x => voce(x, true)).join("") || `<p class="empty">Nessuna idea dagli altri, per ora.</p>`}</div>` : ""}
       <div class="card"><h3>Le tue idee</h3>${S.idee == null ? `<p class="empty">Caricamento…</p>` : mie.map(x => voce(x, false)).join("") || `<p class="empty">Non hai ancora mandato idee.</p>`}</div>`;
     if (S.idee == null) rpc("pp_idee").then(r => { S.idee = r || []; if (S.sub === "idee") draw(); }).catch(() => { S.idee = []; if (S.sub === "idee") draw(); });
+  } else if (S.tab === "gruppo" && S.sub === "regole") {   // sottopagina: il regolamento completo del punteggio
+    h = top("Regolamento", "Come si contano punti, classifiche ed esperienza", "Gilda") + regolamento();
   } else if (S.tab === "gruppo" && S.sub === "giocatori") {   // sottopagina: tutti i giocatori
     const mem = D.members.filter(m => m.status === "approved").sort((a, b) => (b.user_id === uid()) - (a.user_id === uid()) || a.display_name.localeCompare(b.display_name));
     h = top(`Giocatori`, `${mem.length} nel gruppo`, "Gilda") + `<div class="card">${mem.map(m => { const mv = mossaDi(m.user_id); return `<div class="row tap" data-gp="${m.user_id}">${av(P[m.user_id] || { name: m.display_name, color: "#888" })}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${mv ? `✦ ${esc(mv.n)}` : ""}${m.role === "admin" ? `${mv ? " · " : ""}amministratore` : ""}</em></span><b class="chev">›</b></div>`; }).join("")}</div>
@@ -1296,6 +1346,7 @@ function disegna() {
         ${D.isAdmin ? voce("admin", "👑", "Amministratore", "Account, inviti, nome del gruppo", D.invites.length || S.newCred ? `<span class="badge">${S.newCred ? "codice pronto" : D.invites.length + (D.invites.length === 1 ? " invito" : " inviti")}</span>` : "") : ""}
         ${dev ? voce("dev", "🛠️", "Sviluppatore", `Versione ${VERSIONE} · gli altri: ${ril || "—"}`, VERSIONE > ril && (window.PP_BASE || "./") === "./" ? `<span class="badge st-nuova">da rilasciare</span>` : "") : ""}
         ${voce("idee", "💡", "Cassetto delle idee", dev ? "Le idee e i problemi segnalati dal gruppo" : "Proponi un'idea o segnala un problema")}
+        ${voce("regole", "📜", "Regolamento", "Set, classifica, esperienza, bonus e imprese")}
         <div class="row tap" id="g-guida"><span class="pos">📖</span><span class="n"><b>Guida all'app</b><em>Partite, punti, classifiche e mosse</em></span><b class="chev">›</b></div></div>
       ${S.groups.length > 1 ? `<div class="card"><h3>I tuoi gruppi</h3>${S.groups.map(x => `<div class="row tap" data-grp="${x.group_id}"><span class="n"><b>${esc(x.name)}</b><em>${x.role === "admin" ? "amministratore" : "giocatore"}</em></span>${x.group_id === g.id ? `<span class="badge">aperto</span>` : ""}</div>`).join("")}</div>` : ""}
       <button class="btn danger wide" id="g-out">Esci da questo telefono</button>`;

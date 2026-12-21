@@ -24,3 +24,4 @@ Gli amici l'hanno ricevuta. Per un errore, le modifiche fatte dopo il rilascio (
 11. Schermata di accesso con Face ID come quella dell'app CdI: icona, «Bentornato!» e pulsante Face ID al centro dello schermo, «Usa la password» fissato in basso.
 12. Set a 21 punti (2 di scarto se si arriva 20-20) per partite e tornei. Prima di una partita libera (singolo o doppio) e alla creazione di un torneo si può scegliere «11 punti» (2 di scarto dal 10-10); la scelta resta memorizzata. Controlli dei set anche nel database; cappotto adattato (al massimo 2 punti a 11, 4 a 21).
 13. Punti e set: l'app ricorda l'ultima scelta (21/11 punti, 1/3 set) e la propone sia nella partita libera sia nella creazione del torneo.
+14. Gilda › Regolamento: pagina con il regolamento completo (set e vantaggi, conferme, classifica singolo e doppio, tornei, esperienza e livelli, bonus serie e taglie, imprese e mosse speciali, segni e premi scherzosi).
