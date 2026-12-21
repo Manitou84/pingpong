@@ -303,7 +303,8 @@ async function loadData() {
   const inv = S.g.role === "admin" ? await rpc("pp_inviti", { g }).catch(() => []) : [];
   const dop = await q(`pp_doppi?group_id=eq.${g}&select=*&order=played_on,created_at`).catch(() => []);
   const rea = await q(`pp_reazioni?group_id=eq.${g}&select=*`).catch(() => []);
-  S.data = { group: grp[0], members: mem, matches: mat, tournaments: tor, invites: inv || [], doppi: (dop || []).map(doppio), reazioni: rea || [] };
+  const par = await q(`pp_parziali?group_id=eq.${g}&select=*`).catch(() => null);   // parziali dei tornei, visibili a tutti
+  S.data = { group: grp[0], members: mem, matches: mat, tournaments: tor, invites: inv || [], doppi: (dop || []).map(doppio), reazioni: rea || [], parziali: par || [] };
   computeStats();
 }
 
@@ -673,7 +674,7 @@ function festaTorneo(t, st) {
   return `<div class="card campione-t"><div class="ct-tit">🏆 Campione della giostra</div><div class="ct-av">${av(pp(c), 88)}</div>
       <div class="ct-nome">${nm(c)}${c === uid() ? " (tu)" : ""}</div>${mv ? `<div class="ct-mossa">Vince con ✦ ${esc(mv.n)}</div>` : ""}
       <p class="ct-cron">📜 ${cr}</p></div>
-    <div class="card"><h3>Podio</h3><div class="podio-t">${col(arg, 2, "🥈")}${col(oro, 1, "🥇")}${col(bro, 3, "🥉")}</div></div>`;
+    <div class="card"><h3>Podio</h3><div class="podio-t${bro.length ? "" : " due"}">${col(arg, 2, "🥈")}${col(oro, 1, "🥇")}${bro.length ? col(bro, 3, "🥉") : ""}</div></div>`;
 }
 
 /* ---------- sfottò (soft): cronaca epica, reazioni, premi della settimana, cappotto ----------
@@ -823,6 +824,8 @@ const NOVITA = [
   [13, "🔢 «Solo chi ha vinto»: segni in un colpo quante ne ha vinte ognuno, e si confermano tutte insieme"],
   [14, "🔔 Quando esce una nuova versione compare un avviso: un tocco e l'app si aggiorna"],
   [14, "🏆 Tornei: segni un set alla volta, il parziale resta salvato e chiudi con «Fine partita»"],
+  [14, "👀 Tornei: i parziali li vedono tutti e può segnarli anche chi non gioca"],
+  [14, "⚡ Tornei: il risultato vale subito, senza conferma"],
 ];
 function novitaScelte() {
   const sc = S.scelte; if (!sc) return [];
@@ -1346,7 +1349,9 @@ const matchList = ms => ms.length ? ms.map(m => matchRow(m)).join("") : `<p clas
 const setMemo = () => { let n = 3; try { n = +localStorage.getItem("pp-set") || 3; } catch (e) { } return [1, 3].includes(n) ? n : 3; };
 // partita di torneo in corso: i set già scritti restano su questo telefono finché non si preme «Fine partita»
 const chiaveParz = (tid, key) => `pp-parz-${tid}-${key}`;
-const leggiParz = (tid, key) => { try { return JSON.parse(localStorage.getItem(chiaveParz(tid, key)) || "null"); } catch (e) { return null; } };
+// il parziale si legge dal database (lo vedono tutti); se manca, quello rimasto su questo telefono
+const leggiParz = (tid, key) => { const r = ((S.data || {}).parziali || []).find(x => x.tournament_id === tid && x.round_key === key); if (r) return r.sets;
+  try { return JSON.parse(localStorage.getItem(chiaveParz(tid, key)) || "null"); } catch (e) { return null; } };
 const parziale = (tid, key) => { const p = leggiParz(tid, key); if (!p) return null; const f = p.filter(([x, y]) => x !== "" && y !== "" && +x !== +y);
   return f.length ? [f.filter(([x, y]) => +x > +y).length, f.filter(([x, y]) => +x < +y).length] : null; };
 const setRows = (n, sv) => Array.from({ length: n }, (_, i) => `<div class="sets"><span>Set ${i + 1}</span><input inputmode="numeric" pattern="[0-9]*" data-s="${i}a" value="${sv(i, 0)}"><input inputmode="numeric" pattern="[0-9]*" data-s="${i}b" value="${sv(i, 1)}"></div>`).join("");
@@ -1363,7 +1368,7 @@ function newMatchForm(pre) {
   const chi = dop ? "tutti e quattro i giocatori" : "tutti e due i giocatori";
   return `${!pre && !S.scelta ? `<div class="seg" id="m-tipo" style="margin:0 14px 10px"><button data-tipo="s" class="${dop ? "" : "on"}">Singolo</button><button data-tipo="d" class="${dop ? "on" : ""}">Doppio</button></div>` : ""}
     <div class="card">${t ? `<p class="hint" style="margin-top:0">Torneo: <b>${esc(t.name)}</b></p>` : ""}${!pre && S.doppio && ppl.length < 4 ? `<p class="hint" style="margin-top:0">Per il doppio servono almeno 4 giocatori nel gruppo.</p>` : ""}
-    ${t ? `<p class="hint" style="margin-top:0">Segna un set alla volta: puoi tornare al torneo quando vuoi, il parziale resta salvato su questo telefono. Tocca <b>Fine partita</b> quando qualcuno ha vinto ${Math.ceil(t.best_of / 2)} ${Math.ceil(t.best_of / 2) === 1 ? "set" : "set"}.</p><div id="m-mode" hidden><button data-mm="set" class="on"></button></div>`
+    ${t ? `<p class="hint" style="margin-top:0">Segna un set alla volta: puoi tornare al torneo quando vuoi, il parziale resta salvato e lo vedono tutti. Può segnarlo chiunque, anche chi non gioca, e il risultato finale vale subito, senza conferma. Tocca <b>Fine partita</b> quando qualcuno ha vinto ${Math.ceil(t.best_of / 2)} ${Math.ceil(t.best_of / 2) === 1 ? "set" : "set"}.</p><div id="m-mode" hidden><button data-mm="set" class="on"></button></div>`
       : `<div class="seg" id="m-mode" style="margin-bottom:10px"><button data-mm="set" class="${soloV ? "" : "on"}">Con i punteggi</button><button data-mm="win" class="${soloV ? "on" : ""}">Solo chi ha vinto</button></div>`}
     ${dop ? `<div class="sets cop"><span></span><b>Coppia 1</b><b>Coppia 2</b></div>
       <div class="sets"><span></span><select id="m-a" ${pre ? "disabled" : ""}>${opt(a)}</select><select id="m-b" ${pre ? "disabled" : ""}>${opt(b)}</select></div>
@@ -1445,9 +1450,13 @@ function bind() {
     $$("#m-mode button").forEach(x => x.onclick = () => { $$("#m-mode button").forEach(y => y.classList.toggle("on", y === x)); const w = x.dataset.mm === "win";
       $("#m-sets").hidden = w; if ($("#m-tante")) $("#m-tante").hidden = !w; else $("#m-win").hidden = !w; if ($("#m-bo-row")) $("#m-bo-row").hidden = w; etGo(); const chi = $("#m-hint").dataset.chi; $("#m-hint").textContent = w ? `${$("#m-tante") ? "Ogni partita vale come una da 1 set" : "Conta come vittoria in classifica (vale come una partita da 1 set)"}, ma non entra nelle percentuali di set e punti. Entra in classifica quando l'hanno confermata ${chi}.` : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata ${chi}.`; });
     if ($("#m-go") && $("#m-go").dataset.tour && $("#m-go").dataset.key) {
-      const pk = chiaveParz($("#m-go").dataset.tour, $("#m-go").dataset.key);
-      const salva = () => { const v = []; for (let i = 0; i < 7; i++) { const x = $(`[data-s="${i}a"]`), y = $(`[data-s="${i}b"]`); if (!x) break; v.push([x.value, y.value]); }
-        try { if (v.some(([x, y]) => x !== "" || y !== "")) localStorage.setItem(pk, JSON.stringify(v)); else localStorage.removeItem(pk); } catch (e) { } };
+      const tid = $("#m-go").dataset.tour, rk = $("#m-go").dataset.key, pk = chiaveParz(tid, rk); let attesa = null;
+      const salva = () => { const v = []; for (let i = 0; i < 7; i++) { const x = $(`[data-s="${i}a"]`), y = $(`[data-s="${i}b"]`); if (!x) break; v.push([x.value.replace(/\D/g, "").slice(0, 2), y.value.replace(/\D/g, "").slice(0, 2)]); }
+        const pieno = v.some(([x, y]) => x !== "" || y !== "");
+        try { if (pieno) localStorage.setItem(pk, JSON.stringify(v)); else localStorage.removeItem(pk); } catch (e) { }
+        // nel database, così lo vedono tutti (poco dopo l'ultima cifra scritta)
+        const P = S.data.parziali; S.data.parziali = P.filter(r => !(r.tournament_id === tid && r.round_key === rk)).concat(pieno ? [{ tournament_id: tid, round_key: rk, sets: v }] : []);
+        clearTimeout(attesa); attesa = setTimeout(() => rpc("pp_parziale_salva", { tid, rkey: rk, s: v }).catch(() => { }), 600); };
       $$("[data-s]").forEach(i => i.addEventListener("input", salva));
     }
     $$("[data-w]").forEach(x => x.onclick = () => $$("[data-w]").forEach(y => y.classList.toggle("pri", y === x)));
@@ -1507,9 +1516,11 @@ function bind() {
       catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
       return;
     }
-    try { await rpc("pp_add_match", { g: g.id, a, b, s: sets, day: $("#m-d").value || todayIso(), tour: $("#m-go").dataset.tour || null, rkey: $("#m-go").dataset.key || null, win });
-      toast([a, b].includes(uid()) ? "Salvata: aspetta la conferma dell'avversario" : "Salvata: aspetta la conferma dei due giocatori");
-      const tid = $("#m-go").dataset.tour; if (tid) try { localStorage.removeItem(chiaveParz(tid, $("#m-go").dataset.key)); } catch (e) { }
+    const torneo = !!$("#m-go").dataset.tour;   // nei tornei il risultato vale subito, senza conferma
+    try { await rpc("pp_add_match", Object.assign({ g: g.id, a, b, s: sets, day: $("#m-d").value || todayIso(), tour: $("#m-go").dataset.tour || null, rkey: $("#m-go").dataset.key || null, win }, torneo ? { diretta: true } : {}));
+      toast(torneo ? "Risultato registrato nel torneo" : [a, b].includes(uid()) ? "Salvata: aspetta la conferma dell'avversario" : "Salvata: aspetta la conferma dei due giocatori");
+      const tid = $("#m-go").dataset.tour; if (tid) { try { localStorage.removeItem(chiaveParz(tid, $("#m-go").dataset.key)); } catch (e) { }
+        await rpc("pp_parziale_salva", { tid, rkey: $("#m-go").dataset.key, s: [] }).catch(() => { }); }
       await loadData(); if (tid) { S.tab = "tornei"; S.sub = tid; } else { S.tab = "partite"; S.sub = null; } S.scelta = null; S.pickD = null; draw(); }
     catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
   };

@@ -439,3 +439,5 @@ html, body { touch-action: manipulation; } button, a, .tap, [data-tab] { touch-a
   background: linear-gradient(115deg, #F9C74F, #FFE08A 50%, #F9C74F); box-shadow: 0 10px 26px -8px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.4) inset;
   animation: avvisoGiu .35s ease-out; }
 @keyframes avvisoGiu { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.podio-t.due { grid-template-columns: 1fr 1.15fr; max-width: 300px; margin-left: auto; margin-right: auto; }   /* torneo con due soli giocatori */
