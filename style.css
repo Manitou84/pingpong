@@ -165,3 +165,21 @@ main { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }   /* pag
 .squadre .vs { font-weight: 800; color: var(--accInk); font-size: 15px; }
 .av.vuoto { background: var(--card2); color: var(--muted); border: 1.5px dashed var(--edge2); }
 h3.passo { margin: 14px 18px 0; font-size: 16px; } h3.passo span { color: var(--muted); font-weight: 600; font-size: 13px; }
+/* guida */
+.guida { padding: 6px 18px 30px; display: flex; flex-direction: column; min-height: calc(100dvh - env(safe-area-inset-top) - 30px); }
+.guida .g-top { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 13px; min-height: 28px; }
+.guida .g-ico { font-size: 54px; text-align: center; margin: 10px 0 4px; line-height: 1.1; color: var(--accInk); }
+.guida h1 { text-align: center; margin: 0 0 12px; font-size: 25px; letter-spacing: -.02em; }
+.guida .g-body { flex: 1; font-size: 15px; } .guida .g-body p { margin: 8px 0; } .guida ol { padding-left: 20px; margin: 6px 0 12px; } .guida li { margin: 6px 0; }
+.g-box { background: color-mix(in srgb, var(--acc) 12%, var(--card)); border-radius: 14px; padding: 11px 13px; margin: 10px 0; font-size: 14px; }
+.g-tabs { display: grid; gap: 8px; margin-top: 10px; } .g-tabs span { background: var(--card); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.g-tab { width: 100%; border-collapse: collapse; margin: 8px 0; background: var(--card); border-radius: 12px; overflow: hidden; font-size: 14px; }
+.g-tab th, .g-tab td { padding: 9px 10px; text-align: center; border-bottom: 1px solid var(--line); } .g-tab td:first-child, .g-tab th:first-child { text-align: left; }
+.g-tab th { color: var(--muted); font-weight: 650; font-size: 12.5px; }
+.g-lv { display: grid; gap: 4px; font-size: 13px; margin-top: 6px; } .g-lv span { background: var(--card); border-radius: 10px; padding: 6px 10px; }
+.g-aure { display: flex; justify-content: space-between; gap: 4px; margin-top: 10px; } .g-aure > span { display: grid; justify-items: center; gap: 8px; flex: 1; min-width: 0; }
+.g-aure small { font-size: 10.5px; color: var(--muted); text-align: center; line-height: 1.2; }
+.g-riv { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 12px 0; } .g-riv b { color: var(--accInk); font-size: 18px; }
+.g-dots { display: flex; justify-content: center; gap: 7px; margin: 18px 0 14px; } .g-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--card3); } .g-dots i.on { background: var(--acc); width: 20px; border-radius: 4px; }
+.g-nav { display: flex; gap: 10px; } .g-nav .btn { flex: 1; padding: 13px; }
+.guida .g-top .back { background: none; border: 0; color: var(--accInk); font: inherit; font-size: 15px; font-weight: 600; padding: 4px 0; cursor: pointer; }

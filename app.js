@@ -6,7 +6,7 @@
 "use strict";
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
-const VERSIONE = 7;
+const VERSIONE = 8;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -481,6 +481,49 @@ function livello(id) {
 }
 const lvBadge = id => { const L = livello(id); return `<span class="lv t${L.n <= 3 ? 1 : L.n <= 6 ? 2 : 3}">Lv ${L.n}</span>`; };
 
+/* ---------- guida: compare al primo accesso, si riapre da Gruppo › Guida all'app ---------- */
+const guidaVista = () => { try { return !!localStorage.getItem("pp-guida-" + uid()); } catch (e) { return true; } };
+function viewGuida(i) {
+  i = i || 0; S.guida = i; $("#tabs").hidden = true;
+  const A = window.AVATARS || {}, ic = k => A[k] ? A[k].svg : "";
+  const esAura = [["", "Lv 1–2"], ["aura1", "Lv 3–4 bronzo"], ["aura2", "Lv 5–6 argento"], ["aura3", "Lv 7–8 oro"], ["aura4", "Lv 9 fuoco"]];
+  const P = [
+    ["🏓", "Benvenuto in Ping Pong!", `<p>Qui tieni la <b>classifica</b>, le <b>partite</b> e i <b>tornei</b> del gruppo.</p>
+      <div class="g-tabs"><span>📊 <b>Classifica</b> chi è il più forte</span><span>🗂️ <b>Storico</b> tutte le partite e quelle da confermare</span><span>➕ <b>Nuova</b> segna una partita</span><span>🏆 <b>Tornei</b> gironi ed eliminazione diretta</span><span>👥 <b>Gruppo</b> giocatori, profilo e impostazioni</span></div>`],
+    ["➕", "Segnare una partita", `<ol><li>Tocca <b>Nuova</b> e scegli <b>Singolo</b> o <b>Doppio</b>.</li><li>Scegli l'avversario (nel doppio: prima il tuo compagno, poi la squadra avversaria).</li><li>Scegli <b>1 set</b> o <b>3 set</b> e scrivi i punteggi.</li></ol>
+      <div class="g-box">✅ La partita conta solo quando l'hanno <b>confermata tutti i giocatori</b>. Se il punteggio è sbagliato tocca <b>Non è andata così</b> e correggilo: poi lo confermano gli altri.</div>`],
+    ["📊", "Punti e classifica", `<p>Tutti partono da <b>1200 punti</b>. Chi vince prende punti, chi perde li cede.</p>
+      <div class="g-box">⚖️ Battere chi sta <b>sopra</b> di te vale di più; perdere con chi sta <b>sotto</b> costa di più.</div>
+      <table class="g-tab"><tr><th></th><th>1 set</th><th>3 set</th></tr><tr><td>Punti in palio</td><td>20</td><td><b>30</b></td></tr></table>
+      <p>Ci sono tre classifiche: <b>Generale</b>, <b>Dal mio ingresso</b> (solo le partite da quando sei nel gruppo) e <b>Doppio</b>, che è separata dal singolo.</p>`],
+    ["📅", "Ogni anno si riparte", `<p>La classifica vale per l'<b>anno solare</b>: il <b>31 dicembre</b> si chiude e a gennaio tutti ripartono da 1200.</p>
+      <div class="g-box">📜 Le classifiche finali restano nell'<b>Archivio delle stagioni</b>, in fondo alla Classifica, con il podio 🥇🥈🥉 e i tornei vinti.</div>`],
+    ["⭐", "Livelli ed esperienza", `<p>Il <b>livello</b> invece non si azzera mai: sale con l'esperienza di tutte le partite giocate.</p>
+      <table class="g-tab"><tr><th></th><th>1 set</th><th>3 set</th></tr><tr><td>Partita giocata</td><td>7</td><td>10</td></tr><tr><td>Partita vinta</td><td>20</td><td><b>30</b></td></tr></table>
+      <p class="hint">In doppio l'esperienza vale la metà.</p>
+      <div class="g-lv">${LIVELLI.map(([x, n, e], k) => `<span>${e} <b>Lv ${k + 1}</b> ${esc(n)}</span>`).join("")}</div>`],
+    ["✦", "La tua mossa", `<p>La <b>mossa</b> è la tua immagine nel gruppo: tipo <i>Racchetta di fuoco</i> o <i>Top spin del demone</i>.</p>
+      <div class="g-box">🔒 Ognuno ha la <b>sua</b>: quelle già prese non si possono scegliere. È <b>obbligatoria</b> e la cambi quando vuoi da Gruppo › Il tuo profilo.</div>
+      <p>Quando vinci, sotto la partita compare <b>«Vince con ✦ la tua mossa»</b>. E più sali di livello, più la mossa si potenzia:</p>
+      <div class="g-aure">${esAura.map(([c, t]) => `<span><span class="av img ${c}" style="width:46px;height:46px">${ic("a01")}</span><small>${t}</small></span>`).join("")}</div>`],
+    ["⚔️", "Rivalità", `<p>Ogni mossa ha una <b>nemica giurata</b>: per esempio il <i>ghiaccio</i> contro il <i>vulcano</i>, il <i>samurai</i> contro il <i>ninja</i>.</p>
+      <div class="g-riv"><span class="av img" style="width:52px;height:52px">${ic("a05")}</span><b>VS</b><span class="av img" style="width:52px;height:52px">${ic("a09")}</span></div>
+      <div class="g-box">🏆 Se batti chi ha la tua mossa nemica vinci un <b>trofeo rivalità</b>, e la partita viene segnata con <b>⚔️ rivalità</b>. I trofei sono nella scheda di ogni giocatore e <b>non cambiano i punti</b>.</div>`],
+    ["🏆", "Tornei e ultime cose", `<p><b>Tornei</b>: chiunque può crearne uno; entra solo chi accetta l'invito.</p>
+      <p><b>Face ID</b>: attivalo da Gruppo per entrare senza password.</p><p><b>Aspetto</b>: in Gruppo scegli il colore che preferisci, chiaro o scuro.</p>
+      <div class="g-box">📖 Questa guida la ritrovi sempre in <b>Gruppo › Guida all'app</b>.${(S.data.members.find(m => m.user_id === uid()) || {}).avatar ? " Buon divertimento!" : " Ora scegli la tua mossa: senza non si entra!"}</div>`]];
+  const [e, t, body] = P[i], ultima = i === P.length - 1, senzaMossa = !((S.data.members.find(m => m.user_id === uid()) || {}).avatar);
+  $("#app").innerHTML = `<div class="guida"><div class="g-top"><span>${i + 1} di ${P.length}</span><button class="back" id="g-salta">${ultima ? "" : "Salta"}</button></div>
+    <div class="g-ico">${e}</div><h1>${t}</h1><div class="g-body">${body}</div>
+    <div class="g-dots">${P.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
+    <div class="btns g-nav">${i ? `<button class="btn" id="g-ind">Indietro</button>` : ""}<button class="btn pri" id="g-av">${ultima ? (senzaMossa ? "Scegli la tua mossa ›" : "Iniziamo!") : "Avanti"}</button></div></div>`;
+  scrollTo(0, 0);
+  const fine = () => { try { localStorage.setItem("pp-guida-" + uid(), "1"); } catch (e) { } S.guida = null; draw(); scrollTo(0, 0); };
+  $("#g-av").onclick = () => ultima ? fine() : viewGuida(i + 1);
+  if ($("#g-ind")) $("#g-ind").onclick = () => viewGuida(i - 1);
+  if ($("#g-salta") && !ultima) $("#g-salta").onclick = fine;
+}
+
 /* ---------- mosse (avatar): una per giocatore nel gruppo, obbligatoria ---------- */
 function gridAvatar() {
   const D = S.data, mio = (D.members.find(m => m.user_id === uid()) || {}).avatar, presi = {};
@@ -495,6 +538,7 @@ function rigaScelta(id, attr, on) {
 function draw() {
   tabsBar();
   const D = S.data, P = D.players, g = D.group;
+  if (S.guida != null || !guidaVista()) return viewGuida(S.guida || 0);   // la guida al primo accesso
   const mioM = D.members.find(m => m.user_id === uid());
   if (mioM && mioM.status === "approved" && !mioM.avatar && window.AVATARS) {   // senza mossa non si entra: va scelta per prima cosa
     $("#tabs").hidden = true;
@@ -677,6 +721,7 @@ function draw() {
           <button class="btn sm" id="g-prof">${S.profilo ? "Fatto" : "Modifica"}</button></div>
         ${S.profilo ? `<p class="hint" style="margin:2px 0 8px">Scegli la tua mossa: è l'immagine che vedono gli altri. Ognuno ha la sua: quelle già prese non si possono scegliere.</p>${gridAvatar()}
         <label class="f" style="margin-top:12px"><span>Il tuo nome</span><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva il nome</button>` : ""}</div>
+      <div class="card"><div class="row tap" id="g-guida" style="border:0;padding:2px 0"><span class="pos">📖</span><span class="n"><b>Guida all'app</b><em>Come funzionano partite, punti, classifiche e mosse</em></span><b class="chev">›</b></div></div>
       <div class="card"><h3>Aspetto</h3><div class="temi">${TEMI.map(([k, n, c]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="background:radial-gradient(circle at 32% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 55%, color-mix(in srgb, ${c} 70%, #000))"></i>${n}</button>`).join("")}</div>
         <div class="seg" id="g-luce">${[["auto", "Automatico"], ["scuro", "Scuro"], ["chiaro", "Chiaro"]].map(([k, n]) => `<button type="button" data-lu="${k}" class="${leggiAspetto().m === k ? "on" : ""}">${n}</button>`).join("")}</div>
         <p class="hint" style="margin:8px 0 0">Automatico segue l'aspetto chiaro o scuro scelto sull'iPhone. Vale solo su questo telefono.</p></div>
@@ -893,6 +938,7 @@ function bind() {
     catch (e) { $("#dev-err").textContent = e.message; }
   };
   if ($("#dev-vista")) $("#dev-vista").onclick = () => { try { localStorage.setItem("pp-dev", (window.PP_BASE || "./") === "./" ? "0" : "1"); } catch (e) { } location.reload(); };
+  if ($("#g-guida")) $("#g-guida").onclick = () => viewGuida(0);
   $$("[data-tm]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-tema", b.dataset.tm); } catch (e) { } applicaAspetto(); draw(); });
   $$("[data-lu]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-luce", b.dataset.lu); } catch (e) { } applicaAspetto(); draw(); });
   if ($("#g-prof")) $("#g-prof").onclick = () => { S.profilo = !S.profilo; draw(); };
