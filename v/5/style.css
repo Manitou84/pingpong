@@ -136,3 +136,11 @@ html[data-luce="chiaro"] #toast { background: #111827; color: #fff; }
 /* ogni pagina è alta almeno quanto lo schermo: così la barra sta sempre nello stesso punto, anche nelle pagine corte */
 html { min-height: 100%; }
 main { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }   /* pagine corte */
+/* scelta dell'immagine: ogni mossa con il suo nome sotto */
+.avs { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 14px 8px; }
+.avs button, .avs button.on, .av.img.avs button { aspect-ratio: auto; border-radius: 0; overflow: visible; box-shadow: none; display: grid; justify-items: center; gap: 6px; color: var(--text2); font: inherit; }
+.avs .ic { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; display: block; box-shadow: 0 0 0 1.5px var(--edge2); transition: box-shadow .15s; }
+.avs .ic svg { width: 100%; height: 100%; display: block; }
+.avs button.on .ic { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--acc); }
+.avs small { font-size: 11.5px; line-height: 1.2; text-align: center; max-width: 100%; }
+.avs button.on small { color: var(--accInk); font-weight: 700; }
