@@ -585,44 +585,52 @@ function viewDash(top) {
   const forma = mie.slice(-10).map(m => vincitori(m).includes(me) ? "W" : "L");
   const nm = mv ? esc(mv.n) : "";
   let h = top(`Il Blasone di ${p.name}`, `${g.name} · stagione ${D.anno}`) +
-    `<div class="card dash-hero"><div class="dh-av">${av(p, 76)}</div><div class="dh-t"><b>${esc(p.name)} ${(PS.icone[me] || []).join("")}</b>${nm ? `<em class="dh-m">✦ ${nm}</em>` : ""}
-      <em>${lvBadge(me)} ${L.ico} ${esc(L.nome)}</em></div>
-      <div class="bar" style="margin-top:12px"><i style="width:${L.perc}%"></i></div><p class="hint" style="margin:6px 0 0">${Math.round(L.xp)} punti esperienza${L.prossimo ? ` · mancano ${Math.ceil(L.manca)} per «${esc(L.prossimo)}»` : " · livello massimo"}</p></div>` +
-    bioMossa(me) + (D.daFare ? `<button class="btn pri wide" data-vai="partite">${D.daFare === 1 ? "1 cosa da confermare" : D.daFare + " cose da confermare"} ›</button>` : "");
+    `<div class="card vetrina"><div class="vt-av">${av(p, 116)}</div>
+      ${nm ? `<div class="vt-mossa">✦ ${nm} ✦</div>` : ""}
+      <div class="vt-nome">${esc(p.name)} ${(PS.icone[me] || []).join("")}</div>
+      ${mv && (window.AVATAR_BIO || {})[mv.k] ? `<div class="vt-leg"><span>📖 La leggenda</span><p>${esc(AVATAR_BIO[mv.k])}</p></div>` : ""}
+      <div class="vt-lv">${lvBadge(me)} ${L.ico} ${esc(L.nome)}</div>
+      <div class="bar"><i style="width:${L.perc}%"></i></div><p class="hint" style="margin:6px 0 0">${Math.round(L.xp)} punti esperienza${L.prossimo ? ` · mancano ${Math.ceil(L.manca)} per «${esc(L.prossimo)}»` : " · livello massimo"}</p></div>` +
+    (D.daFare ? `<button class="btn pri wide" data-vai="partite">${D.daFare === 1 ? "1 cosa da confermare" : D.daFare + " cose da confermare"} ›</button>` : "");
   if (!mie.length) return h + `<div class="card"><p class="empty">Ancora nessuna partita confermata. Il tuo blasone si riempie a ogni duello!</p><button class="btn pri wide" data-vai="nuova" style="margin:6px 0 0">⚔️ Sfida qualcuno</button></div>`;
-  h += `<div class="card"><h3>📅 Stagione ${D.anno}</h3><div class="dtiles">
-      ${tile(pos >= 0 ? ord(pos + 1) + `<small>/${rk.length}</small>` : "—", "in classifica", pos === 0 ? "oro" : pos === 1 ? "arg" : pos === 2 ? "bro" : "")}
-      ${tile(p.elo + (p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"}${Math.abs(p.delta)}</small>` : ""), "punti")}
-      ${tile(pct0(p.w, p.w + p.l), `vinte · ${p.w}V ${p.l}P`)}
-      ${tile(dp ? ord(dpos + 1) + `<small>/${D.doppioRank.length}</small>` : "—", dp ? `doppio · ${dp.elo}` : "in doppio")}
-      ${tile(p.ns ? pct0(p.sw, p.sw + p.sl) : "—", "set vinti")}${tile(p.ns ? pct0(p.pw, p.pw + p.pl) : "—", "punti vinti")}</div>
-      <h4 class="dsub">Andamento dei punti</h4>${graf}
-      <div class="kv" style="margin-top:8px"><span>Forma</span><span class="form">${forma.map(f => `<span class="${f}">${f === "W" ? "V" : "P"}</span>`).join("")}</span></div></div>`;
-  h += `<div class="card"><h3>🏰 Le tue gesta di sempre</h3><div class="dtiles">
-      ${tile(mie.length, "partite")}${tile(vinte, "vittorie")}${tile(pct0(vinte, mie.length), "vinte")}${tile(best || "—", "serie migliore")}${tile(c.sv + "–" + c.sp, "set vinti–persi")}${tile(c.pf + "–" + c.ps, "punti fatti–subiti")}</div>
-      ${kv("⚔️ Partite tirate", `${c.tirV} vinte · ${c.tirP} perse`)}${kv("💥 Partite distruttive", `${c.disD} date · ${c.disS} subite`)}
-      ${kv("🔨 Cappotti", `${c.capD} dati · ${c.capP} presi`)}${kv("🌋 Rimonte", `${c.rim} fatte · ${c.rimS} subite`)}
-      ${kv("🎯 Taglie incassate", Sr.taglie[me] || 0)}${kv("🏆 Trofei rivalità", (D.trofei || {})[me] || 0)}
-      ${kv("⚜️ Tornei", tW || tF ? [tW ? `${tW} vint${tW === 1 ? "o" : "i"}` : "", tF ? `${tF} final${tF === 1 ? "e" : "i"}` : ""].filter(Boolean).join(" · ") : "—")}
-      ${kv("✨ Esperienza bonus", "+" + Math.round(Sr.xpExtra[me] || 0))}</div>`;
-  h += `<div class="card"><h3>🗡️ Avversari e compagni</h3>
-      ${kv("😈 La tua nemesi", nemesi ? `${chi(nemesi)} · ti ha battuto ${nemesi[1][1]} volte` : "nessuna, per ora")}
-      ${kv("🍗 Vittima preferita", vittima ? `${chi(vittima)} · battuto ${vittima[1][0]} volte` : "nessuna, per ora")}
-      ${kv("🤝 Avversario più sfidato", spesso ? `${chi(spesso)} · ${spesso[1][0]}–${spesso[1][1]}` : "—")}
-      ${kv("🛡️ Compagno di doppio", socio ? `${chi(socio)} · ${socio[1][0]}V ${socio[1][1]}P` : "—")}
+  // solo le statistiche che esistono davvero: niente righe a zero o vuote
+  const T = (cond, v, l, cls) => cond ? tile(v, l, cls) : "", K = (cond, l, v) => cond ? kv(l, v) : "";
+  const coppia = (a, b, la, lb) => [a ? `${a} ${la}` : "", b ? `${b} ${lb}` : ""].filter(Boolean).join(" · ");
+  const card = (tit, corpo) => corpo.replace(/\s/g, "") ? `<div class="card"><h3>${tit}</h3>${corpo}</div>` : "";
+  const sing = p.w + p.l, dopS = p.dw + p.dl;
+  if (sing || dopS) h += card(`📅 Stagione ${D.anno}`, `<div class="dtiles">
+      ${T(pos >= 0, ord(pos + 1) + `<small>/${rk.length}</small>`, "in classifica", pos === 0 ? "oro" : pos === 1 ? "arg" : pos === 2 ? "bro" : "")}
+      ${T(sing, p.elo + (p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"}${Math.abs(p.delta)}</small>` : ""), "punti")}
+      ${T(sing, pct0(p.w, sing), `vinte · ${p.w}V ${p.l}P`)}
+      ${T(!!dp, dp ? ord(dpos + 1) + `<small>/${D.doppioRank.length}</small>` : "", dp ? `doppio · ${dp.elo}` : "")}
+      ${T(p.ns, pct0(p.sw, p.sw + p.sl), "set vinti")}${T(p.ns && p.pw + p.pl, pct0(p.pw, p.pw + p.pl), "punti vinti")}</div>
+      ${hs.length > 2 ? `<h4 class="dsub">Andamento dei punti</h4>${graf}` : ""}
+      ${forma.length ? `<div class="kv" style="margin-top:8px"><span>Forma</span><span class="form">${forma.map(f => `<span class="${f}">${f === "W" ? "V" : "P"}</span>`).join("")}</span></div>` : ""}`);
+  h += card("🏰 Le tue gesta di sempre", `<div class="dtiles">
+      ${T(1, mie.length, "partite")}${T(vinte, vinte, "vittorie")}${T(vinte, pct0(vinte, mie.length), "vinte")}${T(best >= 2, best, "serie migliore")}
+      ${T(c.sv + c.sp, c.sv + "–" + c.sp, "set vinti–persi")}${T(c.pf + c.ps, c.pf + "–" + c.ps, "punti fatti–subiti")}</div>
+      ${K(c.tirV + c.tirP, "⚔️ Partite tirate", coppia(c.tirV, c.tirP, c.tirV === 1 ? "vinta" : "vinte", c.tirP === 1 ? "persa" : "perse"))}
+      ${K(c.disD + c.disS, "💥 Partite distruttive", coppia(c.disD, c.disS, c.disD === 1 ? "data" : "date", c.disS === 1 ? "subita" : "subite"))}
+      ${K(c.capD + c.capP, "🔨 Cappotti", coppia(c.capD, c.capP, c.capD === 1 ? "dato" : "dati", c.capP === 1 ? "preso" : "presi"))}
+      ${K(c.rim + c.rimS, "🌋 Rimonte", coppia(c.rim, c.rimS, c.rim === 1 ? "fatta" : "fatte", c.rimS === 1 ? "subita" : "subite"))}
+      ${K(Sr.taglie[me], "🎯 Taglie incassate", Sr.taglie[me])}${K((D.trofei || {})[me], "🏆 Trofei rivalità", (D.trofei || {})[me])}
+      ${K(tW || tF, "⚜️ Tornei", [tW ? `${tW} vint${tW === 1 ? "o" : "i"}` : "", tF ? `${tF} final${tF === 1 ? "e" : "i"}` : ""].filter(Boolean).join(" · "))}
+      ${K(Math.round(Sr.xpExtra[me] || 0), "✨ Esperienza bonus", "+" + Math.round(Sr.xpExtra[me] || 0))}`);
+  h += card("🗡️ Avversari e compagni", `${K(nemesi, "😈 La tua nemesi", nemesi ? `${chi(nemesi)} · ti ha battuto ${nemesi[1][1]} volte` : "")}
+      ${K(vittima, "🍗 Vittima preferita", vittima ? `${chi(vittima)} · battuto ${vittima[1][0]} volte` : "")}
+      ${K(spesso && spesso[1][0] + spesso[1][1] >= 2, "🤝 Avversario più sfidato", spesso ? `${chi(spesso)} · ${spesso[1][0]}–${spesso[1][1]}` : "")}
+      ${K(socio, "🛡️ Compagno di doppio", socio ? `${chi(socio)} · ${socio[1][0]}V ${socio[1][1]}P` : "")}
       ${Object.keys(contro).length ? `<h4 class="dsub">Testa a testa in singolo</h4>${Object.entries(contro).sort((a, b) => (b[1][0] + b[1][1]) - (a[1][0] + a[1][1])).map(([o, [a, b]]) =>
-        `<div class="row tap h2h" data-p="${o}">${av(P[o] || { name: D.name(o), color: "#888" }, 32)}<span class="n"><b>${esc(D.name(o))}</b><div class="bar"><i style="width:${pct(a, a + b)}%"></i></div></span><span class="pts">${a}–${b}</span></div>`).join("")}` : ""}</div>`;
-  h += `<div class="card"><h3>🏅 Imprese <small style="color:var(--muted);font-weight:500">${fatte.length} di ${IMPRESE.length}</small></h3>
-      ${fatte.length ? `<div class="dimp">${fatte.map(([, e, t]) => `<span title="${esc(t)}">${e}<small>${esc(t)}</small></span>`).join("")}</div>` : `<p class="empty">Ancora nessuna impresa.</p>`}
+        `<div class="row tap h2h" data-p="${o}">${av(P[o] || { name: D.name(o), color: "#888" }, 32)}<span class="n"><b>${esc(D.name(o))}</b><div class="bar"><i style="width:${pct(a, a + b)}%"></i></div></span><span class="pts">${a}–${b}</span></div>`).join("")}` : ""}`);
+  h += card(`🏅 Imprese <small style="color:var(--muted);font-weight:500">${fatte.length} di ${IMPRESE.length}</small>`, `
+      ${fatte.length ? `<div class="dimp">${fatte.map(([, e, t]) => `<span title="${esc(t)}">${e}<small>${esc(t)}</small></span>`).join("")}</div>` : ""}
       ${traguardi.length ? `<h4 class="dsub">Le prossime</h4>${traguardi.map(x => { const [, e, t, d] = impInfo(x.k); return `<div class="kv"><span>${e} ${esc(t)}</span><b>${x.v} su ${x.t}</b></div><div class="bar"><i style="width:${x.perc}%"></i></div>`; }).join("")}` : ""}
-      ${sbl.length ? `<h4 class="dsub">Mosse speciali sbloccate</h4><div class="dsp">${sbl.map(a => `<span><span class="av img" style="width:40px;height:40px">${AVATARS[a].svg}</span><small>${esc(AVATARS[a].n)}</small></span>`).join("")}</div>` : ""}</div>`;
-  h += `<div class="card"><h3>🎖️ Premi e marchi</h3>${premi.map(x => kv(`${x.ico} ${esc(x.nome)}`, esc(x.perche))).join("")}${marchi.map(x => `<div class="kv"><span>${x}</span><b>in corso</b></div>`).join("")}
-      ${!premi.length && !marchi.length ? `<p class="empty">Nessun premio o marchio questa settimana.</p>` : ""}
-${taglia(Sr.cur[me] || 0) ? kv("💰 Taglia sulla tua testa", `${taglia(Sr.cur[me])} esperienza a chi ti ferma`) : ""}</div>`;
-  h += `<div class="card"><h3>🍺 Abitudini</h3>
-      ${kv("Giorno preferito", gg[gTop] ? `${GIORNI[gTop]} · ${gg[gTop]} partite` : "—")}
-      ${meseTop ? kv("Mese migliore", `${new Date(meseTop[0] + "-15").toLocaleDateString("it-IT", { month: "long", year: "numeric" })} · ${meseTop[1][0]} vinte`) : ""}
-      ${kv("Partite da 1 set / 3 set", `${c.s1} / ${c.s3}`)}${kv("In doppio", `${p.dw + p.dl ? `${p.dw}V ${p.dl}P quest'anno` : "nessuna quest'anno"}`)}</div>`;
+      ${sbl.length ? `<h4 class="dsub">Mosse speciali sbloccate</h4><div class="dsp">${sbl.map(a => `<span><span class="av img" style="width:40px;height:40px">${AVATARS[a].svg}</span><small>${esc(AVATARS[a].n)}</small></span>`).join("")}</div>` : ""}`);
+  h += card("🎖️ Premi e marchi", `${premi.map(x => kv(`${x.ico} ${esc(x.nome)}`, esc(x.perche))).join("")}${marchi.map(x => `<div class="kv"><span>${x}</span><b>in corso</b></div>`).join("")}
+      ${K(taglia(Sr.cur[me] || 0), "💰 Taglia sulla tua testa", `${taglia(Sr.cur[me] || 0)} esperienza a chi ti ferma`)}`);
+  h += card("🍺 Abitudini", `${K(gg[gTop] >= 2, "Giorno preferito", `${GIORNI[gTop]} · ${gg[gTop]} partite`)}
+      ${K(meseTop && meseTop[1][0] >= 2, "Mese migliore", meseTop ? `${new Date(meseTop[0] + "-15").toLocaleDateString("it-IT", { month: "long", year: "numeric" })} · ${meseTop[1][0]} vinte` : "")}
+      ${K(c.s1 && c.s3, "Partite da 1 set / 3 set", `${c.s1} / ${c.s3}`)}${K(dopS, "In doppio", `${p.dw}V ${p.dl}P quest'anno`)}`);
   if (arch.length) h += `<div class="card"><h3>📜 Stagioni passate</h3>${arch.map(x => kv(`Stagione ${x.a}`, `${x.pos <= 3 ? ["🥇", "🥈", "🥉"][x.pos - 1] + " " : ""}${ord(x.pos)} su ${x.tot} · ${x.elo} punti`)).join("")}</div>`;
   h += sfottoScheda(me) + `<div class="card"><h3>Le tue ultime partite</h3>${mie.slice(-5).reverse().map(m => matchRow(m, "", true)).join("")}</div>`;
   return h;
