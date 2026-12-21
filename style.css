@@ -191,3 +191,5 @@ h3.passo { margin: 14px 18px 0; font-size: 16px; } h3.passo span { color: var(--
 .g-riv { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 10px 0; } .g-riv b { color: var(--accInk); font-size: 18px; }
 .g-dots { display: flex; justify-content: center; gap: 7px; margin: 16px 0 12px; } .g-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--card3); } .g-dots i.on { background: var(--acc); width: 20px; border-radius: 4px; }
 .g-nav { display: flex; gap: 10px; } .g-nav .btn { flex: 1; padding: 13px; }
+.g-sheet { display: flex; flex-direction: column; } .g-sheet .g-body { flex: 1 0 auto; } .g-sheet > * { flex-shrink: 0; }
+.g-sheet.g-misura { position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none; height: auto !important; max-height: none; animation: none; }

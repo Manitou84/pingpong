@@ -496,7 +496,7 @@ function viewGuida(i) {
       <div class="g-box">⚖️ Battere chi sta <b>sopra</b> di te vale di più; perdere con chi sta <b>sotto</b> costa di più.</div>
       <table class="g-tab"><tr><th></th><th>1 set</th><th>3 set</th></tr><tr><td>Punti in palio</td><td>20</td><td><b>30</b></td></tr></table>
       <p>Ci sono tre classifiche: <b>Generale</b>, <b>Dal mio ingresso</b> (solo le partite da quando sei nel gruppo) e <b>Doppio</b>, che è separata dal singolo.</p>`],
-    ["📅", "Ogni anno si riparte", `<p>La classifica vale per l'<b>anno solare</b>: il <b>31 dicembre</b> si chiude e a gennaio tutti ripartono da 1200.</p>
+    ["🎆", "Ogni anno si riparte", `<p>La classifica vale per l'<b>anno solare</b>: il <b>31 dicembre</b> si chiude e a gennaio tutti ripartono da 1200.</p>
       <div class="g-box">📜 Le classifiche finali restano nell'<b>Archivio delle stagioni</b>, in fondo alla Classifica, con il podio 🥇🥈🥉 e i tornei vinti.</div>`],
     ["⭐", "Livelli ed esperienza", `<p>Il <b>livello</b> invece non si azzera mai: sale con l'esperienza di tutte le partite giocate.</p>
       <table class="g-tab"><tr><th></th><th>1 set</th><th>3 set</th></tr><tr><td>Partita giocata</td><td>7</td><td>10</td></tr><tr><td>Partita vinta</td><td>20</td><td><b>30</b></td></tr></table>
@@ -512,13 +512,20 @@ function viewGuida(i) {
     ["🏆", "Tornei e ultime cose", `<p><b>Tornei</b>: chiunque può crearne uno; entra solo chi accetta l'invito.</p>
       <p><b>Face ID</b>: attivalo da Gruppo per entrare senza password.</p><p><b>Aspetto</b>: in Gruppo scegli il colore che preferisci, chiaro o scuro.</p>
       <div class="g-box">📖 Questa guida la ritrovi sempre in <b>Gruppo › Guida all'app</b>.${(S.data.members.find(m => m.user_id === uid()) || {}).avatar ? " Buon divertimento!" : " Ora scegli la tua mossa: senza non si entra!"}</div>`]];
-  const [e, t, body] = P[i], ultima = i === P.length - 1, senzaMossa = !((S.data.members.find(m => m.user_id === uid()) || {}).avatar);
-  // come nell'app del CdI: un foglio appoggiato in basso, sopra l'app sfocata
+  const senzaMossa = !((S.data.members.find(m => m.user_id === uid()) || {}).avatar);
+  const foglio = k => { const [e, t, body] = P[k], ultima = k === P.length - 1;
+    return `<div class="g-top"><span>Passo ${k + 1} di ${P.length}</span>${ultima ? "<span></span>" : `<button class="g-link" id="g-salta">Salta</button>`}</div>
+    <div class="g-art g${k % 4}"><span>${e}</span></div><h2>${t}</h2><div class="g-body">${body}</div>
+    <div class="g-dots">${P.map((_, q) => `<i class="${q === k ? "on" : ""}"></i>`).join("")}</div>
+    <div class="g-nav">${k ? `<button class="btn" id="g-ind">Indietro</button>` : ""}<button class="btn pri" id="g-av">${ultima ? (senzaMossa ? "Scegli la tua mossa ›" : "Ho capito") : k === 0 ? "Iniziamo" : "Avanti"}</button></div>`; };
+  const ultima = i === P.length - 1;
+  // come nell'app del CdI: un foglio appoggiato in basso, sopra l'app sfocata; tutte le schede alte come la più alta
   let ov = $("#guida-ov"); if (!ov) { ov = document.createElement("div"); ov.id = "guida-ov"; document.body.appendChild(ov); }
-  ov.innerHTML = `<div class="g-sheet" role="dialog" aria-label="Guida"><div class="g-top"><span>Passo ${i + 1} di ${P.length}</span>${ultima ? "<span></span>" : `<button class="g-link" id="g-salta">Salta</button>`}</div>
-    <div class="g-art g${i % 4}"><span>${e}</span></div><h2>${t}</h2><div class="g-body">${body}</div>
-    <div class="g-dots">${P.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
-    <div class="g-nav">${i ? `<button class="btn" id="g-ind">Indietro</button>` : ""}<button class="btn pri" id="g-av">${ultima ? (senzaMossa ? "Scegli la tua mossa ›" : "Ho capito") : i === 0 ? "Iniziamo" : "Avanti"}</button></div></div>`;
+  if (!S.guidaH || S.guidaW !== innerWidth) {
+    const prova = document.createElement("div"); prova.className = "g-sheet g-misura"; document.body.appendChild(prova);
+    S.guidaH = Math.max(...P.map((_, k) => { prova.innerHTML = foglio(k); return prova.scrollHeight; })); S.guidaW = innerWidth; prova.remove();
+  }
+  ov.innerHTML = `<div class="g-sheet" role="dialog" aria-label="Guida" style="height:min(${S.guidaH}px, 92dvh)">${foglio(i)}</div>`;
   ov.querySelector(".g-sheet").scrollTop = 0;
   const fine = () => { try { localStorage.setItem("pp-guida-" + uid(), "1"); } catch (e) { } S.guida = null; ov.remove(); draw(); };
   $("#g-av").onclick = () => ultima ? fine() : viewGuida(i + 1);
