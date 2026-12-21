@@ -1015,7 +1015,7 @@ function newMatchForm(pre) {
     ${t ? "" : `<label class="f" id="m-bo-row" ${soloV ? "hidden" : ""}><span>Al meglio dei</span><div class="seg" id="m-bo">${[1, 3].map(n => `<button type="button" data-bo="${n}" class="${n === bo ? "on" : ""}">${n} set</button>`).join("")}</div></label>`}
     <div id="m-sets" ${soloV ? "hidden" : ""}>${setRows(bo, sv)}</div>
     <div id="m-win" class="sets" ${soloV ? "" : "hidden"}><span>Vince</span><button type="button" class="btn ${soloV && E.winner === E.p1 ? "pri" : ""}" data-w="a">Sinistra</button><button type="button" class="btn ${soloV && E.winner === E.p2 ? "pri" : ""}" data-w="b">Destra</button></div>
-    <label class="f"><span>Giorno</span><input type="date" id="m-d" value="${E ? E.played_on : todayIso()}"></label>
+    <label class="f"><span>Giorno</span><input type="date" id="m-d" max="${todayIso()}" value="${E ? E.played_on : todayIso()}"></label>
     <p class="hint" id="m-hint" data-chi="${chi}">${E && E.status === "pending" ? `Scrivi il punteggio giusto e salva: poi lo devono confermare ${chi.replace("tutti e due i giocatori", "gli altri giocatori").replace("tutti e quattro i giocatori", "gli altri giocatori")}. I giocatori non si cambiano.` : E ? `Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'hanno confermata ${chi}; fino ad allora resta il risultato di prima. I giocatori non si cambiano.` : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata ${chi}.`}</p><p class="err" id="m-err"></p></div>
     <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}">${E ? "Salva correzione" : "Salva partita"}</button>
     ${E && E.status === "pending" && gioc(E).includes(uid()) && !(E.conferme || []).includes(uid()) ? `<button class="btn danger wide" data-rifiuta="${E.id}">La partita non si è giocata: rifiutala</button>` : ""}`;
@@ -1077,6 +1077,7 @@ function bind() {
   if ($("#m-go")) $("#m-go").onclick = async () => {
     const a = $("#m-a").value, b = $("#m-b").value, sets = [], onlyWin = $("#m-mode .on").dataset.mm === "win";
     const dop = !!$("#m-a2"), a2 = dop ? $("#m-a2").value : null, b2 = dop ? $("#m-b2").value : null;
+    if (($("#m-d").value || todayIso()) > todayIso()) return $("#m-err").textContent = "La data non può essere nel futuro";
     if (dop ? new Set([a, a2, b, b2]).size < 4 : a === b) return $("#m-err").textContent = dop ? "Scegli quattro giocatori diversi" : "Scegli due giocatori diversi";
     let win = null;
     if (onlyWin) { const w = $("#m-win .btn.pri"); if (!w) return $("#m-err").textContent = "Tocca chi ha vinto"; win = dop ? w.dataset.w : w.dataset.w === "a" ? a : b; }
