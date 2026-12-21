@@ -682,8 +682,9 @@ function newMatchForm(pre) {
     <div id="m-sets" ${soloV ? "hidden" : ""}>${setRows(bo, sv)}</div>
     <div id="m-win" class="sets" ${soloV ? "" : "hidden"}><span>Vince</span><button type="button" class="btn ${soloV && E.winner === E.p1 ? "pri" : ""}" data-w="a">Sinistra</button><button type="button" class="btn ${soloV && E.winner === E.p2 ? "pri" : ""}" data-w="b">Destra</button></div>
     <label class="f"><span>Giorno</span><input type="date" id="m-d" value="${E ? E.played_on : todayIso()}"></label>
-    <p class="hint" id="m-hint" data-chi="${chi}">${E ? `Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'hanno confermata ${chi}; fino ad allora resta il risultato di prima. I giocatori non si cambiano.` : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata ${chi}.`}</p><p class="err" id="m-err"></p></div>
-    <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}">${E ? "Salva correzione" : "Salva partita"}</button>`;
+    <p class="hint" id="m-hint" data-chi="${chi}">${E && E.status === "pending" ? `Scrivi il punteggio giusto e salva: poi lo devono confermare ${chi.replace("tutti e due i giocatori", "gli altri giocatori").replace("tutti e quattro i giocatori", "gli altri giocatori")}. I giocatori non si cambiano.` : E ? `Correggi i set, chi ha vinto o il giorno. La correzione vale quando l'hanno confermata ${chi}; fino ad allora resta il risultato di prima. I giocatori non si cambiano.` : `Lascia vuoti i set non giocati. Entra in classifica quando l'hanno confermata ${chi}.`}</p><p class="err" id="m-err"></p></div>
+    <button class="btn pri wide" id="m-go" data-tour="${pre && pre.tour || ""}" data-key="${pre && pre.key || ""}" data-edit="${E ? E.id : ""}">${E ? "Salva correzione" : "Salva partita"}</button>
+    ${E && E.status === "pending" && gioc(E).includes(uid()) && !(E.conferme || []).includes(uid()) ? `<button class="btn danger wide" data-rifiuta="${E.id}">La partita non si è giocata: rifiutala</button>` : ""}`;
 }
 
 function credMsg(c, g) {
@@ -710,7 +711,9 @@ function bind() {
   const trova = id => D.tutte.find(x => x.id === id);
   $$("[data-ok]").forEach(b => b.onclick = () => { const m = trova(b.dataset.ok);
     act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: true }), ultimo(m.conferme, m) ? "Confermata: entra in classifica" : "Conferma registrata: " + manca(m)); });
-  $$("[data-ko]").forEach(b => b.onclick = () => { const m = trova(b.dataset.ko); if (confirm("Rifiutare questo risultato? Chi l'ha inserito potrà segnarlo di nuovo.")) act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: false }), "Risultato rifiutato"); });
+  // «Non è andata così»: si apre la correzione del punteggio (il nuovo risultato lo confermano gli altri); rifiutarla del tutto resta possibile da lì
+  $$("[data-ko]").forEach(b => b.onclick = () => { S.tab = "partite"; S.sub = "edit:" + b.dataset.ko; draw(); scrollTo(0, 0); });
+  $$("[data-rifiuta]").forEach(b => b.onclick = () => { const m = trova(b.dataset.rifiuta); if (confirm("Rifiutare del tutto questa partita? Sparisce dalle partite da confermare.")) { S.sub = null; act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: false }), "Partita rifiutata"); } });
   $$("[data-del]").forEach(b => b.onclick = () => { const m = trova(b.dataset.del); if (confirm("Eliminare questa partita?")) { S.sub = null; act(() => rpc(fn(m, "pp_delete_match", "pp_delete_doppio"), { mid: m.id }), "Partita eliminata"); } });
   $$("[data-cok]").forEach(b => b.onclick = () => { const m = trova(b.dataset.cok);
     act(() => rpc(fn(m, "pp_rispondi_correzione", "pp_rispondi_correzione_doppio"), { mid: m.id, ok: true }), ultimo(m.proposta_ok, m) ? "Correzione applicata" : "Conferma registrata: " + manca(m)); });
