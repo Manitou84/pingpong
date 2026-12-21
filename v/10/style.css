@@ -231,3 +231,7 @@ textarea:focus { outline: none; border-color: var(--acc); }
 p.sfo { margin: 6px 0; font-size: 14px; line-height: 1.4; }
 .diario { padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; } .diario:first-of-type { border-top: 0; }
 .diario small { color: var(--muted); font-size: 12px; } .diario p { margin: 3px 0 0; font-style: italic; font-size: 14px; }
+.g-cron { background: var(--card); border-radius: 12px; padding: 9px 12px; margin: 6px 0; font-size: 13.5px; } .g-cron small { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; text-transform: uppercase; letter-spacing: .04em; }
+.g-reaz { display: flex; justify-content: space-between; gap: 4px; margin: 12px 0; } .g-reaz span { display: grid; justify-items: center; gap: 4px; font-size: 30px; flex: 1; background: var(--card); border-radius: 14px; padding: 8px 0; }
+.g-reaz small { font-size: 10.5px; color: var(--muted); }
+.g-tab td { text-align: left !important; vertical-align: top; } .g-tab td + td { color: var(--text2); }

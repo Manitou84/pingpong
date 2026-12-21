@@ -606,11 +606,26 @@ function viewGuida(i) {
     ["⚔️", "Rivalità", `<p>Ogni mossa ha una <b>nemica giurata</b>: per esempio il <i>ghiaccio</i> contro il <i>vulcano</i>, il <i>samurai</i> contro il <i>ninja</i>.</p>
       <div class="g-riv"><span class="av img" style="width:52px;height:52px">${ic("a05")}</span><b>VS</b><span class="av img" style="width:52px;height:52px">${ic("a09")}</span></div>
       <div class="g-box">🏆 Se batti chi ha la tua mossa nemica vinci un <b>trofeo rivalità</b>, e la partita viene segnata con <b>⚔️ rivalità</b>. I trofei sono nella scheda di ogni giocatore e <b>non cambiano i punti</b>.</div>`],
+    ["😜", "Sfottò: le cronache", `<p>Qui ci si prende in giro, ma con gentilezza: solo frasi scritte dall'app, mai testo libero, e <b>nessuno sfottò cambia i punti</b>.</p>
+      <p><b>📜 Cronaca epica</b>: sotto ogni partita confermata i bardi raccontano com'è andata, in base al punteggio:</p>
+      <div class="g-cron"><i>«Il ✦ Top spin del demone di Marco non ha lasciato scampo: Luca torna a casa a piedi.»</i><small>vittoria netta</small></div>
+      <div class="g-cron"><i>«Luca pregustava già la vittoria… poi Marco ha risvegliato il drago. Rimonta!»</i><small>rimonta</small></div>
+      <p>Tutte le cronache, settimana per settimana, sono nel <b>📰 Diario della taverna</b>, in cima a <b>Cronache</b>.</p>`],
+    ["🔥", "Sfottò: le reazioni", `<p>Apri una partita confermata e reagisci con un'emoji. Una sola per partita: tocca di nuovo per toglierla.</p>
+      <div class="g-reaz"><span>🔥<small>che colpi!</small></span><span>😂<small>che ridere</small></span><span>🥶<small>gelato</small></span><span>🫡<small>rispetto</small></span><span>🤡<small>pagliaccio</small></span></div>
+      <div class="g-box">👀 Tutti vedono chi ha reagito e con cosa. Nell'elenco delle partite compaiono i conteggi, tipo <b>😂 3 🔥 1</b>.</div>`],
+    ["🏅", "Sfottò: premi e marchi", `<p>Ogni <b>lunedì</b> arrivano i premi scherzosi della settimana prima, in cima alla pagina <b>Gloria</b>:</p>
+      <table class="g-tab"><tr><td>🥄 <b>Cucchiaio di legno</b></td><td>più sconfitte</td></tr><tr><td>🧱 <b>Muro di gomma</b></td><td>più partite perse al 3° set</td></tr><tr><td>🎭 <b>Re del dramma</b></td><td>più rimonte subite</td></tr><tr><td>🐢 <b>Bradipo del tavolo</b></td><td>nessuna partita in settimana</td></tr></table>
+      <p>E accanto al nome compaiono dei <b>marchi</b>:</p>
+      <table class="g-tab"><tr><td>🧥 / 🔨</td><td>ha preso / ha dato un <b>cappotto</b> (un set 11-0, 11-1 o 11-2), per 7 giorni</td></tr><tr><td>🗿</td><td><b>Pietrificato</b>: 3 sconfitte di fila, la foto diventa di pietra fino alla prima vittoria</td></tr><tr><td>🥣</td><td><b>Mendicante di punti</b>: sotto i 1100 punti</td></tr></table>`],
+    ["⚔️", "Sfottò: vendette e soprannomi", `<p>Nella <b>scheda di ogni giocatore</b> trovi il riquadro 😜 Sfottò:</p>
+      <div class="g-box">⚔️ <b>Vendetta in sospeso</b>: se l'ultima partita contro di lui l'hai persa, te lo ricorda finché non lo batti. Se l'hai vinta tu: «😎 medita vendetta».</div>
+      <div class="g-box">🏷️ <b>Soprannome</b>: dopo 5 sconfitte contro la stessa persona diventi «Il cliente preferito di…».</div>
+      <p><b>Non ti va di essere preso in giro?</b> In <b>Gilda › 😜 Sfottò su di me</b> scegli <b>No, grazie</b>: le tue sconfitte avranno una frase gentile e niente reazioni, premi, marchi o soprannomi su di te.</p>`],
     ["🔐", "Entra con il volto", `<p>Con <b>Face ID</b> (o l'impronta) entri senza scrivere la password.</p>
       <ol><li>Vai in <b>Gilda</b> e tocca <b>Attiva Face ID</b>.</li><li>Da quel momento, aprendo l'app vedi solo il pulsante <b>Face ID</b>: lo tocchi ed entri.</li><li>Se qualcosa non va, sotto c'è <b>Usa la password</b>.</li></ol>
       <div class="g-box">🔒 Se lasci l'app in sottofondo per più di un minuto si richiude da sola e chiede di nuovo il volto. Vale solo su <b>questo telefono</b>: sugli altri entri con la password.</div>`],
     ["🏆", "Tornei e ultime cose", `<p><b>Giostre</b> (i tornei): chiunque può crearne uno; entra solo chi accetta l'invito.</p>
-      <p><b>😜 Sfottò</b>: ogni partita ha una cronaca epica, si reagisce con le emoji e il lunedì arrivano i premi scherzosi della settimana (🥄 🧱 🎭 🐢), più il 🧥 a chi prende un cappotto. Non ti va? Nella Gilda scegli «Sfottò su di me: No».</p>
       <p><b>💡 Cassetto delle idee</b>: nella Gilda puoi proporre un'idea o segnalare un problema. Lo legge lo sviluppatore e ti risponde lì.</p><p><b>Aspetto</b>: nella Gilda scegli il colore che preferisci, chiaro o scuro.</p>
       <div class="g-box">📖 Questa guida la ritrovi sempre in <b>Gilda › Guida all'app</b>.${(S.data.members.find(m => m.user_id === uid()) || {}).avatar ? " Buon divertimento!" : " Ora scegli la tua mossa: senza non si entra!"}</div>`]];
   const senzaMossa = !((S.data.members.find(m => m.user_id === uid()) || {}).avatar);
