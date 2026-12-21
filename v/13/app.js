@@ -51,6 +51,7 @@ async function token() {
 const rpc = (fn, args) => req("POST", "/rest/v1/rpc/" + fn, { body: args || {} });
 const uid = () => S.session && S.session.user && S.session.user.id;
 const pageUrl = () => location.origin + location.pathname;
+const LINK_APP = "https://manitou84.github.io/pingpong/";   // l'indirizzo ufficiale da copiare e condividere
 
 /* ---------- avvio: link con il codice mandato dall'amministratore ---------- */
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { });
@@ -961,9 +962,8 @@ function disegna() {
         <label class="f" style="margin-top:12px"><span>Il tuo nome</span><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva il nome</button>` : ""}</div>
       <div class="card"><h3>😜 Sfottò su di me</h3><div class="seg" id="g-sfo"><button data-sfo="1" class="${(D.members.find(x => x.user_id === uid()) || {}).no_sfotto ? "" : "on"}">Sì, sto al gioco</button><button data-sfo="0" class="${(D.members.find(x => x.user_id === uid()) || {}).no_sfotto ? "on" : ""}">No, grazie</button></div>
         <p class="hint" style="margin:8px 0 0">Con «No» le tue sconfitte hanno una cronaca gentile, niente reazioni, premi scherzosi o cappotti su di te.</p></div>
-      <div class="card"><h3>🔗 Link dell'app</h3><p class="hint" style="margin-top:0">Mandalo a chi vuoi invitare, o aprilo in Safari per aggiungere l'app alla schermata Home.</p>
-        <div class="linkapp">${esc(pageUrl())}</div>
-        <div class="btns" style="margin-top:10px"><button class="btn pri" id="g-copia">Copia link app</button>${navigator.share ? `<button class="btn" id="g-condividi">Condividi</button>` : ""}</div></div>
+      <div class="card"><h3>🔗 Link dell'app</h3><p class="hint" style="margin-top:0">Copialo o condividilo con chi vuoi invitare. Aperto in Safari, si può aggiungere alla schermata Home.</p>
+        <div class="btns" style="margin-top:4px"><button class="btn pri" id="g-copia">Copia link app</button>${navigator.share ? `<button class="btn" id="g-condividi">Condividi</button>` : ""}</div></div>
       <div class="card"><div class="row tap" data-gsub="idee" style="border:0;padding:2px 0 10px"><span class="pos">💡</span><span class="n"><b>Cassetto delle idee</b><em>${S.dev && S.dev.sviluppatore ? "Le idee e i problemi segnalati dal gruppo" : "Proponi un'idea o segnala un problema"}</em></span><b class="chev">›</b></div>
       <div class="row tap" id="g-guida" style="border:0;padding:2px 0"><span class="pos">📖</span><span class="n"><b>Guida all'app</b><em>Come funzionano partite, punti, classifiche e mosse</em></span><b class="chev">›</b></div></div>
       <div class="card"><h3>Aspetto</h3><div class="temi">${TEMI.map(([k, n, c]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="background:radial-gradient(circle at 32% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 55%, color-mix(in srgb, ${c} 70%, #000))"></i>${n}</button>`).join("")}</div>
@@ -1186,9 +1186,9 @@ function bind() {
   };
   if ($("#dev-vista")) $("#dev-vista").onclick = () => { try { localStorage.setItem("pp-dev", (window.PP_BASE || "./") === "./" ? "0" : "1"); } catch (e) { } location.reload(); };
   if ($("#g-guida")) $("#g-guida").onclick = () => viewGuida(0);
-  if ($("#g-copia")) $("#g-copia").onclick = async () => { try { await navigator.clipboard.writeText(pageUrl()); toast("Link copiato"); }
-    catch (e) { const t = document.createElement("textarea"); t.value = pageUrl(); document.body.appendChild(t); t.select(); try { document.execCommand("copy"); toast("Link copiato"); } catch (x) { toast("Non riesco a copiare: tieni premuto sul link"); } t.remove(); } };
-  if ($("#g-condividi")) $("#g-condividi").onclick = () => navigator.share({ title: "Ping Pong", text: "Entra nella Gilda del ping pong!", url: pageUrl() }).catch(() => { });
+  if ($("#g-copia")) $("#g-copia").onclick = async () => { try { await navigator.clipboard.writeText(LINK_APP); toast("Link copiato"); }
+    catch (e) { const t = document.createElement("textarea"); t.value = LINK_APP; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); toast("Link copiato"); } catch (x) { toast("Non riesco a copiare: tieni premuto sul link"); } t.remove(); } };
+  if ($("#g-condividi")) $("#g-condividi").onclick = () => navigator.share({ title: "Ping Pong", text: "Entra nella Gilda del ping pong!", url: LINK_APP }).catch(() => { });
   $$("[data-apv]").forEach(b => b.onclick = e => { e.stopPropagation(); act(() => rpc("pp_approva_vecchia", { mid: b.dataset.apv, ok: true }), "Partita approvata"); });
   $$("[data-apn]").forEach(b => b.onclick = async e => { e.stopPropagation(); if (await domanda("Rifiutare questa partita? Non conterà in classifica.")) act(() => rpc("pp_approva_vecchia", { mid: b.dataset.apn, ok: false }), "Partita rifiutata"); });
   $$("[data-annulla]").forEach(b => b.onclick = async () => { const mot = await domandaTesto("Annullare questa partita? Non conterà più in classifica, ma resterà visibile con il motivo.", "Motivo, es. «partita mai giocata»", "Annulla partita");
