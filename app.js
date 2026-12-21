@@ -6,7 +6,7 @@
 "use strict";
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
-const VERSIONE = 12;
+const VERSIONE = 13;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -398,7 +398,10 @@ function computeStats(anno) {
   D.toConfirm = D.tutte.filter(m => m.status === "pending" && gioc(m).includes(uid()) && !(m.conferme || []).includes(uid()));
   // correzioni proposte da altri su partite già confermate: le confermo io se sono uno dei due giocatori
   D.toFix = D.tutte.filter(m => m.proposta && m.status === "confirmed" && gioc(m).includes(uid()) && !(m.proposta_ok || []).includes(uid()));
-  D.daFare = D.toConfirm.length + D.toFix.length;
+  // partite di più di 7 giorni fa: le approva anche l'amministratore
+  D.isAdmin = (D.members.find(m => m.user_id === uid()) || {}).role === "admin";
+  D.daApprovare = D.isAdmin ? D.tutte.filter(m => m.status === "pending" && m.serve_admin && !m.admin_ok) : [];
+  D.daFare = D.toConfirm.length + D.toFix.length + D.daApprovare.filter(m => !D.toConfirm.includes(m)).length;
   // tornei in cui sono invitato e non ho ancora risposto
   D.invitiT = D.tournaments.filter(t => t.status === "iscrizioni" && t.players.includes(uid()) && !(t.iscritti || []).includes(uid()) && !(t.rifiutati || []).includes(uid()));
   D.isAdmin = (D.members.find(m => m.user_id === uid()) || {}).role === "admin";
@@ -622,6 +625,20 @@ function domanda(testo, si) {
   });
 }
 
+// come domanda(), ma chiede anche un testo (es. il motivo); restituisce il testo o null
+function domandaTesto(testo, segnaposto, si) {
+  return new Promise(ok => {
+    const ov = document.createElement("div"); ov.className = "foglio-ov";
+    ov.innerHTML = `<div class="foglio" role="dialog"><p>${esc(testo)}</p><textarea rows="3" maxlength="300" placeholder="${esc(segnaposto || "")}"></textarea><p class="err" style="margin:6px 2px 0;font-size:13px"></p>
+      <div class="g-nav" style="margin-top:10px"><button class="btn" data-r="0">Annulla</button><button class="btn rosso" data-r="1">${esc(si || "Conferma")}</button></div></div>`;
+    const chiudi = r => { ov.classList.add("via"); setTimeout(() => ov.remove(), 180); ok(r); };
+    ov.onclick = e => { if (e.target === ov) chiudi(null); };
+    ov.querySelector('[data-r="0"]').onclick = () => chiudi(null);
+    ov.querySelector('[data-r="1"]').onclick = () => { const t = ov.querySelector("textarea").value.trim(); if (t.length < 3) return ov.querySelector(".err").textContent = "Scrivi il motivo"; chiudi(t); };
+    document.body.appendChild(ov); setTimeout(() => ov.querySelector("textarea").focus(), 250);
+  });
+}
+
 /* ---------- guida: compare al primo accesso, si riapre da Gruppo › Guida all'app ---------- */
 const guidaVista = () => { try { return !!localStorage.getItem("pp-guida-" + uid()); } catch (e) { return true; } };
 function viewGuida(i) {
@@ -709,7 +726,9 @@ function gridAvatar() {
   const voce = ([k, a]) => { const chiuso = SP[k] && !imp[SP[k]] && mio !== k, no = presi[k] || chiuso;
     return `<button type="button" class="${mio === k ? "on" : ""}${presi[k] ? " preso" : ""}${SP[k] ? " speciale" : ""}${chiuso ? " chiuso" : ""}" ${no ? "disabled" : ""} data-avatar="${k}" aria-label="${esc(a.n)}"><i class="ic">${a.svg}${chiuso ? `<span class="lucchetto">🔒</span>` : ""}</i><small>${esc(a.n)}${presi[k] ? `<em>di ${esc(presi[k])}</em>` : chiuso ? `<em>impresa: ${esc(nomeImp(SP[k]))}</em>` : ""}</small></button>`; };
   const tutte = Object.entries(window.AVATARS || {});
-  return `<div class="avs">${tutte.filter(([k]) => !SP[k]).map(voce).join("")}</div>
+  // le mosse normali, a coppie di nemiche giurate
+  const AV = window.AVATARS || {};
+  return `<div class="rivali">${RIVALI.filter(([x, y]) => AV[x] && AV[y]).map(([x, y, motto]) => `<div class="coppia"><h5>⚔️ ${esc(motto)}</h5><div class="avs due">${voce([x, AV[x]])}<b class="vs">VS</b>${voce([y, AV[y]])}</div></div>`).join("")}</div>
     <h4 class="avs-sp">✨ Mosse speciali <small>si sbloccano con le imprese</small></h4><div class="avs">${tutte.filter(([k]) => SP[k]).map(voce).join("")}</div>`;
 }
 // riga di un giocatore da scegliere: immagine, nome, livello e mossa
@@ -814,19 +833,24 @@ function disegna() {
     const puoConf = D.toConfirm.includes(m);
     if (edit && puoCorr) h = top("Correggi", "", "Partita") + newMatchForm({ a: m.p1, b: m.p2, a2: m.a2, b2: m.b2, tour: m.tournament_id, edit: m });
     else h = top("Partita", "", "Cronache") + `<div class="card">${matchRow(m)}
-        <p class="hint" style="margin:10px 0 0">${pend ? `In attesa di conferma: ${mancano(m.conferme, m)}.` : (m.doppio ? "Confermata da tutti e quattro: conta nella classifica del doppio." : "Confermata da tutti e due: conta in classifica.")} Registrata da ${esc(D.name(m.created_by))}.</p>
+        <p class="hint" style="margin:10px 0 0">${m.status === "annullata" ? `🚫 <b>Annullata dall'amministratore</b>${m.annullata_da ? ` (${esc(D.name(m.annullata_da))})` : ""}: «${esc(m.annullata_motivo || "")}». Non conta in classifica.` : pend ? `${gioc(m).every(x => (m.conferme || []).includes(x)) ? "Confermata dai giocatori" : `In attesa di conferma: ${mancano(m.conferme, m)}`}.${m.serve_admin && !m.admin_ok ? " 🔎 È di più di 7 giorni fa: serve anche l'ok dell'amministratore." : ""}` : (m.doppio ? "Confermata da tutti e quattro: conta nella classifica del doppio." : "Confermata da tutti e due: conta in classifica.")}</p>
+        <p class="hint" style="margin:6px 0 0">✍️ Inserita da <b>${esc(D.name(m.created_by))}</b>${m.created_at ? ` il ${dlab(String(m.created_at).slice(0, 10))} alle ${new Date(m.created_at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : ""}${m.serve_admin && m.admin_ok ? ` · approvata da ${esc(D.name(m.admin_ok))}` : ""}.</p>
         ${m.proposta ? propostaBox(m, D.toFix.includes(m)) : ""}</div>
       ${m.status === "confirmed" && perdenti(m).every(sfottoOk) ? `<div class="card"><h3>Reazioni</h3>${reazioniHtml(m, true)}</div>` : ""}
       ${puoConf ? `<div class="btns" style="margin:0 14px"><button class="btn ok" data-ok="${m.id}">Confermo</button><button class="btn no" data-ko="${m.id}">Non è andata così</button></div>` : ""}
-      ${puoCorr ? `<button class="btn wide" id="m-edit">${m.proposta ? "Cambia la correzione" : "Correggi"}</button>` : ""}
+      ${D.isAdmin && pend && m.serve_admin && !m.admin_ok ? `<div class="card"><h3>🔎 Da approvare</h3><p class="hint" style="margin-top:0">La partita ha una data di più di 7 giorni fa: conta solo se l'approvi.</p><div class="btns"><button class="btn ok" data-apv="${m.id}">Approva</button><button class="btn no" data-apn="${m.id}">Rifiuta</button></div></div>` : ""}
+      ${puoCorr && m.status !== "annullata" ? `<button class="btn wide" id="m-edit">${m.proposta ? "Cambia la correzione" : "Correggi"}</button>` : ""}
       ${puoDel ? `<button class="btn danger wide" data-del="${m.id}">Elimina</button>` : ""}
+      ${D.isAdmin && m.status === "confirmed" ? `<button class="btn danger wide" data-annulla="${m.id}">🚫 Annulla partita (amministratore)</button>` : ""}
       ${!puoCorr && !puoDel ? `<p class="hint" style="text-align:center">La possono correggere solo i giocatori che l'hanno giocata.</p>` : ""}`;
   } else if (S.tab === "partite") {
-    const mine = D.toConfirm, pend = D.tutte.filter(m => m.status === "pending" && !mine.includes(m)), conf = D.tutte.filter(m => m.status === "confirmed").reverse();
+    const mine = D.toConfirm, pend = D.tutte.filter(m => m.status === "pending" && !mine.includes(m) && !D.daApprovare.includes(m)), conf = D.tutte.filter(m => m.status === "confirmed").reverse();
     h = top("Cronache", g.name) + `<div class="card"><div class="row tap" data-diario style="border:0;padding:2px 0"><span class="pos">📰</span><span class="n"><b>Diario della taverna</b><em>Le gesta delle ultime partite, raccontate dai bardi</em></span><b class="chev">›</b></div></div>` + (mine.length || D.toFix.length ? `<div class="card"><h3>Da confermare</h3>${mine.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-ok="${m.id}">Confermo</button><button class="btn no sm" data-ko="${m.id}">Non è andata così</button></div>`)).join("")}
       ${D.toFix.map(m => matchRow(m, propostaBox(m, true))).join("")}</div>` : "") +
+      (D.daApprovare.length ? `<div class="card"><h3>🔎 Da approvare</h3><p class="hint" style="margin-top:0">Partite con data di più di 7 giorni fa: contano solo con il tuo ok.</p>${D.daApprovare.map(m => matchRow(m, `<div class="btns"><button class="btn ok sm" data-apv="${m.id}">Approva</button><button class="btn no sm" data-apn="${m.id}">Rifiuta</button></div>`, true)).join("")}</div>` : "") +
       (pend.length ? `<div class="card"><h3>In attesa di conferma</h3>${pend.map(m => matchRow(m, "", true)).join("")}</div>` : "") +
       `<div class="card"><h3>Giocate</h3>${conf.length ? conf.map(m => matchRow(m, "", true)).join("") : `<p class="empty">Ancora nessuna partita confermata.</p>`}</div>` +
+      (D.tutte.some(m => m.status === "annullata") ? `<div class="card annullate"><h3>🚫 Annullate</h3>${D.tutte.filter(m => m.status === "annullata").reverse().map(m => matchRow(m, `<p class="hint" style="margin:4px 0 0">Motivo: ${esc(m.annullata_motivo || "")}</p>`, true)).join("")}</div>` : "") +
       `<p class="hint" style="text-align:center">Tocca una partita per correggerla: la correzione vale quando l'hanno confermata tutti i giocatori.</p>`;
   } else if (S.tab === "nuova" && !S.scelta) {   // prima si sceglie con chi si gioca
     const altri = D.ranking.filter(p => p.id !== uid()), dop = S.doppio && D.ranking.length >= 4, pd = S.pickD;
@@ -937,6 +961,9 @@ function disegna() {
         <label class="f" style="margin-top:12px"><span>Il tuo nome</span><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva il nome</button>` : ""}</div>
       <div class="card"><h3>😜 Sfottò su di me</h3><div class="seg" id="g-sfo"><button data-sfo="1" class="${(D.members.find(x => x.user_id === uid()) || {}).no_sfotto ? "" : "on"}">Sì, sto al gioco</button><button data-sfo="0" class="${(D.members.find(x => x.user_id === uid()) || {}).no_sfotto ? "on" : ""}">No, grazie</button></div>
         <p class="hint" style="margin:8px 0 0">Con «No» le tue sconfitte hanno una cronaca gentile, niente reazioni, premi scherzosi o cappotti su di te.</p></div>
+      <div class="card"><h3>🔗 Link dell'app</h3><p class="hint" style="margin-top:0">Mandalo a chi vuoi invitare, o aprilo in Safari per aggiungere l'app alla schermata Home.</p>
+        <div class="linkapp">${esc(pageUrl())}</div>
+        <div class="btns" style="margin-top:10px"><button class="btn pri" id="g-copia">Copia link app</button>${navigator.share ? `<button class="btn" id="g-condividi">Condividi</button>` : ""}</div></div>
       <div class="card"><div class="row tap" data-gsub="idee" style="border:0;padding:2px 0 10px"><span class="pos">💡</span><span class="n"><b>Cassetto delle idee</b><em>${S.dev && S.dev.sviluppatore ? "Le idee e i problemi segnalati dal gruppo" : "Proponi un'idea o segnala un problema"}</em></span><b class="chev">›</b></div>
       <div class="row tap" id="g-guida" style="border:0;padding:2px 0"><span class="pos">📖</span><span class="n"><b>Guida all'app</b><em>Come funzionano partite, punti, classifiche e mosse</em></span><b class="chev">›</b></div></div>
       <div class="card"><h3>Aspetto</h3><div class="temi">${TEMI.map(([k, n, c]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="background:radial-gradient(circle at 32% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 55%, color-mix(in srgb, ${c} 70%, #000))"></i>${n}</button>`).join("")}</div>
@@ -976,7 +1003,7 @@ function matchRow(m, extra, tap) {
   const tg = S.data && S.data.serie && S.data.serie.inc[m.id];
   const l3 = vinc.length ? `<div class="l3">${m.doppio ? "Vincono" : "Vince"} con ${vinc.map(x => `✦ ${esc(x.n)}`).join(" + ")}${riv ? ` · <b>⚔️ rivalità</b>` : ""}${tg ? ` · <b>💰 taglia +${tg}</b>` : ""}</div>` : "";
   return `<div class="match${tap ? " tap" : ""}"${tap ? ` data-mid="${m.id}"` : ""}><div class="l1"><span><span class="${m.winner === m.p1 ? "w" : ""}">${esc(a)}</span> ${m.sets.length ? `${sa}–${sb}` : "–"} <span class="${m.winner === m.p2 ? "w" : ""}">${esc(b)}</span></span><span style="color:var(--muted);font-size:13px">${m.sets.length ? m.sets.map(([x, y]) => `${x}-${y}`).join(" · ") : "senza punteggio"}</span></div>
-    <div class="l2"><span>${dlab(m.played_on)}${m.doppio ? " · doppio" : ""}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "pending" ? "da confermare" : m.proposta ? "correzione in attesa" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${l3}${cr ? `<div class="cron">${esc(cr)}</div>` : ""}${reazioniHtml(m, false)}${extra || ""}</div>`;
+    <div class="l2"><span>${dlab(m.played_on)}${m.doppio ? " · doppio" : ""}${t ? " · " + esc(t.name) : ""}</span><span>${m.status === "annullata" ? "annullata" : m.status === "pending" ? (m.serve_admin && !m.admin_ok && gioc(m).every(x => (m.conferme || []).includes(x)) ? "attende l'amministratore" : "da confermare") : m.proposta ? "correzione in attesa" : ""}${tap ? ' <b class="chev">›</b>' : ""}</span></div>${l3}${cr ? `<div class="cron">${esc(cr)}</div>` : ""}${reazioniHtml(m, false)}${extra || ""}</div>`;
 }
 // riquadro della correzione proposta (con i pulsanti se tocca a me rispondere)
 // chi deve ancora confermare (partita o correzione)
@@ -1159,6 +1186,13 @@ function bind() {
   };
   if ($("#dev-vista")) $("#dev-vista").onclick = () => { try { localStorage.setItem("pp-dev", (window.PP_BASE || "./") === "./" ? "0" : "1"); } catch (e) { } location.reload(); };
   if ($("#g-guida")) $("#g-guida").onclick = () => viewGuida(0);
+  if ($("#g-copia")) $("#g-copia").onclick = async () => { try { await navigator.clipboard.writeText(pageUrl()); toast("Link copiato"); }
+    catch (e) { const t = document.createElement("textarea"); t.value = pageUrl(); document.body.appendChild(t); t.select(); try { document.execCommand("copy"); toast("Link copiato"); } catch (x) { toast("Non riesco a copiare: tieni premuto sul link"); } t.remove(); } };
+  if ($("#g-condividi")) $("#g-condividi").onclick = () => navigator.share({ title: "Ping Pong", text: "Entra nella Gilda del ping pong!", url: pageUrl() }).catch(() => { });
+  $$("[data-apv]").forEach(b => b.onclick = e => { e.stopPropagation(); act(() => rpc("pp_approva_vecchia", { mid: b.dataset.apv, ok: true }), "Partita approvata"); });
+  $$("[data-apn]").forEach(b => b.onclick = async e => { e.stopPropagation(); if (await domanda("Rifiutare questa partita? Non conterà in classifica.")) act(() => rpc("pp_approva_vecchia", { mid: b.dataset.apn, ok: false }), "Partita rifiutata"); });
+  $$("[data-annulla]").forEach(b => b.onclick = async () => { const mot = await domandaTesto("Annullare questa partita? Non conterà più in classifica, ma resterà visibile con il motivo.", "Motivo, es. «partita mai giocata»", "Annulla partita");
+    if (mot) act(() => rpc("pp_annulla_partita", { mid: b.dataset.annulla, motivo: mot }), "Partita annullata"); });
   $$("[data-diario]").forEach(r => r.onclick = () => { S.sub = "diario"; draw(); scrollTo(0, 0); });
   $$("[data-sfo]").forEach(b => b.onclick = () => act(() => rpc("pp_set_sfotto", { si: b.dataset.sfo === "1" }), b.dataset.sfo === "1" ? "Sfottò attivi: che vinca il migliore!" : "Niente sfottò su di te"));
   $$("[data-rea]").forEach(b => b.onclick = () => act(() => rpc("pp_reagisci", { mid: b.dataset.rmid, e: b.classList.contains("on") ? null : b.dataset.rea }), ""));
