@@ -1674,6 +1674,8 @@ if (window.visualViewport) visualViewport.addEventListener("resize", () => { con
   document.addEventListener("touchend", fine); document.addEventListener("touchcancel", fine);
 })();
 
+// niente zoom con due dita (il doppio tocco lo blocca touch-action nello stile, senza rallentare i tasti)
+["gesturestart", "gesturechange"].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 let nascostaDa = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { nascostaDa = Date.now(); return; }
