@@ -478,7 +478,7 @@ const ICONS = { dash: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><pa
 // lo stemma illustrato nel titolo di ogni pagina, uno per ogni voce della barra (disegni in style.css)
 const stemma = k => { k = k || S.tab; k = k === "classifica" ? "partite" : ICONS[k] ? k : "dash"; return `<span class="stemma s-${k}" aria-hidden="true"></span>`; };
 function tabsBar() {
-  const D = S.data, n = { partite: D.daFare, tornei: D.invitiT.length };
+  const D = S.data, n = { dash: impreseNuove().length, partite: D.daFare, tornei: D.invitiT.length };
   $("#tabs").hidden = false;
   $("#tabs").innerHTML = [["dash", "Blasone"], ["partite", "Cronache"], ["nuova", "Duello"], ["tornei", "Giostre"], ["gruppo", "Gilda"]].map(([k, l]) =>
     `<button data-tab="${k}" class="${S.tab === k || (k === "partite" && S.tab === "classifica") ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="tl">${l}</span>${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
@@ -539,6 +539,20 @@ const LEGGENDE = {
   imbattuto: "Una luna intera, da falce a falce, e nemmeno una crepa sullo scudo. Lo hanno colpito d'effetto, di taglio, di forza e di fortuna: ha retto sempre. Alla fine del mese gli araldi cercarono sconfitte da annunciare, frugarono in ogni pergamena e tornarono a mani vuote. Per una volta, bastò il silenzio.",
   torneo: "Squillarono le trombe, si alzarono gli stendardi e il tabellone si riempì di nomi. Poi, turno dopo turno, i nomi cominciarono a sparire. All'ultimo rimbalzo ne restava uno solo, e la folla lo gridò finché le travi scricchiolarono. Le giostre finiscono, la polvere si posa. Quel nome resta.",
 };
+// imprese conquistate ma non ancora archiviate da me: il Blasone le annuncia finché non le chiudo
+function impreseNuove() {
+  const D = S.data, io = D.members.find(m => m.user_id === uid()), viste = (io && io.imprese_viste) || [], im = (D.serie.imp || {})[uid()] || {};
+  return IMPRESE.filter(x => im[x[0]] && !viste.includes(x[0]));
+}
+async function archiviaImprese(chiavi) {
+  try { await rpc("pp_imprese_archivia", { g: S.data.group.id, chiavi });
+    const io = S.data.members.find(m => m.user_id === uid()); if (io) io.imprese_viste = [...new Set([...(io.imprese_viste || []), ...chiavi])];   // subito a schermo, senza ricaricare
+    toast(chiavi.length > 1 ? "Imprese archiviate" : "Impresa archiviata"); draw(); }
+  catch (e) { toast(e.message); }
+}
+const grigliaImprese = id => { const im = (S.data.serie.imp || {})[id] || {};
+  return `<div class="imprese">${IMPRESE.map(([k, e, t, d]) => { const mv = Object.entries(window.AVATAR_SPECIALI || {}).find(([, v]) => v === k);
+    return `<button type="button" class="impresa${im[k] ? " on" : ""}" data-imp="${k}|${id}"><span>${e}</span><b>${esc(t)}</b><small>${esc(d)}</small>${mv && window.AVATARS[mv[0]] ? `<em>✨ sblocca ${esc(AVATARS[mv[0]].n)}</em>` : ""}</button>`; }).join("")}</div>`; };
 // scheda di un'impresa: leggenda, come si ottiene, quando è stata conquistata, cosa sblocca e chi l'ha già fatta
 function schedaImpresa(k, id) {
   const D = S.data, I = IMPRESE.find(x => x[0] === k); if (!I) return;
@@ -550,7 +564,7 @@ function schedaImpresa(k, id) {
   else if (q && q.giostra) quando = `Alla giostra «${esc(q.giostra)}»`;
   else if (q && q.played_on) quando = `${/^(8|11) /.test(data(q.played_on)) ? "L'" : "Il "}${data(q.played_on)}, contro ${perdenti(q).map(x => esc(D.name(x))).join(" e ")}`;
   const v = meta ? Sr.wins[id] || 0 : serieN ? Sr.best[id] || 0 : null, tot = meta || serieN;
-  const chi = D.members.filter(m => m.status === "approved" && (Sr.imp[m.user_id] || {})[k]);
+  const chi = D.members.filter(m => m.status === "approved" && (Sr.imp[m.user_id] || {})[k]), nuova = mio && impreseNuove().some(x => x[0] === k);
   const ov = document.createElement("div"); ov.className = "foglio-ov";
   ov.innerHTML = `<div class="foglio imp-sch${q ? " on" : ""}" role="dialog" aria-label="${esc(t)}"><div class="is-med"><span>${e}</span></div><h3>${esc(t)}</h3>
     <div class="is-st">${q ? `🏅 ${mio ? "Conquistata" : `Conquistata da ${esc(D.name(id))}`}` : `🔒 ${mio ? "Ancora da conquistare" : `${esc(D.name(id))} deve ancora conquistarla`}`}</div>
@@ -560,9 +574,9 @@ function schedaImpresa(k, id) {
     ${!q && tot ? `<div class="is-r"><span>${meta ? "Vittorie" : "Serie migliore"}</span><b>${v} su ${tot}</b></div><div class="bar"><i style="width:${Math.min(100, Math.round(v * 100 / tot))}%"></i></div>` : ""}
     ${mv && window.AVATARS && AVATARS[mv[0]] ? `<div class="is-r"><span>✨ Sblocca la mossa</span><b>${esc(AVATARS[mv[0]].n)}</b></div>` : ""}
     <div class="is-r"><span>Chi ce l'ha</span><b>${chi.length ? chi.map(m => esc(m.display_name)).join(", ") : "Ancora nessuno"}</b></div>
-    <button class="btn pri wide" data-x>Chiudi</button></div>`;
+    <button class="btn pri wide" data-x>${nuova ? "📜 Chiudi e archivia" : "Chiudi"}</button></div>`;
   const chiudi = () => { ov.classList.add("via"); setTimeout(() => ov.remove(), 180); };
-  ov.onclick = ev => { if (ev.target === ov) chiudi(); }; ov.querySelector("[data-x]").onclick = chiudi;
+  ov.onclick = ev => { if (ev.target === ov) chiudi(); }; ov.querySelector("[data-x]").onclick = () => { chiudi(); if (nuova) archiviaImprese([k]); };
   document.body.appendChild(ov);
 }
 const taglia = n => n >= 3 ? Math.min(10 * (n - 2), 50) : 0;   // esperienza in palio per chi ferma una serie di n vittorie
@@ -692,7 +706,7 @@ function viewDash(top) {
   // prossime imprese
   const best = Sr.best[me] || 0, traguardi = [["prima", vinte, 1], ["v10", vinte, 10], ["v50", vinte, 50], ["v100", vinte, 100], ["v150", vinte, 150], ["v200", vinte, 200], ["fiamme", best, 3], ["inarr", best, 5], ["leggenda", best, 8]]
     .filter(([k]) => !im[k]).map(([k, v, t]) => ({ k, v, t, perc: Math.min(100, Math.round(v * 100 / t)) })).sort((a, b) => b.perc - a.perc).slice(0, 3);
-  const impInfo = k => IMPRESE.find(x => x[0] === k), fatte = IMPRESE.filter(x => im[x[0]]);
+  const impInfo = k => IMPRESE.find(x => x[0] === k), fatte = IMPRESE.filter(x => im[x[0]]), nuove = impreseNuove();
   const SP = window.AVATAR_SPECIALI || {}, sbl = Object.entries(SP).filter(([, k]) => im[k]).map(([a]) => a);
   // premi e marchi in corso
   const sg = segnoSerie(me), premi = PS.premi.filter(x => x.id === me), marchi = [];
@@ -704,6 +718,10 @@ function viewDash(top) {
   const dv = S.dev || {}, daRil = VERSIONE > (dv.rilasciata || 0);
   const pill = dv.sviluppatore && (window.PP_BASE || "./") === "./" ? `<button class="dev-pill ${daRil ? "da" : "ok"}" data-devpill>${daRil ? `🛠️ v${VERSIONE} da rilasciare` : `✓ v${VERSIONE} rilasciata`}</button>` : "";
   let h = top(`Il Blasone di ${p.name}`, `${g.name} · stagione ${D.anno}`).replace('<div class="top">', '<div class="top">' + pill) +
+    (nuove.length ? (([k, e, t, d]) => `<div class="card nuova-imp"><small>🎺 ${nuove.length > 1 ? `${nuove.length} nuove imprese` : "Nuova impresa"}</small>
+      <div class="ni-r tap" data-imp="${k}|${me}"><div class="is-med"><span>${e}</span></div><div><b>${esc(t)}</b><em>${esc(d)}</em></div></div>
+      <div class="g-nav"><button class="btn" data-archimp="${k}">Archivia</button><button class="btn pri" data-imp="${k}|${me}">Leggi la storia</button></div>
+      ${nuove.length > 1 ? `<button type="button" class="ni-t" data-archimp="${nuove.map(x => x[0]).join(",")}">Archiviale tutte</button>` : ""}</div>`)(nuove[0]) : "") +
     `<div class="card vetrina"><div class="vt-av">${av(p, 116)}</div>
       ${nm ? `<div class="vt-mossa">✦ ${nm} ✦</div>` : ""}
       <div class="vt-nome">${esc(p.name)} ${(PS.icone[me] || []).join("")}</div>
@@ -742,9 +760,10 @@ function viewDash(top) {
       ${K(socio, "🛡️ Compagno di doppio", socio ? `${chi(socio)} · ${socio[1][0]}V ${socio[1][1]}P` : "")}
       ${Object.keys(contro).length ? `<h4 class="dsub">Testa a testa in singolo</h4>${Object.entries(contro).sort((a, b) => (b[1][0] + b[1][1]) - (a[1][0] + a[1][1])).map(([o, [a, b]]) =>
         `<div class="row tap h2h" data-p="${o}">${av(P[o] || { name: D.name(o), color: "#888" }, 32)}<span class="n"><b>${esc(D.name(o))}</b><div class="bar"><i style="width:${pct(a, a + b)}%"></i></div></span><span class="pts">${a}–${b}</span></div>`).join("")}` : ""}`);
-  h += card(`🏅 Imprese <small style="color:var(--muted);font-weight:500">${fatte.length} di ${IMPRESE.length}</small>`, `
-      ${fatte.length ? `<div class="dimp">${fatte.map(([k, e, t]) => `<button type="button" data-imp="${k}|${me}">${e}<small>${esc(t)}</small></button>`).join("")}</div>` : ""}
-      ${traguardi.length ? `<h4 class="dsub">Le prossime</h4>${traguardi.map(x => { const [, e, t, d] = impInfo(x.k); return `<div class="tap" data-imp="${x.k}|${me}"><div class="kv"><span>${e} ${esc(t)}</span><b>${x.v} su ${x.t} ›</b></div><div class="bar"><i style="width:${x.perc}%"></i></div></div>`; }).join("")}` : ""}
+  h += card(`🏅 Archivio imprese <small style="color:var(--muted);font-weight:500">${fatte.length} di ${IMPRESE.length}</small>`, `
+      ${S.tutteImp ? grigliaImprese(me) : fatte.length ? `<div class="dimp">${fatte.filter(x => !nuove.includes(x)).map(([k, e, t]) => `<button type="button" data-imp="${k}|${me}">${e}<small>${esc(t)}</small></button>`).join("")}</div>` : ""}
+      <button type="button" class="btn sm" data-tutteimp style="display:block;margin:10px auto 0">${S.tutteImp ? "Mostra solo le mie" : `Mostra tutte e ${IMPRESE.length}`}</button>
+      ${!S.tutteImp && traguardi.length ? `<h4 class="dsub">Le prossime</h4>${traguardi.map(x => { const [, e, t, d] = impInfo(x.k); return `<div class="tap" data-imp="${x.k}|${me}"><div class="kv"><span>${e} ${esc(t)}</span><b>${x.v} su ${x.t} ›</b></div><div class="bar"><i style="width:${x.perc}%"></i></div></div>`; }).join("")}` : ""}
       ${sbl.length ? `<h4 class="dsub">Mosse speciali sbloccate</h4><div class="dsp">${sbl.map(a => `<span><span class="av img" style="width:40px;height:40px">${AVATARS[a].svg}</span><small>${esc(AVATARS[a].n)}</small></span>`).join("")}</div>` : ""}`);
   h += card("🎖️ Premi e marchi", `${premi.map(x => kv(`${x.ico} ${esc(x.nome)}`, esc(x.perche))).join("")}${marchi.map(x => `<div class="kv"><span>${x}</span><b>in corso</b></div>`).join("")}
       ${K(taglia(Sr.cur[me] || 0), "💰 Taglia sulla tua testa", `${taglia(Sr.cur[me] || 0)} esperienza a chi ti ferma`)}`);
@@ -1048,7 +1067,7 @@ function viewGuida(i) {
     ["🔥", "Serie vincenti", `<p>Vinci di fila e accanto al nome compare un marchio, che sparisce alla prima sconfitta.</p>
       <table class="g-tab"><tr><td>🔥 <b>In fiamme</b></td><td>3 di fila</td></tr><tr><td>⚡ <b>Inarrestabile</b></td><td>5 di fila · <b>+2 punti</b></td></tr><tr><td>🐉 <b>Leggenda vivente</b></td><td>8 di fila · aura di fuoco</td></tr><tr><td>Dieci di fila</td><td><b>+5 punti</b> in classifica</td></tr></table>
       <div class="g-box">⭐ Dalla 3ª vittoria di fila prendi <b>esperienza extra</b> (+5, +10, +15). 💰 Chi è in serie ha una <b>taglia</b>: chi lo ferma la incassa in esperienza.</div>`],
-    ["🏅", "Imprese e mosse speciali", `<p>Nella scheda di ognuno ci sono <b>15 imprese</b> da collezionare: prima vittoria, 10, 50, 100, 150 e 200 vittorie, una giostra vinta, serie, rimonte, cappotti… Restano <b>per sempre</b>, non si azzerano a gennaio. <b>Tocca un'impresa</b> per leggere la sua leggenda.</p>
+    ["🏅", "Imprese e mosse speciali", `<p>Nella scheda di ognuno ci sono <b>15 imprese</b> da collezionare: prima vittoria, 10, 50, 100, 150 e 200 vittorie, una giostra vinta, serie, rimonte, cappotti… Restano <b>per sempre</b>, non si azzerano a gennaio. <b>Tocca un'impresa</b> per leggere la sua leggenda. Quando ne conquisti una, il <b>Blasone</b> te la annuncia: leggi la storia e archiviala.</p>
       <div class="g-box">✨ Alcune imprese sbloccano le <b>mosse speciali</b> con la cornice d'oro, come il <i>Drago d'oro</i> o la <i>Corona dei mille regni</i>.</div>
       <p>👑 Chi vince più partite nel mese è <b>Campione del mese</b> e porta la corona per tutto il mese dopo.</p>`],
     ["✦", "La tua mossa", `<p>La <b>mossa</b> è la tua immagine nel gruppo: tipo <i>Racchetta di fuoco</i> o <i>Top spin del demone</i>.</p>
@@ -1180,8 +1199,7 @@ function disegna() {
         return `<div class="card"><h3>🏅 Imprese <small style="color:var(--muted);font-weight:500">${fatte} di ${IMPRESE.length}</small></h3>
           ${n >= 2 || Sr.campione === p.id ? `<div class="kv"><span>Serie in corso</span><b>${sg ? sg[1] + " " + esc(sg[2]) + " · " : ""}${n} vittorie di fila</b></div>${taglia(n) ? `<div class="kv"><span>Taglia sulla testa</span><b>💰 ${taglia(n)} esperienza a chi lo ferma</b></div>` : ""}${Sr.campione === p.id ? `<div class="kv"><span>Campione del mese</span><b>👑 ${new Date(Sr.scorso + "-15").toLocaleDateString("it-IT", { month: "long", year: "numeric" })}</b></div>` : ""}` : ""}
           ${p.bonus ? `<div class="kv"><span>Bonus serie in classifica</span><b>+${p.bonus} punti</b></div>` : ""}
-          <div class="imprese">${IMPRESE.map(([k, e, t, d]) => { const mv = Object.entries(window.AVATAR_SPECIALI || {}).find(([, v]) => v === k);
-            return `<button type="button" class="impresa${im[k] ? " on" : ""}" data-imp="${k}|${p.id}"><span>${e}</span><b>${esc(t)}</b><small>${esc(d)}</small>${mv && window.AVATARS[mv[0]] ? `<em>✨ sblocca ${esc(AVATARS[mv[0]].n)}</em>` : ""}</button>`; }).join("")}</div><p class="hint" style="margin:10px 0 0;text-align:center">Tocca un'impresa per leggere la sua leggenda.</p></div>`; })()}
+          ${grigliaImprese(p.id)}<p class="hint" style="margin:10px 0 0;text-align:center">Tocca un'impresa per leggere la sua leggenda.</p></div>`; })()}
       ${sfottoScheda(p.id)}
       ${(() => { const mo = mossaDi(p.id), ne = mo && nemica(mo.k); if (!ne) return "";
         const chi = D.members.find(x => x.avatar === ne.a && x.status === "approved"), nT = (D.trofei || {})[p.id] || 0;
@@ -1578,6 +1596,8 @@ function bind() {
   $$("[data-ok]").forEach(b => b.onclick = () => { const m = trova(b.dataset.ok);
     act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: true }), ultimo(m.conferme, m) ? "Confermata: entra in classifica" : "Conferma registrata: " + manca(m)); });
   // «Non è andata così»: si apre la correzione del punteggio (il nuovo risultato lo confermano gli altri); rifiutarla del tutto resta possibile da lì
+  $$("[data-archimp]").forEach(b => b.onclick = e => { e.stopPropagation(); b.disabled = true; archiviaImprese(b.dataset.archimp.split(",")); });
+  if ($("[data-tutteimp]")) $("[data-tutteimp]").onclick = () => { S.tutteImp = !S.tutteImp; draw(); };
   $$("[data-imp]").forEach(b => b.onclick = e => { e.stopPropagation(); const [k, id] = b.dataset.imp.split("|"); schedaImpresa(k, id); });
   $$("[data-mai]").forEach(b => b.onclick = async () => { const m = trova(b.dataset.mai); if (await domanda("Contestare la partita perché non si è mai giocata? Esce subito dalla classifica; poi decidono gli altri giocatori o l'amministratore.", "Contesta")) { S.sub = m.id; act(() => rpc(fn(m, "pp_contesta_match", "pp_contesta_doppio"), { mid: m.id, mai_giocata: true }), "Contestata: non conta in classifica"); } });
   $$("[data-ko]").forEach(b => b.onclick = e => { e.stopPropagation(); S.tab = "partite"; S.sub = "edit:" + b.dataset.ko; draw(); scrollTo(0, 0); });

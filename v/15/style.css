@@ -486,6 +486,15 @@ html, body { touch-action: manipulation; } button, a, .tap, [data-tab] { touch-a
 @media (max-height: 720px) { .is-med { width: 68px; height: 68px; font-size: 34px; } .is-leg { margin: 8px 0 4px; padding: 9px 12px; } .foglio .is-leg p { font-size: 14px; line-height: 1.38; } .is-r { padding: 5px 2px; } }
 .imp-sch .bar { margin: 8px 0 2px; } .imp-sch .btn.wide { width: 100%; margin: 14px 0 0; }
 
+/* annuncio di una nuova impresa in cima al Blasone */
+.nuova-imp { background: radial-gradient(120% 140% at 12% 0%, color-mix(in srgb, var(--oro) 30%, var(--card)), var(--card) 65%) !important; box-shadow: 0 0 0 1.5px var(--oro), 0 0 30px -8px var(--oro) !important; }
+.nuova-imp > small { display: block; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accInk); }
+.ni-r { display: flex; align-items: center; gap: 14px; margin: 10px 0 14px; } .ni-r b { display: block; font-size: 20px; letter-spacing: -.01em; } .ni-r em { font-style: normal; font-size: 13.5px; color: var(--text2); }
+.ni-r .is-med { width: 62px; height: 62px; font-size: 31px; margin: 0; flex: none; background: radial-gradient(circle at 35% 28%, #FFF1BF, #E9B949 45%, #7A4A10 100%); box-shadow: inset 0 0 0 2.5px #FFE9A8, inset 0 0 0 4px rgba(90,50,0,.45), 0 0 22px -4px var(--oro); animation: niBrilla 2.4s ease-in-out infinite; } .ni-r .is-med span { filter: none; }
+.ni-t { display: block; margin: 12px auto 0; background: none; border: 0; font: inherit; font-size: 13.5px; color: var(--muted); text-decoration: underline; cursor: pointer; }
+@keyframes niBrilla { 50% { box-shadow: inset 0 0 0 2.5px #FFE9A8, inset 0 0 0 4px rgba(90,50,0,.45), 0 0 34px 2px var(--oro); } }
+@media (prefers-reduced-motion: reduce) { .ni-r .is-med { animation: none; } }
+
 /* ---------- tasti ed evidenziazioni: acciaio e borchie (scuro), ceralacca e oro (chiaro) ---------- */
 .btn { border-radius: 9px; color: #F2F5FB; padding-left: 19px; padding-right: 19px; transition: transform .1s, filter .1s;
   background: radial-gradient(circle at 9px 50%,#dfe6f2 0 1.6px,rgba(0,0,0,.55) 1.9000000000000001px 2.6px,transparent 3.0px),radial-gradient(circle at calc(100% - 9px) 50%,#dfe6f2 0 1.6px,rgba(0,0,0,.55) 1.9000000000000001px 2.6px,transparent 3.0px), linear-gradient(180deg,#5a6275,#343a49 50%,#272c38) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 1px #0f1117, 0 4px 10px -4px #000 !important; }
