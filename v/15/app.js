@@ -473,7 +473,7 @@ function seedBracket(players) {
 
 /* ---------- schermate ---------- */
 const ICONS = { dash: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>', classifica: '<path d="M8 21V10M16 21V4M4 21v-6M12 21v-8M20 21v-3"/>', partite: '<path d="M12 6.5C10 4.8 7 4.2 3 4.5v13.8c4-.3 7 .3 9 2 2-1.7 5-2.3 9-2V4.5c-4-.3-7 .3-9 2zM12 6.5v13.8"/>',
-  nuova: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', tornei: '<path d="M8 4h8v4a4 4 0 0 1-8 0zM6 5H4v1a3 3 0 0 0 3 3M18 5h2v1a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/>',
+  nuova: '<path d="M17.4 15.1L6.4 4.1 3.3 3.3l.8 3.1 11 11M19.6 13.4l-6.2 6.2M16.6 16.6l4 4"/><path d="M13.4 8.3l4.2-4.2 3.1-.8-.8 3.1-4.2 4.2M8.3 13.4l-1.7 1.7M10.6 15.7l-1.7 1.7M4.4 13.4l6.2 6.2M7.4 16.6l-4 4"/>', tornei: '<path d="M8 4h8v4a4 4 0 0 1-8 0zM6 5H4v1a3 3 0 0 0 3 3M18 5h2v1a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/>',
   gruppo: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-4-5.6"/>' };
 // lo stemma illustrato nel titolo di ogni pagina, uno per ogni voce della barra (disegni in style.css)
 const stemma = k => { k = k || S.tab; k = k === "classifica" ? "partite" : ICONS[k] ? k : "dash"; return `<span class="stemma s-${k}" aria-hidden="true"></span>`; };
@@ -988,8 +988,8 @@ function viewGuida(i) {
       <div class="g-box">⚔️ Si combatte duro al tavolo, si rispettano le regole, si segnano i risultati con lealtà… e poi ci si prende in giro alla taverna. Con stile.</div>
       <p class="g-motto">«Vinci con onore, perdi con dignità,<br>sfotti con eleganza.»</p>`],
     ["🏓", "Il campo di battaglia", `<p>Qui tieni la <b>classifica</b>, le <b>partite</b> e i <b>tornei</b> del gruppo.</p>
-      <div class="g-tabs"><span>🛡️ <b>Blasone</b> la tua bacheca: statistiche, imprese e premi</span><span>🗂️ <b>Cronache</b> la classifica, lo storico delle partite e quelle contestate</span><span>➕ <b>Duello</b> segna una nuova partita</span><span>🏆 <b>Giostre</b> i tornei: gironi ed eliminazione diretta</span><span>👥 <b>Gilda</b> il gruppo: giocatori, profilo e impostazioni</span></div>`],
-    ["➕", "Segnare una partita", `<ol><li>Tocca <b>Duello</b> e scegli <b>Singolo</b> o <b>Doppio</b>.</li><li>Scegli l'avversario (nel doppio: prima il tuo compagno, poi la squadra avversaria).</li><li>Scegli set a <b>21</b> o a <b>11</b> (2 punti di scarto ai vantaggi), <b>1</b> o <b>3 set</b>, e scrivi i punteggi.</li></ol>
+      <div class="g-tabs"><span>🛡️ <b>Blasone</b> la tua bacheca: statistiche, imprese e premi</span><span>📖 <b>Cronache</b> la classifica, lo storico delle partite e quelle contestate</span><span>⚔️ <b>Duello</b> segna una nuova partita</span><span>🏆 <b>Giostre</b> i tornei: gironi ed eliminazione diretta</span><span>👥 <b>Gilda</b> il gruppo: giocatori, profilo e impostazioni</span></div>`],
+    ["⚔️", "Segnare una partita", `<ol><li>Tocca <b>Duello</b> e scegli <b>Singolo</b> o <b>Doppio</b>.</li><li>Scegli l'avversario (nel doppio: prima il tuo compagno, poi la squadra avversaria).</li><li>Scegli set a <b>21</b> o a <b>11</b> (2 punti di scarto ai vantaggi), <b>1</b> o <b>3 set</b>, e scrivi i punteggi.</li></ol>
       <div class="g-box">✅ La partita conta <b>subito</b>. Se il punteggio è sbagliato tocca <b>Contesta</b> e scrivi quello giusto: allora vale solo quando lo confermano tutti i giocatori.</div>`],
     ["📊", "Punti e classifica", `<p>Tutti partono da <b>1000 punti</b>. A ogni partita <b>chi vince prende punti dall'avversario</b>: così la classifica dice chi è più forte adesso, non chi gioca di più.</p>
       <table class="g-tab"><tr><td>Batti uno <b>più forte</b></td><td>tanti punti 🔥</td></tr><tr><td>Batti uno <b>alla pari</b></td><td>metà posta</td></tr><tr><td>Batti uno <b>più debole</b></td><td>pochi punti</td></tr><tr><td>Posta massima</td><td>20 (1 set) · <b>30</b> (3 set)</td></tr></table>

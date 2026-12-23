@@ -37,5 +37,6 @@ Per un errore le modifiche 14, 15 e 16, fatte dopo il rilascio, sono finite dire
 21. (23/12, subito nella v15 per decisione di Alberto) Nei titoli delle pagine, al posto delle spade incrociate, il simbolo della voce corrispondente nella barra, dorato e senza bolla di vetro.
 22. (23/12, subito nella v15) Icone illustrate nei titoli: scudo (Blasone), libro (Cronache), spade incrociate (Duello, anche tra i due sfidanti), coppa (Giostre), compagni con corona (Gilda). Sostituisce la 21.
 23. (23/12, subito nella v15) Barra: Cronache ha un libro aperto al posto della pallina.
+24. (23/12, subito nella v15) Barra: Duello ha due spade incrociate al posto del più nel cerchio.
 
 Prossime modifiche: versione 16 (da aprire).
