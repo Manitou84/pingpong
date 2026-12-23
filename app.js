@@ -7,7 +7,7 @@
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
 const VERSIONE = 15;
-const COPIA = "f940d1b74243";   // impronta di questa copia: la scrive pubblica.sh, uguale a copia.txt; se sul sito è diversa c'è un aggiornamento
+const COPIA = "0ecd8b98889b";   // impronta di questa copia: la scrive pubblica.sh, uguale a copia.txt; se sul sito è diversa c'è un aggiornamento
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -510,7 +510,7 @@ function tabsBar() {
   $("#tabs").hidden = false;
   $("#tabs").innerHTML = [["dash", "Blasone"], ["partite", "Cronache"], ["nuova", "Duello"], ["tornei", "Giostre"], ["gruppo", "Gilda"]].map(([k, l]) =>
     `<button data-tab="${k}" class="${S.tab === k || (k === "partite" && S.tab === "classifica") ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="tl">${l}</span>${n[k] ? `<span class="dot">${n[k]}</span>` : ""}</button>`).join("");
-  $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub = null; S.daDash = false; S.risultatoT = false; S.ritorno = null; S.profilo = false; S.scelta = null; S.pickD = null; S.idee = null; draw(); scrollTo(0, 0); });
+  $$("#tabs [data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab === "partite" ? "classifica" : b.dataset.tab; S.sub = null; S.daDash = false; S.risultatoT = false; S.ritorno = null; S.profilo = false; S.scelta = null; S.pickD = null; S.idee = null; draw(); scrollTo(0, 0); });
 }
 // avatar: il disegno scelto (avatars.js) oppure l'iniziale su un colore
 /* ---------- la mossa si potenzia con il livello: cornice bronzo (Lv 3-4), argento (5-6), oro (7-8), aura di fuoco (9) ---------- */
