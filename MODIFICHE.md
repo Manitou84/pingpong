@@ -9,7 +9,8 @@ Regola (decisa da Alberto il 21/12/2026):
 ## Versione 13 — rilasciata il 21/12/2026 alle 10:52
 Gli amici l'hanno ricevuta. Per un errore, le modifiche fatte dopo il rilascio (fino alle 16:24) sono finite direttamente nella 13 già rilasciata.
 
-## Versione 14 — blocco 1 (11/10) — eccezione decisa da Alberto il 21/12 (non ci sono ancora altri utenti)
+## Versione 14 — rilasciata il 21/12/2026 alle 17:06 (modifiche 1–13)
+Per un errore le modifiche 14, 15 e 16, fatte dopo il rilascio, sono finite direttamente nella 14 già in uso. Dal 23/12 la v14 è congelata.
 1. Avviso «È arrivata la versione N · Tocca per aggiornare» quando esce una nuova versione mentre l'app è aperta (controllo all'apertura, al ritorno in primo piano e ogni 5 minuti).
 2. Finestra delle novità ad altezza fissa: se le novità non ci stanno si dividono in più schede (Avanti / Indietro, puntini), senza scorrimento.
 3. Tornei: «Salva partita» diventa «Fine partita»; non si chiude finché qualcuno non ha vinto i set necessari; i set già segnati restano salvati sul telefono come parziale (nel torneo compare «in corso 1–0»); niente «Solo chi ha vinto» nei tornei.
@@ -27,3 +28,6 @@ Gli amici l'hanno ricevuta. Per un errore, le modifiche fatte dopo il rilascio (
 14. Gilda › Regolamento: pagina con il regolamento completo (set e vantaggi, conferme, classifica singolo e doppio, tornei, esperienza e livelli, bonus serie e taglie, imprese e mosse speciali, segni e premi scherzosi).
 15. Premio torneo: chi vince un torneo concluso prende +20 punti in classifica (stagione dell'ultima partita del torneo), indicati nella scheda del campione e nel Regolamento.
 16. Premio torneo esteso al podio: +20 al primo, +10 al secondo, +5 al terzo (nell'eliminazione diretta +5 a ciascun semifinalista sconfitto); punti mostrati sul podio e nel Regolamento.
+
+## Versione 15 — blocco 2 (1/10), da rilasciare
+17. Le partite libere (singolo, doppio, solo vittorie) contano subito. Servono le conferme di tutti solo se un giocatore le contesta: allora escono dalla classifica finché il punteggio non è confermato. Si può contestare anche una partita mai giocata. Chi l'ha inserita la corregge o la elimina da solo entro 24 ore. Restano: ok dell'amministratore per le partite di più di 7 giorni fa, correzioni confermate per tornei e partite già confermate da tutti.
