@@ -29,5 +29,5 @@ Per un errore le modifiche 14, 15 e 16, fatte dopo il rilascio, sono finite dire
 15. Premio torneo: chi vince un torneo concluso prende +20 punti in classifica (stagione dell'ultima partita del torneo), indicati nella scheda del campione e nel Regolamento.
 16. Premio torneo esteso al podio: +20 al primo, +10 al secondo, +5 al terzo (nell'eliminazione diretta +5 a ciascun semifinalista sconfitto); punti mostrati sul podio e nel Regolamento.
 
-## Versione 15 — blocco 2 (1/10), da rilasciare
+## Versione 15 — rilasciata il 23/12/2026 (modifica 17). CONGELATA: le prossime modifiche vanno nella 16
 17. Le partite libere (singolo, doppio, solo vittorie) contano subito. Servono le conferme di tutti solo se un giocatore le contesta: allora escono dalla classifica finché il punteggio non è confermato. Si può contestare anche una partita mai giocata. Chi l'ha inserita la corregge o la elimina da solo entro 24 ore. Restano: ok dell'amministratore per le partite di più di 7 giorni fa, correzioni confermate per tornei e partite già confermate da tutti.
