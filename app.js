@@ -264,8 +264,7 @@ function viewLoginScegli(u) { const keep = LINK; window.__u = u; viewLogin("sceg
 
 /* ---------- caricamento dati ---------- */
 /* ---------- aspetto: tema colore e chiaro/scuro (salvati su questo telefono) ---------- */
-const TEMI = [["oro", "Oro", "#F9C74F"], ["fuoco", "Fuoco", "#FF7A1A"], ["rubino", "Rubino", "#FF3B5C"], ["fucsia", "Fucsia", "#FF4FD8"],
-  ["viola", "Viola", "#A35BFF"], ["oceano", "Oceano", "#1FB6FF"], ["smeraldo", "Smeraldo", "#22D37E"], ["lime", "Lime", "#B6F23A"]];
+const TEMI = [["oro", "Corona", "#E8BC55", "#2F56B0", "#14265C"], ["fuoco", "Forgia", "#F0934A", "#A63F12", "#4E1604"], ["rubino", "Drago", "#E9B25C", "#A81D2C", "#4F0710"], ["fucsia", "Rosa", "#EDA9AE", "#9A2558", "#470C2B"], ["viola", "Arcano", "#C7B2F5", "#5B31A6", "#27104F"], ["oceano", "Ghiaccio", "#A9D3EA", "#24638F", "#0D2D47"], ["smeraldo", "Foresta", "#D3BE66", "#24704A", "#0C3221"], ["lime", "Ossidiana", "#CDD3DE", "#4A5060", "#15181F"]];   // casate: chiave, nome, metallo, smalto chiaro e scuro   // casate: chiave, nome, metallo, smalto chiaro e scuro   // casate: chiave, nome, metallo, smalto chiaro e scuro   // casate: chiave, nome, metallo, smalto chiaro e scuro   // casate: chiave, nome, metallo, smalto chiaro e scuro
 const leggiAspetto = () => { let t = "oro", m = "auto"; try { t = localStorage.getItem("pp-tema") || t; m = localStorage.getItem("pp-luce") || m; } catch (e) { } return { t: TEMI.some(x => x[0] === t) ? t : "oro", m }; };
 const scuroIphone = matchMedia("(prefers-color-scheme: dark)");
 function applicaAspetto() {
@@ -1189,14 +1188,14 @@ function disegna() {
   const mioM = D.members.find(m => m.user_id === uid());
   if (mioM && mioM.status === "approved" && !mioM.avatar && window.AVATARS) {   // senza mossa non si entra: va scelta per prima cosa
     $("#tabs").hidden = true;
-    $("#app").innerHTML = `<div class="top"><small>${esc(g.name)}</small><h1>${stemma("dash")}Scegli la tua mossa</h1></div>
+    $("#app").innerHTML = `<div class="top"><small>${esc(g.name)}</small><h1>${stemma("dash")}<span class="tt">Scegli la tua mossa</span></h1></div>
       <p class="hint" style="margin:0 18px 6px">È la tua immagine nel gruppo e la vedono tutti. Ognuno ha la sua: quelle già prese da altri non si possono scegliere. Potrai cambiarla quando vuoi da Gilda › Impostazioni › Profilo.</p>
       <div class="card">${gridAvatar()}</div>`;
     $$("[data-avatar]").forEach(b => b.onclick = () => { if (b.disabled) return; act(() => rpc("pp_set_avatar", { a: b.dataset.avatar }), "Mossa scelta: benvenuto!"); });
     return;
   }
   $("#tabs").hidden = false;
-  const top = (t, small, back) => `<div class="top">${back ? `<button class="back" id="back">‹ ${esc(back)}</button>` : `<small>${esc(small || "")}</small>`}<h1>${stemma()}<span>${esc(t)}</span></h1></div>`;
+  const top = (t, small, back) => `<div class="top">${back ? `<button class="back" id="back">‹ ${esc(back)}</button>` : `<small>${esc(small || "")}</small>`}<h1>${stemma()}<span${/\p{Extended_Pictographic}/u.test(t) ? "" : ' class="tt"'}>${esc(t)}</span></h1></div>`;
   let h = "";
   const daGruppo = S.tab === "gruppo" && String(S.sub || "").startsWith("g:");
   const arch = S.tab === "classifica" && String(S.sub || "").startsWith("arch");
@@ -1409,7 +1408,7 @@ function disegna() {
         <label class="f" style="margin-top:12px"><span>Il tuo nome</span><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva il nome</button>` : ""}</div>
       <div class="card"><h3>😜 Beffe su di me</h3><div class="seg" id="g-sfo"><button data-sfo="1" class="${(me || {}).no_sfotto ? "" : "on"}">Sì, sto al gioco</button><button data-sfo="0" class="${(me || {}).no_sfotto ? "on" : ""}">No, grazie</button></div>
         <p class="hint" style="margin:8px 0 0">Con «No» le tue sconfitte hanno una cronaca gentile, niente reazioni, premi scherzosi o cappotti su di te.</p></div>
-      <div class="card"><h3>🎨 Aspetto</h3><div class="temi">${TEMI.map(([k, n, c]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="background:radial-gradient(circle at 32% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 55%, color-mix(in srgb, ${c} 70%, #000))"></i>${n}</button>`).join("")}</div>
+      <div class="card"><h3>🎨 Aspetto</h3><div class="temi">${TEMI.map(([k, n, m, s1, s2]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="--m:${m};--s1:${s1};--s2:${s2}"></i>${n}</button>`).join("")}</div>
         <div class="seg" id="g-luce">${[["auto", "Automatico"], ["scuro", "Scuro"], ["chiaro", "Chiaro"]].map(([k, n]) => `<button type="button" data-lu="${k}" class="${leggiAspetto().m === k ? "on" : ""}">${n}</button>`).join("")}</div>
         <p class="hint" style="margin:8px 0 0">Automatico segue l'aspetto chiaro o scuro scelto sull'iPhone. Vale solo su questo telefono.</p></div>
       <div class="card"><h3>🖼️ Sfondo</h3><div class="sfondi">${SFONDI.map(([k, n, imp]) => { const ap = sfondoAperto(k), usa = document.documentElement.getAttribute("data-sfondo") || "magia";
@@ -1750,7 +1749,7 @@ function bind() {
     catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
   };
   $$("[data-play]").forEach(r => r.onclick = () => { const [a, b, key] = r.dataset.play.split("|"); S.risultatoT = true; scrollTo(0, 0);
-    $("#app").innerHTML = `<div class="top"><button class="back" id="back">‹ Torneo</button><h1>${stemma("tornei")}Risultato</h1></div>` + newMatchForm({ a, b, tour: S.sub, key }); bind(); });
+    $("#app").innerHTML = `<div class="top"><button class="back" id="back">‹ Torneo</button><h1>${stemma("tornei")}<span class="tt">Risultato</span></h1></div>` + newMatchForm({ a, b, tour: S.sub, key }); bind(); });
   $$("[data-t]").forEach(r => r.onclick = () => { S.sub = r.dataset.t; draw(); scrollTo(0, 0); });
   if ($("#t-new")) $("#t-new").onclick = () => { S.sub = "new"; draw(); };
   if ($("#t-k")) $$("#t-k button").forEach(b => b.onclick = () => $$("#t-k button").forEach(x => x.classList.toggle("on", x === b)));
