@@ -34,5 +34,6 @@ Per un errore le modifiche 14, 15 e 16, fatte dopo il rilascio, sono finite dire
 18. (23/12, messa subito nella v15 in uso per decisione di Alberto, senza passare dalla 16) Fuori classifica: chi non ha ancora una partita valida in singolo nella stagione non ha posizione; compare in un riquadro a parte sotto la classifica, nel Blasone e nella scheda giocatore. Aggiornati Regolamento e guida di primo accesso (che si apre da sola solo ai nuovi); nessuna novità annunciata.
 19. (23/12, messa subito nella v15 in uso per decisione di Alberto) Blasone dello sviluppatore: gruppo e stagione restano sulla stessa riga accanto all'etichetta della versione (carattere più piccolo).
 20. (23/12, subito nella v15 per decisione di Alberto) Sotto i titoli delle schede: al posto della spada, a tutta larghezza un filo d'oro con due racchette e la pallina (colori adattati al tema chiaro).
+21. (23/12, subito nella v15 per decisione di Alberto) Nei titoli delle pagine, al posto delle spade incrociate, il simbolo della voce corrispondente nella barra, dorato e senza bolla di vetro.
 
 Prossime modifiche: versione 16 (da aprire).

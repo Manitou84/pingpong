@@ -475,6 +475,8 @@ function seedBracket(players) {
 const ICONS = { dash: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>', classifica: '<path d="M8 21V10M16 21V4M4 21v-6M12 21v-8M20 21v-3"/>', partite: '<circle cx="12" cy="12" r="9"/><path d="M3.5 9h17M3.5 15h17"/>',
   nuova: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', tornei: '<path d="M8 4h8v4a4 4 0 0 1-8 0zM6 5H4v1a3 3 0 0 0 3 3M18 5h2v1a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/>',
   gruppo: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-4-5.6"/>' };
+// lo stemma nel titolo di ogni pagina: lo stesso simbolo della sua voce nella barra
+const stemma = k => { k = k || S.tab; k = k === "classifica" ? "partite" : ICONS[k] ? k : "dash"; return `<svg class="stemma" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`; };
 function tabsBar() {
   const D = S.data, n = { partite: D.daFare, tornei: D.invitiT.length };
   $("#tabs").hidden = false;
@@ -1091,14 +1093,14 @@ function disegna() {
   const mioM = D.members.find(m => m.user_id === uid());
   if (mioM && mioM.status === "approved" && !mioM.avatar && window.AVATARS) {   // senza mossa non si entra: va scelta per prima cosa
     $("#tabs").hidden = true;
-    $("#app").innerHTML = `<div class="top"><small>${esc(g.name)}</small><h1>Scegli la tua mossa</h1></div>
+    $("#app").innerHTML = `<div class="top"><small>${esc(g.name)}</small><h1>${stemma("dash")}Scegli la tua mossa</h1></div>
       <p class="hint" style="margin:0 18px 6px">È la tua immagine nel gruppo e la vedono tutti. Ognuno ha la sua: quelle già prese da altri non si possono scegliere. Potrai cambiarla quando vuoi da Gilda › Impostazioni › Profilo.</p>
       <div class="card">${gridAvatar()}</div>`;
     $$("[data-avatar]").forEach(b => b.onclick = () => { if (b.disabled) return; act(() => rpc("pp_set_avatar", { a: b.dataset.avatar }), "Mossa scelta: benvenuto!"); });
     return;
   }
   $("#tabs").hidden = false;
-  const top = (t, small, back) => `<div class="top">${back ? `<button class="back" id="back">‹ ${esc(back)}</button>` : `<small>${esc(small || "")}</small>`}<h1>${esc(t)}</h1></div>`;
+  const top = (t, small, back) => `<div class="top">${back ? `<button class="back" id="back">‹ ${esc(back)}</button>` : `<small>${esc(small || "")}</small>`}<h1>${stemma()}<span>${esc(t)}</span></h1></div>`;
   let h = "";
   const daGruppo = S.tab === "gruppo" && String(S.sub || "").startsWith("g:");
   const arch = S.tab === "classifica" && String(S.sub || "").startsWith("arch");
@@ -1641,7 +1643,7 @@ function bind() {
     catch (e) { $("#m-go").disabled = false; $("#m-err").textContent = e.message; }
   };
   $$("[data-play]").forEach(r => r.onclick = () => { const [a, b, key] = r.dataset.play.split("|"); S.risultatoT = true; scrollTo(0, 0);
-    $("#app").innerHTML = `<div class="top"><button class="back" id="back">‹ Torneo</button><h1>Risultato</h1></div>` + newMatchForm({ a, b, tour: S.sub, key }); bind(); });
+    $("#app").innerHTML = `<div class="top"><button class="back" id="back">‹ Torneo</button><h1>${stemma("tornei")}Risultato</h1></div>` + newMatchForm({ a, b, tour: S.sub, key }); bind(); });
   $$("[data-t]").forEach(r => r.onclick = () => { S.sub = r.dataset.t; draw(); scrollTo(0, 0); });
   if ($("#t-new")) $("#t-new").onclick = () => { S.sub = "new"; draw(); };
   if ($("#t-k")) $$("#t-k button").forEach(b => b.onclick = () => $$("#t-k button").forEach(x => x.classList.toggle("on", x === b)));

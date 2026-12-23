@@ -254,7 +254,7 @@ body::before { content: ""; position: fixed; left: 50%; top: 46%; width: 620px; 
 main { position: relative; z-index: 1; }
 /* titolo con due spade incrociate */
 .top h1 { display: flex; align-items: center; gap: 10px; }
-.top h1::before { content: ""; width: 30px; height: 30px; flex: none; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><g stroke-linecap='round'><path d='M6 26 L25 7' stroke='%23DCE3EE' stroke-width='3'/><path d='M26 26 L7 7' stroke='%23DCE3EE' stroke-width='3'/><path d='M4 20 L12 28 M28 20 L20 28' stroke='%23E9B949' stroke-width='3'/><path d='M3 29 L6 26 M29 29 L26 26' stroke='%238B5A2B' stroke-width='3.5'/></g></svg>") center/contain no-repeat; filter: drop-shadow(0 0 6px rgba(150,180,255,.45)); }
+.top h1 .stemma { width: 30px; height: 30px; flex: none; fill: none; stroke: var(--accInk); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 /* riquadri con angoli dorati, come una pergamena incorniciata */
 .card { position: relative; border: 1px solid color-mix(in srgb, var(--oro) 22%, transparent);
   background: linear-gradient(180deg, color-mix(in srgb, var(--card) 92%, #fff 3%), var(--card)) !important; }
@@ -289,7 +289,7 @@ html[data-luce="chiaro"] .card h3::after { --filo: #B07A00;
 /* la riga «VS» delle squadre come due spade che si incrociano */
 .squadre .vs { font-size: 0; width: 38px; height: 38px; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><g stroke-linecap='round'><path d='M6 26 L25 7' stroke='%23DCE3EE' stroke-width='3'/><path d='M26 26 L7 7' stroke='%23DCE3EE' stroke-width='3'/><path d='M4 20 L12 28 M28 20 L20 28' stroke='%23E9B949' stroke-width='3'/></g></svg>") center/contain no-repeat; filter: drop-shadow(0 0 8px rgba(150,180,255,.6)); }
 /* in chiaro: spade più scure perché si vedano, cerchio arcano più tenue */
-html[data-luce="chiaro"] .top h1::before, html[data-luce="chiaro"] .squadre .vs { filter: brightness(.4) contrast(1.4); }
+html[data-luce="chiaro"] .squadre .vs { filter: brightness(.4) contrast(1.4); }
 html[data-luce="chiaro"] body::before { opacity: .06; filter: invert(.6); }
 .g-art img { width: 118px; height: 118px; border-radius: 28px; position: relative; z-index: 1; box-shadow: 0 10px 24px -8px rgba(0,0,0,.5); }
 /* imprese */
