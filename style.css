@@ -473,3 +473,29 @@ html, body { touch-action: manipulation; } button, a, .tap, [data-tab] { touch-a
 /* fuori classifica */
 .vetrina .vt-fuori { display: inline-block; margin: 10px auto 2px; padding: 8px 14px; border-radius: 14px; border: 1px dashed var(--line); background: rgba(127,127,127,.12); } .vetrina .vt-fuori b { display: block; font-size: 15px; } .vetrina .vt-fuori span { font-size: 12.5px; color: var(--muted); }
 .fuori .av { opacity: .7; }
+
+/* ---------- tasti ed evidenziazioni: acciaio e borchie (scuro), ceralacca e oro (chiaro) ---------- */
+.btn { border-radius: 9px; color: #F2F5FB; padding-left: 19px; padding-right: 19px; transition: transform .1s, filter .1s;
+  background: radial-gradient(circle at 9px 50%,#dfe6f2 0 1.6px,rgba(0,0,0,.55) 1.9000000000000001px 2.6px,transparent 3.0px),radial-gradient(circle at calc(100% - 9px) 50%,#dfe6f2 0 1.6px,rgba(0,0,0,.55) 1.9000000000000001px 2.6px,transparent 3.0px), linear-gradient(180deg,#5a6275,#343a49 50%,#272c38) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 1px #0f1117, 0 4px 10px -4px #000 !important; }
+.btn.sm { border-radius: 8px; padding-left: 17px; padding-right: 17px; background: radial-gradient(circle at 8px 50%,#dfe6f2 0 1.3px,rgba(0,0,0,.55) 1.6px 2.3px,transparent 2.7px),radial-gradient(circle at calc(100% - 8px) 50%,#dfe6f2 0 1.3px,rgba(0,0,0,.55) 1.6px 2.3px,transparent 2.7px), linear-gradient(180deg,#5a6275,#343a49 50%,#272c38) !important; }
+.btn:active { transform: translateY(1.5px); filter: brightness(.88); } .btn:disabled { filter: grayscale(.6) brightness(.75); }
+.btn.pri, .btn.fid.pri, .seg button.on { border-radius: 9px; font-weight: 800; text-shadow: 0 1px 2px #000; color: color-mix(in srgb, var(--acc) 80%, #fff) !important;
+  background: radial-gradient(circle at 10px 50%,#fff6d8 0 1.9px,#4a2800 2.1999999999999997px 2.9px,transparent 3.3px),radial-gradient(circle at calc(100% - 10px) 50%,#fff6d8 0 1.9px,#4a2800 2.1999999999999997px 2.9px,transparent 3.3px), linear-gradient(180deg,#5b6377,#2d3240) !important; box-shadow: inset 0 0 0 2px var(--acc), inset 0 0 0 3px rgba(0,0,0,.55), 0 0 16px -4px var(--acc) !important; }
+.btn.ok { color: #8ff0b5; } .btn.no { color: #ffa9ad; } .btn.danger { color: #ff9296; }
+.btn.rosso { color: #ffd9db; background: radial-gradient(circle at 10px 50%,#ffe3e3 0 1.9px,#4a0000 2.1999999999999997px 2.9px,transparent 3.3px),radial-gradient(circle at calc(100% - 10px) 50%,#ffe3e3 0 1.9px,#4a0000 2.1999999999999997px 2.9px,transparent 3.3px), linear-gradient(180deg,#b3323b,#6d1119) !important; box-shadow: inset 0 0 0 2px #ff8a90, inset 0 0 0 3px rgba(0,0,0,.45) !important; }
+.seg { background: #171a22; box-shadow: inset 0 2px 5px #000; } .seg button { padding-left: 6px; padding-right: 6px; }
+#tabs button.on { border-radius: 16px; background: linear-gradient(180deg,#5b6377,#2d3240) !important; color: var(--acc) !important; box-shadow: inset 0 0 0 1.8px var(--acc), 0 0 14px -4px var(--acc); }
+.seg button.on { background: radial-gradient(circle at 7px 7px,#fff6d8 0 1.1px,#4a2800 1.4px 1.9px,transparent 2.3px),radial-gradient(circle at 7px calc(100% - 7px),#fff6d8 0 1.1px,#4a2800 1.4px 1.9px,transparent 2.3px),radial-gradient(circle at calc(100% - 7px) 7px,#fff6d8 0 1.1px,#4a2800 1.4px 1.9px,transparent 2.3px),radial-gradient(circle at calc(100% - 7px) calc(100% - 7px),#fff6d8 0 1.1px,#4a2800 1.4px 1.9px,transparent 2.3px), linear-gradient(180deg,#5b6377,#2d3240) !important; }
+/* tema chiaro: ceralacca e oro */
+html[data-luce="chiaro"] .btn { border-radius: 13px; text-shadow: none; color: #5c0911; background: linear-gradient(180deg,#fffaf0,#f1e6cd) !important; box-shadow: inset 0 0 0 1.5px #b98a2a, 0 3px 8px -4px rgba(80,50,10,.5) !important; }
+html[data-luce="chiaro"] .btn.sm { border-radius: 11px; }
+html[data-luce="chiaro"] .btn.ok { color: #fff; background: linear-gradient(180deg,#1f7a48,#0f4b2a) !important; box-shadow: inset 0 0 0 1.5px #6fd79a, 0 3px 8px -4px rgba(10,60,30,.6) !important; }
+html[data-luce="chiaro"] .btn.no { color: #fff; background: linear-gradient(180deg,#80889b,#5d6477) !important; box-shadow: inset 0 0 0 1.5px #4e5568, 0 3px 8px -4px rgba(30,40,70,.6) !important; }
+html[data-luce="chiaro"] .btn.danger { color: #a01c26; }
+html[data-luce="chiaro"] .btn.pri, html[data-luce="chiaro"] .btn.fid.pri, html[data-luce="chiaro"] .btn.rosso, html[data-luce="chiaro"] .seg button.on, html[data-luce="chiaro"] #tabs button.on { color: #FFE9B0 !important; text-shadow: 0 1px 2px rgba(0,0,0,.6); background: radial-gradient(120% 160% at 50% -20%,#d63a46,#96141f 55%,#5c0911) !important; }
+html[data-luce="chiaro"] .btn.pri, html[data-luce="chiaro"] .btn.fid.pri, html[data-luce="chiaro"] .btn.rosso { box-shadow: inset 0 0 0 1.5px #d9a636, inset 0 0 0 4px #6b0c15, inset 0 0 0 5px rgba(240,190,60,.6), 0 6px 16px -6px #96141f !important; }
+html[data-luce="chiaro"] .seg { background: #efe5cf; box-shadow: inset 0 0 0 1px #cda95a; } html[data-luce="chiaro"] .seg button:not(.on) { color: #6f5f40; }
+html[data-luce="chiaro"] .seg button.on { box-shadow: inset 0 0 0 1.5px #d9a636, inset 0 0 0 3.5px #6b0c15, inset 0 0 0 4.3px rgba(240,190,60,.6), 0 4px 10px -5px #96141f !important; }
+html[data-luce="chiaro"] #tabs button.on { box-shadow: inset 0 0 0 1.8px #d9a636, 0 4px 12px -5px #96141f; }
+html[data-luce="chiaro"] #tabs button.on .dot { background: #FFF4D6; color: #96141f; box-shadow: 0 0 0 1.5px #96141f; }
+/* ---------- fine tasti ---------- */
