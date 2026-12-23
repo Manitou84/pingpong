@@ -7,7 +7,7 @@
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
 const VERSIONE = 15;
-const COPIA = "0ecd8b98889b";   // impronta di questa copia: la scrive pubblica.sh, uguale a copia.txt; se sul sito è diversa c'è un aggiornamento
+const COPIA = "f7b62fce094d";   // impronta di questa copia: la scrive pubblica.sh, uguale a copia.txt; se sul sito è diversa c'è un aggiornamento
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -188,7 +188,7 @@ function viewLogin(mode) {
   else if (mode === "primo") $("#app").innerHTML = hero("Primo accesso", "Inserisci il nome utente e il codice che ti ha mandato l'amministratore.") + `<div class="card">${uField}
       <label class="f"><span>Codice</span><input id="l-c" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="6 cifre" value="${val("c")}"></label>
       <p class="err" id="l-err"></p><button class="btn pri" style="width:100%" id="l-go">Avanti</button></div><button class="btn wide" id="l-back">Indietro</button>`;
-  else if (mode === "scegli") $("#app").innerHTML = hero(`Ciao${S.attiva && S.attiva.nome ? " " + esc(S.attiva.nome) : ""}!`, "Il codice è giusto. Ora scegli la tua password: la userai per entrare.") + `<div class="card">
+  else if (mode === "scegli") $("#app").innerHTML = hero(`Ciao${S.attiva && S.attiva.nome ? " " + esc(S.attiva.nome) : ""}!`, "Il codice è giusto. Ora scegli la tua password e tienila a mente insieme al nome utente: ti serviranno anche se metti l'app sulla schermata Home.") + `<div class="card">
       <input type="hidden" id="l-u" value="${val("u")}" autocomplete="username">
       <label class="f"><span>Nome utente</span><input value="${val("u")}" disabled></label>
       <label class="f"><span>Password (almeno 8 caratteri)</span><input id="l-p" type="password" autocomplete="new-password"></label>
@@ -1045,6 +1045,46 @@ function novitaDaMostrare() {
   if (vista < VERSIONE) mostraNovita(VERSIONE, d.novita);
 }
 
+/* ---------- QR code disegnato dall'app (nessun servizio esterno: il codice d'invito non esce da qui) ---------- */
+const QR_M = [0, [10, [16]], [16, [28]], [26, [44]], [18, [32, 32]], [24, [43, 43]], [16, [27, 27, 27, 27]], [18, [31, 31, 31, 31]], [22, [38, 38, 39, 39]], [22, [36, 36, 36, 37, 37]]],
+  QR_AL = [0, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46]];
+function qrMatrice(testo) {
+  const by = [...new TextEncoder().encode(testo)], v = QR_M.findIndex((x, i) => i && x[1].reduce((a, b) => a + b) >= by.length + 2);
+  if (v < 1) return null;
+  const [ec, bl] = QR_M[v], tot = bl.reduce((a, b) => a + b), n = 17 + 4 * v, bits = [];
+  const push = (x, k) => { for (let i = k - 1; i >= 0; i--) bits.push(x >> i & 1); };
+  push(4, 4); push(by.length, 8); by.forEach(b => push(b, 8)); push(0, Math.min(4, tot * 8 - bits.length)); while (bits.length % 8) bits.push(0);
+  const dati = []; for (let i = 0; i < bits.length; i += 8) dati.push(parseInt(bits.slice(i, i + 8).join(""), 2));
+  for (let i = 0; dati.length < tot; i++) dati.push(i % 2 ? 17 : 236);
+  // correzione d'errore (Reed-Solomon)
+  const E = [], Lg = []; for (let i = 0, x = 1; i < 255; i++) { E[i] = x; Lg[x] = i; x = x << 1 ^ (x > 127 ? 285 : 0); }
+  const mul = (a, b) => a && b ? E[(Lg[a] + Lg[b]) % 255] : 0;
+  let gen = [1]; for (let i = 0; i < ec; i++) { const g = gen.concat(0); gen.forEach((c, j) => g[j + 1] ^= mul(c, E[i])); gen = g; }
+  let p = 0; const D = bl.map(k => dati.slice(p, p += k)), C = D.map(d => { const r = d.concat(Array(ec).fill(0)); for (let i = 0; i < d.length; i++) { const f = r[i]; if (f) gen.forEach((c, j) => r[i + j] ^= mul(c, f)); } return r.slice(d.length); });
+  const cw = []; for (let i = 0; i < Math.max(...bl); i++) D.forEach(d => i < d.length && cw.push(d[i])); for (let i = 0; i < ec; i++) C.forEach(c => cw.push(c[i]));
+  const M = Array.from({ length: n }, () => Array(n).fill(0)), F = M.map(r => r.slice()), metti = (y, x, b) => { if (y >= 0 && x >= 0 && y < n && x < n) { M[y][x] = +b; F[y][x] = 1; } };
+  [[0, 0], [0, n - 7], [n - 7, 0]].forEach(([a, b]) => { for (let y = -1; y < 8; y++) for (let x = -1; x < 8; x++) metti(a + y, b + x, y >= 0 && y < 7 && x >= 0 && x < 7 && (y % 6 === 0 || x % 6 === 0 || (y > 1 && y < 5 && x > 1 && x < 5))); });
+  const al = QR_AL[v], u = al.length - 1; al.forEach((a, i) => al.forEach((b, j) => { if ((!i && !j) || (!i && j === u) || (i === u && !j)) return; for (let y = -2; y < 3; y++) for (let x = -2; x < 3; x++) metti(a + y, b + x, Math.max(Math.abs(y), Math.abs(x)) !== 1); }));
+  for (let i = 8; i < n - 8; i++) { metti(6, i, i % 2 === 0); metti(i, 6, i % 2 === 0); }
+  const formato = m => { let r = m; for (let i = 0; i < 10; i++) r = r << 1 ^ (r >> 9) * 0x537; const f = (m << 10 | r) ^ 0x5412, b = i => f >> i & 1;   // livello M = 00
+    for (let i = 0; i < 6; i++) metti(i, 8, b(i)); metti(7, 8, b(6)); metti(8, 8, b(7)); metti(8, 7, b(8)); for (let i = 9; i < 15; i++) metti(8, 14 - i, b(i));
+    for (let i = 0; i < 8; i++) metti(8, n - 1 - i, b(i)); for (let i = 8; i < 15; i++) metti(n - 15 + i, 8, b(i)); metti(n - 8, 8, 1); };
+  formato(0);
+  if (v > 6) { let r = v; for (let i = 0; i < 12; i++) r = r << 1 ^ (r >> 11) * 0x1F25; const f = v << 12 | r; for (let i = 0; i < 18; i++) { const a = n - 11 + i % 3, b = Math.floor(i / 3); metti(a, b, f >> i & 1); metti(b, a, f >> i & 1); } }
+  let k = 0; for (let x = n - 1; x > 0; x -= 2) { if (x === 6) x = 5; for (let i = 0; i < n; i++) { const y = (x + 1 & 2) ? i : n - 1 - i; for (const c of [x, x - 1]) if (!F[y][c]) { M[y][c] = k < cw.length * 8 ? cw[k >> 3] >> 7 - (k & 7) & 1 : 0; k++; } } }
+  const MK = [(y, x) => (y + x) % 2, y => y % 2, (y, x) => x % 3, (y, x) => (y + x) % 3, (y, x) => ((y >> 1) + Math.floor(x / 3)) % 2, (y, x) => y * x % 2 + y * x % 3, (y, x) => (y * x % 2 + y * x % 3) % 2, (y, x) => ((y + x) % 2 + y * x % 3) % 2];
+  const gira = m => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!F[y][x] && !MK[m](y, x)) M[y][x] ^= 1; };
+  const pena = () => { let t = 0, neri = 0; for (let y = 0; y < n; y++) for (const g of [i => M[y][i], i => M[i][y]]) { let c = 1; for (let i = 1; i < n; i++) { if (g(i) === g(i - 1)) { if (++c === 5) t += 3; else if (c > 5) t++; } else c = 1; } }
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { neri += M[y][x]; if (y && x && M[y][x] === M[y - 1][x] && M[y][x] === M[y][x - 1] && M[y][x] === M[y - 1][x - 1]) t += 3; }
+    return t + Math.floor(Math.abs(neri * 20 / n / n - 10)) * 10; };
+  let best = 0, min = 1e9; for (let m = 0; m < 8; m++) { gira(m); formato(m); const t = pena(); if (t < min) { min = t; best = m; } gira(m); }
+  gira(best); formato(best); return M;
+}
+function qrSvg(testo) {
+  const M = qrMatrice(testo); if (!M) return ""; const n = M.length + 8;
+  return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="QR code dell'invito"><path fill="#fff" d="M0 0h${n}v${n}H0z"/><path fill="#111" d="${M.map((r, y) => r.map((b, x) => b ? `M${x + 4} ${y + 4}h1v1h-1z` : "").join("")).join("")}"/></svg>`;
+}
+
 function domanda(testo, si) {
   return new Promise(ok => {
     const ov = document.createElement("div"); ov.className = "foglio-ov";
@@ -1443,13 +1483,17 @@ function disegna() {
     const mem = D.members.filter(m => m.status === "approved").sort((a, b) => (b.user_id === uid()) - (a.user_id === uid()) || a.display_name.localeCompare(b.display_name));
     h = top("Amministratore", g.name, "Gilda");
     if (S.newCred) h += `<div class="card"><h3>${S.newCred.tipo === "password" ? "Codice per la nuova password" : "Invito pronto"}</h3>
-        <p class="hint">Manda il messaggio a ${esc(S.newCred.nome)} con «Condividi» (WhatsApp, Messaggi…). Il codice vale 7 giorni e non si potrà rileggere.</p>
+        <h4 class="dsub" style="margin-top:0">📷 È qui con te: QR code</h4>
+        <div class="qr">${qrSvg(credLink(S.newCred))}</div>
+        <p class="hint" style="text-align:center;margin:8px 0 14px">${esc(S.newCred.nome)} lo inquadra con la fotocamera del suo telefono: nome utente e codice sono già dentro, deve solo scegliere la password.</p>
+        <h4 class="dsub">✉️ È lontano: messaggio</h4>
+        <p class="hint">Mandalo con «Condividi» (WhatsApp, Messaggi…). QR e messaggio contengono lo stesso codice: vale 7 giorni, per una volta sola, e chiudendo questa scheda non si potrà rileggere.</p>
         <div class="code" style="white-space:pre-wrap">${esc(credMsg(S.newCred, g))}</div>
         <div class="btns"><button class="btn pri" id="g-share">Condividi</button><button class="btn" id="g-copy">Copia</button><button class="btn" id="g-done">Fatto</button></div>
         ${S.newCred.tipo === "password" ? "" : `<button class="btn danger wide" id="g-annulla-inv" style="margin:10px 0 0;width:100%">Annulla questo invito</button>`}</div>`;
     h += `<div class="card"><h3>👥 Gestione account</h3>${mem.map(m => `<div class="row tap" data-acc="${m.user_id}">${av(P[m.user_id] || { name: m.display_name, color: "#888" }, 36)}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${m.role === "admin" ? "👑 amministratore" : "giocatore"}${m.avatar ? "" : " · senza mossa"}</em></span><b class="chev">›</b></div>`).join("")}
         <p class="hint" style="margin:8px 0 0">Tocca un giocatore per cambiargli il nome, dargli un codice per una nuova password, renderlo amministratore o toglierlo.</p></div>
-      ${S.newCred ? "" : `<div class="card"><h3>✉️ Invita un giocatore</h3><p class="hint">Nessuno può registrarsi da solo: gli mandi tu un link con il codice e lui sceglie la sua password.</p>
+      ${S.newCred ? "" : `<div class="card"><h3>✉️ Invita un giocatore</h3><p class="hint">Nessuno può registrarsi da solo: gli mostri un QR code, o gli mandi un link, e lui sceglie la sua password.</p>
         <div class="two"><input id="a-n" maxlength="30" placeholder="Nome" autocapitalize="words"><input id="a-c" maxlength="30" placeholder="Cognome" autocapitalize="words"></div>
         <button class="btn pri" style="width:100%;margin-top:6px" id="a-go">Crea l'invito</button><p class="err" id="a-err"></p></div>`}
       <div class="card"><h3>⏳ Inviti in attesa</h3>${D.invites.length ? D.invites.map(i => `<div class="match"><div class="l1"><b>${esc(i.display_name)}</b></div>
@@ -1594,8 +1638,9 @@ function newMatchForm(pre) {
     ${E && E.status === "pending" && !E.diretta && !E.non_giocata && E.contestata_da !== uid() && gioc(E).includes(uid()) && !(E.conferme || []).includes(uid()) ? `<button class="btn danger wide" data-rifiuta="${E.id}">La partita non si è giocata: rifiutala</button>` : ""}`;
 }
 
+const credLink = c => pageUrl() + "?u=" + encodeURIComponent(c.utente) + (c.tipo === "password" ? "&r=" : "&c=") + encodeURIComponent(c.codice);   // lo stesso indirizzo per il messaggio e per il QR
 function credMsg(c, g) {
-  const link = pageUrl() + "?u=" + encodeURIComponent(c.utente) + (c.tipo === "password" ? "&r=" : "&c=") + encodeURIComponent(c.codice);
+  const link = credLink(c);
   return c.tipo === "password"
     ? `Ciao ${c.nome}! 🔑 Ecco il codice per scegliere una nuova password per «${g.name}»:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)`
     : `Ciao ${c.nome}! ⚔️ Sei stato arruolato in «${g.name}», la gilda del ping pong 🏓\nApri questo link e scegli la tua password:\n${link}\n\nNome utente: ${c.utente}\nCodice: ${c.codice} (vale 7 giorni)\n\nPuoi entrare anche direttamente dall'app (${pageUrl()}): scrivi il nome utente e, al posto della password, il codice.\nSu iPhone: Condividi › Aggiungi alla schermata Home, così la trovi come un'app.`;

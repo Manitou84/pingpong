@@ -53,5 +53,6 @@ Per un errore le modifiche 14, 15 e 16, fatte dopo il rilascio, sono finite dire
 37. (23/12, subito nella v15) Tasti, selettori e barra in metallo spazzolato con cornice lucida, in tutti e due i temi; titoli sbalzati e angoli dei riquadri più marcati.
 38. (23/12, subito nella v15) Aggiornamento automatico: a ogni ritorno nell'app (e ogni 3 minuti) si controlla se sul sito c'è una copia nuova, anche dentro la stessa versione. Si aggiorna da sola sulla schermata di Face ID o appena si rientra, tornando dov'eri; mai a metà di una partita o di un modulo. Altrimenti un avviso da toccare. Per pubblicare: `sh pubblica.sh 15`.
 39. (23/12, subito nella v15) Toccando Cronache nella barra si apre sempre la Classifica.
+40. (23/12, subito nella v15) Inviti con QR code, oltre al messaggio: in Gilda › Amministratore, dopo «Crea l'invito», il QR porta nome utente e codice; chi lo inquadra sceglie solo la password. Vale anche per i codici «nuova password». Il QR è disegnato dall'app, senza servizi esterni.
 
 Prossime modifiche: versione 16 (da aprire).
