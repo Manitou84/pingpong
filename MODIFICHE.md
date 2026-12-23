@@ -47,5 +47,6 @@ Per un errore le modifiche 14, 15 e 16, fatte dopo il rilascio, sono finite dire
 31. (23/12, subito nella v15) Solo per lo sviluppatore: sfondo «teschio inciso» al posto del cerchio magico, con la scelta Teschio | Magia in Gilda › Sviluppatore. Gli altri continuano a vedere la magia.
 32. (23/12, subito nella v15) Sfondi per tutti in Gilda › Impostazioni › Sfondo, come premi: Elmo (Inarrestabile), Lupo (Imbattuto del mese), Stemma (Vincitore di torneo), Castello (50 vittorie), Drago (Leggenda vivente), Mago (100 vittorie), Teschio (150 vittorie); Magia per tutti. Lo sviluppatore li ha tutti sbloccati. La scelta si è spostata da Sviluppatore a Impostazioni.
 33. (23/12, subito nella v15) Lo sfondo scelto si vede anche nella schermata della biometria.
+34. (23/12, subito nella v15) Tornei: premio in denaro facoltativo. Quota da 1 a 5 € scelta da chi crea il torneo e visibile prima di accettare; il terzo riprende la quota (due terzi nell'eliminazione), al secondo un terzo del resto, al primo il rimanente. Minimo 4 giocatori nel girone, 5 nell'eliminazione. Chi ha creato il torneo può togliere il premio prima dell'avvio. L'app fa solo i conti, nessun pagamento.
 
 Prossime modifiche: versione 16 (da aprire).

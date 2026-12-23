@@ -350,6 +350,20 @@ function podioTorneo(t, st) {
   const bro = R.length > 1 ? R[R.length - 2].filter(m => m.a && m.b && m.win).map(m => m.win === m.a ? m.b : m.a).filter(x => x !== c && x !== L) : [];
   return { oro: [c], arg: L ? [L] : [], bro };
 }
+// premio in denaro facoltativo: il terzo riprende la quota (nell'eliminazione i terzi sono due), al secondo va un terzo del resto (mai meno della quota), al primo tutto il rimanente
+const minPremio = kind => kind === "girone" ? 4 : 5;   // con meno giocatori nessuno vincerebbe davvero qualcosa
+function montepremi(q, n, kind) {
+  if (!q || n < minPremio(kind)) return null;
+  const terzi = kind === "girone" ? 1 : 2, resto = q * (n - terzi), secondo = Math.max(q, Math.floor(resto / 3));
+  return { tot: q * n, primo: resto - secondo, secondo, terzo: q, terzi };
+}
+function premioHtml(q, n, kind, pod) {
+  const M = montepremi(q, n, kind), nm = ids => ids && ids.length ? ids.map(i => esc(S.data.name(i))).join(" e ") : "";
+  if (!M) return `<p class="hint" style="margin:8px 0 0">Il premio parte da <b>${minPremio(kind)} giocatori</b>: ora ${n === 1 ? "è 1" : "sono " + n}.</p>`;
+  const r = (ico, chi, v, nota) => `<div class="pr-r"><span>${ico} ${chi}${nota ? `<small>${nota}</small>` : ""}</span><b>${v} €</b></div>`;
+  return `<div class="pr-tot"><b>${M.tot} €</b><small>${n} giocatori × ${q} €</small></div>${r("🥇", nm(pod && pod.oro) || "Primo", M.primo)}${r("🥈", nm(pod && pod.arg) || "Secondo", M.secondo)}${r("🥉", nm(pod && pod.bro) || (M.terzi > 1 ? "Terzi a pari merito" : "Terzo"), M.terzo, M.terzi > 1 ? "a testa: riprendono la quota" : "riprende la quota")}`;
+}
+const NOTA_PREMIO = "L'app tiene solo i conti: quote e premi ve li date voi, di persona.";
 const peso = m => (m.sets || []).length >= 2 ? 3 : 2;
 const kElo = m => 10 * peso(m);
 
@@ -662,7 +676,9 @@ function regolamento() {
       <li><b>Eliminazione diretta</b>: tabellone fatto all'avvio in base alla classifica, i più forti si incontrano il più tardi possibile.</li>
       <li>Una partita è finita quando qualcuno ha vinto i set necessari, con ogni set completo. Il torneo si chiude solo quando sono finite <b>tutte</b> le partite.</li>
       <li>Quando il torneo viene concluso, il podio prende punti in classifica: 🥇 <b>+${PREMIO_TORNEO}</b>, 🥈 <b>+${PREMIO_SECONDO}</b>, 🥉 <b>+${PREMIO_TERZO}</b> (nell'eliminazione diretta i due semifinalisti sconfitti sono terzi a pari merito: +${PREMIO_TERZO} a testa).</li>
-      <li>Il vincitore conquista anche l'impresa ⚜️ <b>Vincitore di torneo</b>.</li></ul>`)
+      <li>Il vincitore conquista anche l'impresa ⚜️ <b>Vincitore di torneo</b>.</li>
+      <li>💰 <b>Premio in denaro</b> (facoltativo): chi crea il torneo può mettere una quota da <b>1 a 5 €</b>, uguale per tutti e visibile prima di accettare. Tutte le quote vanno ai primi tre: il terzo <b>riprende la sua quota</b> (nell'eliminazione diretta la riprendono tutti e due i terzi), al secondo va <b>un terzo</b> del resto, al primo <b>tutto il rimanente</b>. Serve un minimo di ${minPremio("girone")} giocatori nel girone e ${minPremio("eliminazione")} nell'eliminazione. L'app fa solo i conti: i soldi non passano da qui.</li></ul>
+      <h4 class="dsub">Esempi con quota da 5 €</h4>${tab(["Giocatori", "🥇", "🥈", "🥉"], [[4, "girone"], [6, "girone"], [8, "eliminazione"]].map(([n, k]) => { const M = montepremi(5, n, k); return [`${n} · ${k === "girone" ? "girone" : "eliminazione"}`, `${M.primo} €`, `${M.secondo} €`, `${M.terzo} €${M.terzi > 1 ? " ×2" : ""}`]; }))}`)
     + C("✨ 6. Esperienza e livelli", `<p>L'esperienza fa salire di livello e <b>non si azzera mai</b>: contano tutte le partite di sempre.</p>
       ${tab(["", "Vinta", "Persa"], [["Singolo · 3 set", `<b>${xpS(1, 3)}</b>`, xpS(0, 3)], ["Singolo · 1 set", xpS(1, 2), xpS(0, 2)], ["Doppio · 3 set", xpD(1, 3), xpD(0, 3)], ["Doppio · 1 set", xpD(1, 2), xpD(0, 2)]])}
       <h4 class="dsub">Esperienza extra</h4><ul>
@@ -1114,7 +1130,7 @@ function viewGuida(i) {
     ["🔐", "Entra con il volto", `<p>Con <b>Face ID</b> (o l'impronta) entri senza scrivere la password.</p>
       <ol><li>Vai in <b>Gilda › Impostazioni</b> e tocca <b>Attiva Face ID</b>.</li><li>Da quel momento, aprendo l'app vedi solo il pulsante <b>Face ID</b>: lo tocchi ed entri.</li><li>Se qualcosa non va, sotto c'è <b>Usa la password</b>.</li></ol>
       <div class="g-box">🔒 Se lasci l'app in sottofondo per più di un minuto si richiude da sola e chiede di nuovo il volto. Vale solo su <b>questo telefono</b>: sugli altri entri con la password.</div>`],
-    ["🏆", "Tornei e ultime cose", `<p><b>Giostre</b> (i tornei): chiunque può crearne uno; entra solo chi accetta l'invito.</p>
+    ["🏆", "Tornei e ultime cose", `<p><b>Giostre</b> (i tornei): chiunque può crearne uno; entra solo chi accetta l'invito. Si può aggiungere un <b>premio in denaro</b> con una quota da 1 a 5 €.</p>
       <p><b>💡 Cassetto delle idee</b>: nella Gilda puoi proporre un'idea o segnalare un problema. Lo legge lo sviluppatore e ti risponde lì.</p><p><b>Aspetto</b>: in Gilda › Impostazioni scegli il colore che preferisci, chiaro o scuro.</p>
       <div class="g-box">📖 Questa guida la ritrovi sempre in <b>Gilda › Guida all'app</b>.</div>`],
     ["📲", "Mettila nella schermata Home", `<p>Si apre come un'app vera, a tutto schermo.</p>
@@ -1311,6 +1327,9 @@ function disegna() {
       <label class="f"><span>Formula</span><div class="seg" id="t-k"><button data-k="girone" class="on">Girone all'italiana</button><button data-k="eliminazione">Eliminazione diretta</button></div></label>
       <label class="f"><span>Set a</span><div class="seg" id="t-pt">${[21, 11].map(n => `<button type="button" data-pt="${n}" class="${n === ptMemo() ? "on" : ""}">${n} punti</button>`).join("")}</div></label>
       <label class="f"><span>Partite al meglio dei</span><div class="seg" id="t-bo">${[1, 3].map(n => `<button type="button" data-bo="${n}" class="${n === setMemo() ? "on" : ""}">${n} set</button>`).join("")}</div></label>
+      <label class="f"><span>💰 Premio in denaro</span><div class="seg" id="t-pr"><button type="button" data-pr="0" class="on">No</button><button type="button" data-pr="1">Sì</button></div></label>
+      <div id="t-pr-box" hidden><label class="f"><span>Quota per entrare</span><div class="seg" id="t-q">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-q="${n}" class="${n === 2 ? "on" : ""}">${n} €</button>`).join("")}</div></label>
+        <div class="premio" id="t-pr-an"></div><p class="hint" style="margin:8px 0 0">Calcolato se accettano tutti gli invitati. ${NOTA_PREMIO}</p></div>
       <h3 style="margin-top:14px">Chi inviti</h3>${D.ranking.map(p => `<label class="chk"><input type="checkbox" value="${p.id}" checked>${av(p, 30)}<span>${esc(p.name)}${p.id === uid() ? " (tu)" : ""}</span></label>`).join("")}
       <p class="hint">Gli invitati entrano nel torneo solo se confermano (tu, se ti inviti, sei già dentro). Quando hanno risposto, avvii il torneo con chi ha detto sì. Nell'eliminazione diretta il tabellone si fa all'avvio, in base alla classifica: i più forti si incontrano il più tardi possibile.</p><p class="err" id="t-err"></p></div>
       <button class="btn pri wide" id="t-go">Crea e manda gli inviti</button>`;
@@ -1319,16 +1338,19 @@ function disegna() {
     const stato = p => isc.includes(p) ? `<span class="badge ok">partecipa</span>` : rif.includes(p) ? `<span class="badge no">non partecipa</span>` : `<span class="badge">in attesa</span>`;
     h = top(t.name, "", "Giostre") + `<div class="card"><div class="kv"><span>${t.kind === "girone" ? "Girone all'italiana" : "Eliminazione diretta"} · al meglio dei ${t.best_of} · set a ${t.punti || 11}</span><b>iscrizioni aperte</b></div>
         <p class="hint" style="margin:6px 0 0">Creato da ${esc(D.name(t.created_by))}. Entra solo chi conferma.</p></div>
+      ${t.quota ? `<div class="card premio"><h3>💰 Premio in denaro</h3><div class="kv" style="border:0"><span>Quota per entrare</span><b>${t.quota} €</b></div>${premioHtml(t.quota, isc.length, t.kind)}<p class="hint" style="margin:8px 0 0">${montepremi(t.quota, isc.length, t.kind) ? "Con chi ha confermato finora: cresce a ogni iscritto. " : ""}${NOTA_PREMIO}</p>
+        ${capo ? `<button class="btn sm" id="t-nopr" style="margin-top:10px">Togli il premio</button>` : ""}</div>` : ""}
       ${t.players.includes(uid()) ? `<div class="card"><h3>${isc.includes(uid()) ? "Partecipi" : rif.includes(uid()) ? "Hai detto di no" : "Sei invitato"}</h3><div class="btns">
-        ${isc.includes(uid()) ? "" : `<button class="btn ok" data-tsi="${t.id}">Partecipo</button>`}${rif.includes(uid()) ? "" : `<button class="btn no" data-tno="${t.id}">${isc.includes(uid()) ? "Non partecipo più" : "No grazie"}</button>`}</div></div>` : ""}
+        ${isc.includes(uid()) ? "" : `<button class="btn ok" data-tsi="${t.id}">Partecipo${t.quota ? ` · ${t.quota} €` : ""}</button>`}${rif.includes(uid()) ? "" : `<button class="btn no" data-tno="${t.id}">${isc.includes(uid()) ? "Non partecipo più" : "No grazie"}</button>`}</div></div>` : ""}
       <div class="card"><h3>Invitati (${isc.length} su ${t.players.length} confermati)</h3>${t.players.map(p => `<div class="row">${av(P[p] || { name: D.name(p), color: "#888" })}<span class="n"><b>${esc(D.name(p))}${p === uid() ? " (tu)" : ""}</b></span>${stato(p)}</div>`).join("")}</div>
-      ${capo ? `<button class="btn pri wide" id="t-avvia" ${isc.length < 2 ? "disabled" : ""}>${isc.length < 2 ? "Servono almeno 2 iscritti per avviarlo" : `Avvia il torneo con ${isc.length} giocatori`}</button>
+      ${capo ? `<button class="btn pri wide" id="t-avvia" ${isc.length < (t.quota ? minPremio(t.kind) : 2) ? "disabled" : ""}>${isc.length < (t.quota ? minPremio(t.kind) : 2) ? `Servono almeno ${t.quota ? minPremio(t.kind) : 2} iscritti per avviarlo` : `Avvia il torneo con ${isc.length} giocatori`}</button>
         ${D.isAdmin ? `<button class="btn danger wide" id="t-del">Elimina torneo</button>` : ""}` : `${D.isAdmin ? `<button class="btn danger wide" id="t-del">Elimina torneo</button>` : ""}<p class="hint" style="text-align:center">Lo avvia ${esc(D.name(t.created_by))} quando hanno risposto tutti.</p>`}`;
   } else if (S.tab === "tornei" && S.sub) {
     const t = D.tournaments.find(x => x.id === S.sub); if (!t) { S.sub = null; return draw(); }
     const st = tourState(t), partecipo = t.players.includes(uid());
     h = top(t.name, "", "Giostre") + (t.status === "in_corso" && !partecipo ? `<p class="hint" style="margin:0 18px 8px">👀 Stai guardando da osservatore: segnano e chiudono le partite solo i giocatori del torneo.</p>` : "") + `<div class="card"><div class="kv"><span>${t.kind === "girone" ? "Girone all'italiana" : "Eliminazione diretta"} · al meglio dei ${t.best_of} · set a ${t.punti || 11}</span><b>${st.champion ? "🏆 " + esc(D.name(st.champion)) : t.status === "concluso" ? "concluso" : "in corso"}</b></div></div>`;
     if (st.champion) h += festaTorneo(t, st);
+    if (t.quota) h += `<div class="card premio"><h3>💰 ${st.champion ? "Chi vince cosa" : "Montepremi"}</h3>${premioHtml(t.quota, t.players.length, t.kind, st.champion ? podioTorneo(t, st) : null)}<p class="hint" style="margin:8px 0 0">${NOTA_PREMIO}</p></div>`;
     if (t.kind === "girone") {
       h += `<div class="card"><h3>Classifica del girone</h3><table class="st"><tr><th></th><th>Giocatore</th><th>G</th><th>V</th><th>Set</th><th>Punti</th></tr>${st.rows.map((r, i) =>
         `<tr><td>${i + 1}</td><td>${esc(D.name(r.id))}</td><td>${r.g}</td><td><b>${r.w}</b></td><td>${r.sd > 0 ? "+" : ""}${r.sd}</td><td>${r.pd > 0 ? "+" : ""}${r.pd}</td></tr>`).join("")}</table>
@@ -1352,11 +1374,11 @@ function disegna() {
       ${D.isAdmin ? `<p class="hint" style="margin:8px 0 0">Riaprire ed eliminare un torneo può farlo solo l'amministratore.</p>` : ""}</div>`;
   } else if (S.tab === "tornei") {
     h = top("Giostre", g.name) + (D.invitiT.length ? `<div class="card"><h3>Ti hanno invitato</h3>${D.invitiT.map(t => `<div class="match"><div class="l1 tap" data-t="${t.id}"><span><b>${esc(t.name)}</b></span><b class="chev">›</b></div>
-        <div class="l2"><span>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · invito di ${esc(D.name(t.created_by))}</span></div>
-        <div class="btns"><button class="btn ok sm" data-tsi="${t.id}">Partecipo</button><button class="btn no sm" data-tno="${t.id}">No grazie</button></div></div>`).join("")}</div>` : "") +
+        <div class="l2"><span>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · invito di ${esc(D.name(t.created_by))}${t.quota ? ` · 💰 quota ${t.quota} €` : ""}</span></div>
+        <div class="btns"><button class="btn ok sm" data-tsi="${t.id}">Partecipo${t.quota ? ` · ${t.quota} €` : ""}</button><button class="btn no sm" data-tno="${t.id}">No grazie</button></div></div>`).join("")}</div>` : "") +
       `<button class="btn pri wide" id="t-new">+ Nuovo torneo</button>` +
       `<div class="card">${D.tournaments.length ? D.tournaments.map(t => { const isc = t.status === "iscrizioni", st = isc ? {} : tourState(t);
-        return `<div class="row tap" data-t="${t.id}"><span class="n"><b>${esc(t.name)}</b><em>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · ${isc ? `${(t.iscritti || []).length} su ${t.players.length} confermati` : t.players.length + " giocatori"} · ${dlab(t.created_at.slice(0, 10))}</em></span>
+        return `<div class="row tap" data-t="${t.id}"><span class="n"><b>${esc(t.name)}</b><em>${t.kind === "girone" ? "Girone" : "Eliminazione diretta"} · ${isc ? `${(t.iscritti || []).length} su ${t.players.length} confermati` : t.players.length + " giocatori"}${t.quota ? ` · 💰 ${isc ? `quota ${t.quota} €` : t.quota * t.players.length + " €"}` : ""} · ${dlab(t.created_at.slice(0, 10))}</em></span>
           <span class="badge">${isc ? "iscrizioni" : st.champion ? "🏆 " + esc(D.name(st.champion)) : t.status === "concluso" ? "concluso" : "in corso"}</span></div>`; }).join("")
         : `<p class="empty">Nessun torneo. Creane uno con il tasto qui sopra.</p>`}</div>`;
   } else if (S.tab === "gruppo" && S.sub === "idee") {   // cassetto delle idee
@@ -1733,11 +1755,19 @@ function bind() {
   if ($("#t-new")) $("#t-new").onclick = () => { S.sub = "new"; draw(); };
   if ($("#t-k")) $$("#t-k button").forEach(b => b.onclick = () => $$("#t-k button").forEach(x => x.classList.toggle("on", x === b)));
   if ($("#t-pt")) $$("#t-pt button").forEach(b => b.onclick = () => { $$("#t-pt button").forEach(x => x.classList.toggle("on", x === b)); try { localStorage.setItem("pp-pt", b.dataset.pt); } catch (e) { } });
+  if ($("#t-pr")) {
+    const agg = () => { $("#t-pr-box").hidden = $("#t-pr .on").dataset.pr === "0"; $("#t-pr-an").innerHTML = premioHtml(+$("#t-q .on").dataset.q, $$(".chk input:checked").length, $("#t-k .on").dataset.k); };
+    ["#t-pr", "#t-q"].forEach(k => $$(k + " button").forEach(b => b.onclick = () => { $$(k + " button").forEach(x => x.classList.toggle("on", x === b)); agg(); }));
+    $$("#t-k button").forEach(b => b.addEventListener("click", agg)); $$(".chk input").forEach(x => x.addEventListener("change", agg)); agg();
+  }
   if ($("#t-go")) $("#t-go").onclick = async () => {
     const name = $("#t-n").value.trim(), kind = $("#t-k .on").dataset.k, bo = +$("#t-bo .on").dataset.bo, pl = $$(".chk input:checked").map(x => x.value);
     if (!name) return $("#t-err").textContent = "Dai un nome al torneo"; if (pl.length < 2) return $("#t-err").textContent = "Servono almeno 2 giocatori";
+    const quota = $("#t-pr .on").dataset.pr === "1" ? +$("#t-q .on").dataset.q : null;
+    if (quota && pl.length < minPremio(kind)) return $("#t-err").textContent = `Con il premio in denaro servono almeno ${minPremio(kind)} giocatori`;
+    if (quota && pl.includes(uid()) && !await domanda(`Creare «${name}» con quota di ${quota} €? Ti iscrivi subito anche tu.`, "Crea")) return;
     $("#t-go").disabled = true;
-    try { const id = await rpc("pp_crea_torneo", { g: g.id, tname: name, tkind: kind, bo, invitati: pl, pt: +$("#t-pt .on").dataset.pt });
+    try { const id = await rpc("pp_crea_torneo", Object.assign({ g: g.id, tname: name, tkind: kind, bo, invitati: pl, pt: +$("#t-pt .on").dataset.pt }, quota ? { quota } : {}));
       await loadData(); S.sub = id; draw(); toast("Torneo creato: inviti mandati"); } catch (e) { $("#t-go").disabled = false; $("#t-err").textContent = e.message; }
   };
   const t = S.tab === "tornei" && S.sub && D.tournaments.find(x => x.id === S.sub);
@@ -1746,7 +1776,10 @@ function bind() {
   if ($("#t-open")) $("#t-open").onclick = () => act(() => saveT("in_corso", null), "Torneo riaperto");
   // l'ultima scelta di set e punti resta in memoria (la stessa della partita libera)
   $$("#t-bo button").forEach(x => x.onclick = () => { $$("#t-bo button").forEach(y => y.classList.toggle("on", y === x)); try { localStorage.setItem("pp-set", x.dataset.bo); } catch (e) { } });
-  $$("[data-tsi]").forEach(b => b.onclick = (e) => { e.stopPropagation(); act(() => rpc("pp_rispondi_torneo", { tid: b.dataset.tsi, ok: true }), "Sei iscritto"); });
+  $$("[data-tsi]").forEach(b => b.onclick = async (e) => { e.stopPropagation(); const x = D.tournaments.find(y => y.id === b.dataset.tsi), q = x && x.quota;
+    if (q && !await domanda(`Partecipare a «${x.name}»? La quota è di ${q} €: la dai a chi organizza, l'app non fa pagamenti.`, `Partecipo · ${q} €`)) return;
+    act(() => rpc("pp_rispondi_torneo", Object.assign({ tid: b.dataset.tsi, ok: true }, q ? { quota_vista: q } : {})), "Sei iscritto"); });
+  if ($("#t-nopr")) $("#t-nopr").onclick = async () => { if (await domanda("Togliere il premio in denaro? Il torneo resta, senza quota. Non si potrà rimettere.")) act(() => rpc("pp_torneo_togli_premio", { tid: S.sub }), "Premio tolto: il torneo è senza quota"); };
   $$("[data-tno]").forEach(b => b.onclick = (e) => { e.stopPropagation(); act(() => rpc("pp_rispondi_torneo", { tid: b.dataset.tno, ok: false }), "Risposta mandata"); });
   if ($("#t-avvia")) $("#t-avvia").onclick = async () => { const isc = t.iscritti || [];
     if (!await domanda(`Avviare «${t.name}» con ${isc.length} giocatori? Chi non ha confermato resta fuori.`)) return;
