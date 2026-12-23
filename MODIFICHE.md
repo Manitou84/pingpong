@@ -44,5 +44,6 @@ Per un errore le modifiche 14, 15 e 16, fatte dopo il rilascio, sono finite dire
 28. (23/12, subito nella v15) Imprese: «Ammazzagiganti» sta su una riga anche sugli iPhone piccoli.
 29. (23/12, subito nella v15) Imprese toccabili (Blasone e scheda giocatore): 15 leggende epiche, come si ottiene, quando e contro chi è stata conquistata, quanto manca, mossa sbloccata, chi ce l'ha.
 30. (23/12, subito nella v15) Nuove imprese annunciate in cima al Blasone (e con il numero sulla barra): si legge la storia, poi si chiude e va nell'«Archivio imprese». Cosa è già archiviato sta nel database, quindi vale su ogni telefono. Nel Blasone si possono vedere anche tutte e 15.
+31. (23/12, subito nella v15) Solo per lo sviluppatore: sfondo «teschio inciso» al posto del cerchio magico, con la scelta Teschio | Magia in Gilda › Sviluppatore. Gli altri continuano a vedere la magia.
 
 Prossime modifiche: versione 16 (da aprire).

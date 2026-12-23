@@ -276,6 +276,13 @@ function applicaAspetto() {
     const bg = getComputedStyle(document.body).backgroundColor, mt = document.querySelector('meta[name="theme-color"]'); if (mt && bg) mt.content = bg; });
 }
 applicaAspetto();
+// sfondo del teschio: lo sceglie (e lo vede) solo lo sviluppatore, da Gilda › Sviluppatore
+const leggiSfondo = () => { try { return localStorage.getItem("pp-sfondo"); } catch (e) { return null; } };
+function applicaSfondo() {
+  const h = document.documentElement, dev = S.dev ? !!S.dev.sviluppatore : leggiSfondo() === "teschio";   // finché non so chi è, vale la scelta salvata su questo telefono
+  if (S.dev && dev && !leggiSfondo()) try { localStorage.setItem("pp-sfondo", "teschio"); } catch (e) { }   // così all'avvio compare subito
+  if (dev && leggiSfondo() !== "magia") h.setAttribute("data-sfondo", "teschio"); else h.removeAttribute("data-sfondo");
+}
 try { scuroIphone.addEventListener("change", applicaAspetto); } catch (e) { scuroIphone.addListener && scuroIphone.addListener(applicaAspetto); }
 
 /* ---------- modalità sviluppatore ----------
@@ -284,7 +291,7 @@ try { scuroIphone.addEventListener("change", applicaAspetto); } catch (e) { scur
 async function sviluppo() {
   let d; try { d = await rpc("pp_sviluppo"); } catch (e) { return false; }
   if (!d) return false;
-  S.dev = d; if (window.DEMO_HANDLER) return false;   // versione di prova in chat: niente cambi di versione
+  S.dev = d; applicaSfondo(); if (window.DEMO_HANDLER) return false;   // versione di prova in chat: niente cambi di versione
   let f = null; try { f = localStorage.getItem("pp-dev"); } catch (e) { }
   const base = window.PP_BASE || "./";
   try {
@@ -1420,7 +1427,9 @@ function disegna() {
     h = top("Sviluppatore", "Visibile solo a te", "Gilda") + `<div class="card dev"><h3>🛠️ Versione dell'app</h3>
         <div class="kv"><span>Stai usando</span><b>${inDev ? `versione in sviluppo ${VERSIONE}` : `versione degli altri ${VERSIONE}`}</b></div>
         <div class="kv"><span>Gli altri usano</span><b>${ril ? "versione " + ril : "nessuna rilasciata"}</b></div>
-        ${window.DEMO_HANDLER ? "" : `<button class="btn" style="width:100%;margin-top:10px" id="dev-vista">${inDev ? "Prova la versione degli altri" : "Torna alla versione in sviluppo"}</button>`}</div>`;
+        ${window.DEMO_HANDLER ? "" : `<button class="btn" style="width:100%;margin-top:10px" id="dev-vista">${inDev ? "Prova la versione degli altri" : "Torna alla versione in sviluppo"}</button>`}</div>
+      <div class="card dev"><h3>💀 Sfondo dell'app</h3><div class="seg" id="dev-sfondo">${[["teschio", "Teschio"], ["magia", "Magia"]].map(([k, n]) => `<button type="button" data-sfondo-k="${k}" class="${(leggiSfondo() === "magia" ? "magia" : "teschio") === k ? "on" : ""}">${n}</button>`).join("")}</div>
+        <p class="hint" style="margin:8px 0 0">Lo vedi solo tu, su questo telefono. Gli altri hanno sempre la magia.</p></div>`;
     if (inDev && VERSIONE > ril) h += `<div class="card"><h3>🚀 Rilascia la versione ${VERSIONE}</h3>
         <p class="hint" style="margin-top:0">Scegli le novità da comunicare: gli altri le vedono una volta sola, alla prima apertura della nuova versione. Tocca un testo per cambiarne le parole.</p>
         <div class="nv-sel">${nuove.map(x => `<label class="nv-r"><input type="checkbox" data-nvon="${x.i}" ${sc.on[x.i] ? "checked" : ""}><textarea class="nv-txt" rows="1" data-nvtx="${x.i}" maxlength="140">${esc(sc.testi[x.i] != null ? sc.testi[x.i] : x.t)}</textarea></label>`).join("")}
@@ -1801,6 +1810,7 @@ function bind() {
   $$("[data-isa]").forEach(b => b.onclick = async () => { const id = b.dataset.isa;
     try { await rpc("pp_idea_rispondi", { iid: id, st: $(`[data-ist="${id}"]`).value, risp: $(`[data-iri="${id}"]`).value }); S.idee = null; toast("Risposta salvata"); draw(); }
     catch (e) { toast(e.message); } });
+  $$("[data-sfondo-k]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-sfondo", b.dataset.sfondoK); } catch (e) { } applicaSfondo(); draw(); });
   $$("[data-tm]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-tema", b.dataset.tm); } catch (e) { } applicaAspetto(); draw(); });
   $$("[data-lu]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-luce", b.dataset.lu); } catch (e) { } applicaAspetto(); draw(); });
   if ($("#g-prof")) $("#g-prof").onclick = () => { S.profilo = !S.profilo; draw(); };
