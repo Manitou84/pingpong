@@ -39,5 +39,6 @@ Per un errore le modifiche 14, 15 e 16, fatte dopo il rilascio, sono finite dire
 23. (23/12, subito nella v15) Barra: Cronache ha un libro aperto al posto della pallina.
 24. (23/12, subito nella v15) Barra: Duello ha due spade incrociate al posto del più nel cerchio.
 25. (23/12, subito nella v15) Barra: Gilda ha due compagni, uno con la corona, come nel titolo.
+26. (23/12, subito nella v15) «Sfottò» diventa «Beffe» in tutta l'app.
 
 Prossime modifiche: versione 16 (da aprire).

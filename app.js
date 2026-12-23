@@ -603,7 +603,7 @@ function regolamento() {
       <li>🔥 In fiamme (3 di fila), ⚡ Inarrestabile (5), 🐉 Leggenda vivente (8): segni accanto al nome finché dura la serie.</li>
       <li>👑 <b>Campione del mese</b>: chi ha vinto più partite il mese scorso (almeno 2, senza pari merito).</li>
       <li>⚔️ <b>Rivalità</b>: ogni mossa ha una nemica giurata. Batterla vale un <b>trofeo</b>, ma non cambia i punti.</li>
-      <li>Premi della settimana (🥄 Cucchiaio di legno, 🧱 Muro di gomma, 🎭 Re del dramma, 🐢 Bradipo del tavolo) e segni come 🔨/🧥 cappotto, 🗿 pietrificato (3 sconfitte di fila) e 🥣 mendicante (sotto i 900 punti) sono <b>solo sfottò</b>: non tolgono niente. Chi ha scelto «No, grazie» negli sfottò non li riceve.</li></ul>`);
+      <li>Premi della settimana (🥄 Cucchiaio di legno, 🧱 Muro di gomma, 🎭 Re del dramma, 🐢 Bradipo del tavolo) e segni come 🔨/🧥 cappotto, 🗿 pietrificato (3 sconfitte di fila) e 🥣 mendicante (sotto i 900 punti) sono <b>solo beffe</b>: non tolgono niente. Chi ha scelto «No, grazie» nelle beffe non li riceve.</li></ul>`);
 }
 
 /* ---------- Blasone: la bacheca personale con tutte le statistiche ---------- */
@@ -755,8 +755,8 @@ function festaTorneo(t, st) {
     <div class="card"><h3>Podio</h3><div class="podio-t${bro.length ? "" : " due"}">${col(arg, 2, "🥈")}${col(oro, 1, "🥇")}${bro.length ? col(bro, 3, "🥉") : ""}</div></div>`;
 }
 
-/* ---------- sfottò (soft): cronaca epica, reazioni, premi della settimana, cappotto ----------
-   chi spegne «sfottò su di me» non compare in cronache cattive, premi, cappotti né reazioni sulle sue sconfitte */
+/* ---------- beffe (soft): cronaca epica, reazioni, premi della settimana, cappotto ----------
+   chi spegne «beffe su di me» non compare in cronache cattive, premi, cappotti né reazioni sulle sue sconfitte */
 const sfottoOk = id => { const m = S.data.members.find(x => x.user_id === id); return !(m && m.no_sfotto); };
 const hashN = (t, n) => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % n; };
 const perdenti = m => m.winner === m.p1 ? (m.doppio ? [m.p2, m.b2] : [m.p2]) : (m.doppio ? [m.p1, m.a2] : [m.p1]);
@@ -866,7 +866,7 @@ function sfottoScheda(id) {
     if (pietrificato(id)) righe.push(`🗿 <b>Pietrificato</b>: tre sconfitte di fila. Torna di carne alla prima vittoria.`);
     const pl = D.players[id]; if (pl && pl.w + pl.l && pl.elo < 900) righe.push(`🥣 <b>Il mendicante di punti</b>: sotto quota 900. Qualcuno gli offra una partita facile!`);
   }
-  return righe.length ? `<div class="card"><h3>😜 Sfottò</h3>${righe.map(r => `<p class="sfo">${r}</p>`).join("")}</div>` : "";
+  return righe.length ? `<div class="card"><h3>😜 Beffe</h3>${righe.map(r => `<p class="sfo">${r}</p>`).join("")}</div>` : "";
 }
 
 /* ---------- cassetto delle idee ---------- */
@@ -888,7 +888,7 @@ const NOVITA = [
   [13, "🏅 15 imprese, con mosse speciali da sbloccare"],
   [13, "👑 Campione del mese"],
   [13, "⚡ Rivalità tra mosse, con i loro trofei"],
-  [13, "😜 Sfottò: cronache epiche, reazioni, premi della settimana (si possono spegnere)"],
+  [13, "😜 Beffe: cronache epiche, reazioni, premi della settimana (si possono spegnere)"],
   [13, "📰 Diario della taverna: tutte le cronache, settimana per settimana"],
   [13, "📅 Si possono segnare partite già giocate"],
   [13, "✏️ «Non è andata così»: proponi il punteggio giusto"],
@@ -1016,22 +1016,22 @@ function viewGuida(i) {
     ["⚔️", "Rivalità", `<p>Ogni mossa ha una <b>nemica giurata</b>: per esempio il <i>ghiaccio</i> contro il <i>vulcano</i>, il <i>samurai</i> contro il <i>ninja</i>.</p>
       <div class="g-riv"><span class="av img" style="width:52px;height:52px">${ic("a05")}</span><b>VS</b><span class="av img" style="width:52px;height:52px">${ic("a09")}</span></div>
       <div class="g-box">🏆 Se batti chi ha la tua mossa nemica vinci un <b>trofeo rivalità</b>, e la partita viene segnata con <b>⚔️ rivalità</b>. I trofei sono nella scheda di ogni giocatore e <b>non cambiano i punti</b>.</div>`],
-    ["😜", "Sfottò: le cronache", `<p>Qui ci si prende in giro, ma con gentilezza: solo frasi scritte dall'app, mai testo libero, e <b>nessuno sfottò cambia i punti</b>.</p>
+    ["😜", "Beffe: le cronache", `<p>Qui ci si prende in giro, ma con gentilezza: solo frasi scritte dall'app, mai testo libero, e <b>nessuna beffa cambia i punti</b>.</p>
       <p><b>📜 Cronaca epica</b>: sotto ogni partita i bardi raccontano com'è andata, guardando anche i punti: <b>tirata</b> se finisce sul filo (22-20), <b>distruttiva</b> se il perdente fa meno della metà (21-10).</p>
       <div class="g-cron"><i>«Il ✦ Top spin del demone di Marco non ha lasciato scampo: Luca torna a casa a piedi.»</i><small>vittoria netta</small></div>
       <p>Tutte le cronache, settimana per settimana, sono nel <b>📰 Diario della taverna</b>, il terzo tasto in alto in <b>Cronache</b>.</p>`],
-    ["🔥", "Sfottò: le reazioni", `<p>Apri una partita e reagisci con un'emoji. Una sola per partita: tocca di nuovo per toglierla.</p>
+    ["🔥", "Beffe: le reazioni", `<p>Apri una partita e reagisci con un'emoji. Una sola per partita: tocca di nuovo per toglierla.</p>
       <div class="g-reaz"><span>🔥<small>che colpi!</small></span><span>😂<small>che ridere</small></span><span>🥶<small>gelato</small></span><span>🫡<small>rispetto</small></span><span>🤡<small>pagliaccio</small></span></div>
       <div class="g-box">👀 Tutti vedono chi ha reagito e con cosa. Nell'elenco delle partite compaiono i conteggi, tipo <b>😂 3 🔥 1</b>.</div>`],
-    ["🏅", "Sfottò: premi e marchi", `<p>Ogni <b>lunedì</b> arrivano i premi scherzosi della settimana prima, in cima alla <b>Classifica</b>:</p>
+    ["🏅", "Beffe: premi e marchi", `<p>Ogni <b>lunedì</b> arrivano i premi scherzosi della settimana prima, in cima alla <b>Classifica</b>:</p>
       <table class="g-tab"><tr><td>🥄 <b>Cucchiaio di legno</b></td><td>più sconfitte</td></tr><tr><td>🧱 <b>Muro di gomma</b></td><td>più partite perse al 3° set</td></tr><tr><td>🎭 <b>Re del dramma</b></td><td>più rimonte subite</td></tr><tr><td>🐢 <b>Bradipo del tavolo</b></td><td>nessuna partita in settimana</td></tr></table>`],
-    ["🧥", "Sfottò: i marchi", `<p>Accanto al nome compaiono dei <b>marchi</b>, che vanno e vengono:</p>
+    ["🧥", "Beffe: i marchi", `<p>Accanto al nome compaiono dei <b>marchi</b>, che vanno e vengono:</p>
       <table class="g-tab"><tr><td>🧥 / 🔨</td><td>ha preso / ha dato un <b>cappotto</b> (un set con 2 punti o meno, 4 nei set a 21), per 7 giorni</td></tr><tr><td>🗿</td><td><b>Pietrificato</b>: 3 sconfitte di fila, la foto diventa di pietra fino alla prima vittoria</td></tr><tr><td>🥣</td><td><b>Mendicante di punti</b>: sotto i 900 punti</td></tr></table>
       <p class="hint">Nessun marchio cambia i punti.</p>`],
-    ["⚔️", "Sfottò: vendette e soprannomi", `<p>Nella <b>scheda di ogni giocatore</b> trovi il riquadro 😜 Sfottò:</p>
+    ["⚔️", "Beffe: vendette e soprannomi", `<p>Nella <b>scheda di ogni giocatore</b> trovi il riquadro 😜 Beffe:</p>
       <div class="g-box">⚔️ <b>Vendetta in sospeso</b>: se l'ultima partita contro di lui l'hai persa, te lo ricorda finché non lo batti. Se l'hai vinta tu: «😎 medita vendetta».</div>
       <div class="g-box">🏷️ <b>Soprannome</b>: dopo 5 sconfitte contro la stessa persona diventi «Il cliente preferito di…».</div>
-      <p><b>Non ti va di essere preso in giro?</b> In <b>Gilda › Impostazioni › 😜 Sfottò su di me</b> scegli <b>No, grazie</b>: le tue sconfitte avranno una frase gentile e niente reazioni, premi, marchi o soprannomi su di te.</p>`],
+      <p><b>Non ti va di essere preso in giro?</b> In <b>Gilda › Impostazioni › 😜 Beffe su di me</b> scegli <b>No, grazie</b>: le tue sconfitte avranno una frase gentile e niente reazioni, premi, marchi o soprannomi su di te.</p>`],
     ["🔐", "Entra con il volto", `<p>Con <b>Face ID</b> (o l'impronta) entri senza scrivere la password.</p>
       <ol><li>Vai in <b>Gilda › Impostazioni</b> e tocca <b>Attiva Face ID</b>.</li><li>Da quel momento, aprendo l'app vedi solo il pulsante <b>Face ID</b>: lo tocchi ed entri.</li><li>Se qualcosa non va, sotto c'è <b>Usa la password</b>.</li></ol>
       <div class="g-box">🔒 Se lasci l'app in sottofondo per più di un minuto si richiude da sola e chiede di nuovo il volto. Vale solo su <b>questo telefono</b>: sugli altri entri con la password.</div>`],
@@ -1300,13 +1300,13 @@ function disegna() {
     const mem = D.members.filter(m => m.status === "approved").sort((a, b) => (b.user_id === uid()) - (a.user_id === uid()) || a.display_name.localeCompare(b.display_name));
     h = top(`Giocatori`, `${mem.length} nel gruppo`, "Gilda") + `<div class="card">${mem.map(m => { const mv = mossaDi(m.user_id); return `<div class="row tap" data-gp="${m.user_id}">${av(P[m.user_id] || { name: m.display_name, color: "#888" })}<span class="n"><b>${esc(m.display_name)}${m.user_id === uid() ? " (tu)" : ""}</b><em>${mv ? `✦ ${esc(mv.n)}` : ""}${m.role === "admin" ? `${mv ? " · " : ""}amministratore` : ""}</em></span><b class="chev">›</b></div>`; }).join("")}</div>
       <p class="hint" style="text-align:center">Tocca un giocatore per le sue statistiche e la leggenda della sua mossa.</p>`;
-  } else if (S.tab === "gruppo" && S.sub === "impo") {   // impostazioni: profilo, sfottò, aspetto (+ Face ID e link dell'app)
+  } else if (S.tab === "gruppo" && S.sub === "impo") {   // impostazioni: profilo, beffe, aspetto (+ Face ID e link dell'app)
     const me = D.members.find(m => m.user_id === uid());
     h = top("Impostazioni", "", "Gilda") + `<div class="card"><h3>👤 Profilo</h3><div class="row" style="border:0;padding-top:0">${av(P[uid()] || { name: me ? me.display_name : "", color: "#888" }, 56)}<span class="n"><b>${esc(me ? me.display_name : "")}</b><em>${me && me.avatar && window.AVATARS && AVATARS[me.avatar] ? `La tua mossa: <b style="display:inline;color:var(--accInk)">${esc(AVATARS[me.avatar].n)}</b>` : "Nessuna mossa scelta"}</em></span>
           <button class="btn sm" id="g-prof">${S.profilo ? "Fatto" : "Modifica"}</button></div>
         ${S.profilo ? `<p class="hint" style="margin:2px 0 8px">Scegli la tua mossa: è l'immagine che vedono gli altri. Ognuno ha la sua: quelle già prese non si possono scegliere.</p>${gridAvatar()}
         <label class="f" style="margin-top:12px"><span>Il tuo nome</span><input id="g-me" value="${esc(me ? me.display_name : "")}" maxlength="40"></label><button class="btn" id="g-me-s">Salva il nome</button>` : ""}</div>
-      <div class="card"><h3>😜 Sfottò su di me</h3><div class="seg" id="g-sfo"><button data-sfo="1" class="${(me || {}).no_sfotto ? "" : "on"}">Sì, sto al gioco</button><button data-sfo="0" class="${(me || {}).no_sfotto ? "on" : ""}">No, grazie</button></div>
+      <div class="card"><h3>😜 Beffe su di me</h3><div class="seg" id="g-sfo"><button data-sfo="1" class="${(me || {}).no_sfotto ? "" : "on"}">Sì, sto al gioco</button><button data-sfo="0" class="${(me || {}).no_sfotto ? "on" : ""}">No, grazie</button></div>
         <p class="hint" style="margin:8px 0 0">Con «No» le tue sconfitte hanno una cronaca gentile, niente reazioni, premi scherzosi o cappotti su di te.</p></div>
       <div class="card"><h3>🎨 Aspetto</h3><div class="temi">${TEMI.map(([k, n, c]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="background:radial-gradient(circle at 32% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 55%, color-mix(in srgb, ${c} 70%, #000))"></i>${n}</button>`).join("")}</div>
         <div class="seg" id="g-luce">${[["auto", "Automatico"], ["scuro", "Scuro"], ["chiaro", "Chiaro"]].map(([k, n]) => `<button type="button" data-lu="${k}" class="${leggiAspetto().m === k ? "on" : ""}">${n}</button>`).join("")}</div>
@@ -1326,7 +1326,7 @@ function disegna() {
         <div class="kv"><span>Nel gruppo dal</span><b>${m.approved_at || a.creato ? dlab(String(m.approved_at || a.creato).slice(0, 10)) : "—"}</b></div>
         <div class="kv"><span>Ultimo accesso</span><b>${S.account ? quando(a.ultimo_accesso) : "…"}</b></div>
         <div class="kv"><span>Partite valide</span><b>${giocate.length}${ult ? ` · l'ultima il ${dlab(ult.played_on)}` : ""}</b></div>
-        <div class="kv"><span>Sfottò</span><b>${m.no_sfotto ? "spenti" : "attivi"}</b></div></div>
+        <div class="kv"><span>Beffe</span><b>${m.no_sfotto ? "spente" : "attive"}</b></div></div>
       <div class="card"><h3>✏️ Nome</h3><label class="f"><input id="acc-nome" value="${esc(m.display_name)}" maxlength="40"></label><button class="btn" id="acc-ren">Salva il nome</button></div>
       ${io ? `<p class="hint" style="text-align:center">Per il tuo account usa <b>Impostazioni</b>. Gli altri amministratori possono gestirti da qui.</p>` : `<div class="card acc-azioni"><h3>🛡️ Azioni</h3>
         <button class="btn" data-pw="${id}">🔑 Codice per una nuova password</button>
@@ -1377,7 +1377,7 @@ function disegna() {
     const voce = (k, ico, tit, sotto, extra) => `<div class="row tap" data-gsub="${k}"><span class="pos">${ico}</span><span class="n"><b>${tit}</b><em>${sotto}</em></span>${extra || ""}<b class="chev">›</b></div>`;
     h = top("Gilda", g.name) + `<div class="card menu gilda">
         ${voce("giocatori", "👥", "Giocatori", `${nG} nel gruppo`)}
-        ${voce("impo", "⚙️", "Impostazioni", "Profilo, sfottò, aspetto")}
+        ${voce("impo", "⚙️", "Impostazioni", "Profilo, beffe, aspetto")}
         ${D.isAdmin ? voce("admin", "👑", "Amministratore", "Account, inviti, nome del gruppo", D.invites.length || S.newCred ? `<span class="badge">${S.newCred ? "codice pronto" : D.invites.length + (D.invites.length === 1 ? " invito" : " inviti")}</span>` : "") : ""}
         ${dev ? voce("dev", "🛠️", "Sviluppatore", `Versione ${VERSIONE} · gli altri: ${ril || "—"}`, VERSIONE > ril && (window.PP_BASE || "./") === "./" ? `<span class="badge st-nuova">da rilasciare</span>` : "") : ""}
         ${voce("idee", "💡", "Cassetto delle idee", dev ? "Le idee e i problemi segnalati dal gruppo" : "Proponi un'idea o segnala un problema")}
@@ -1725,7 +1725,7 @@ function bind() {
   $$("[data-annulla]").forEach(b => b.onclick = async () => { const mot = await domandaTesto("Annullare questa partita? Non conterà più in classifica, ma resterà visibile con il motivo.", "Motivo, es. «partita mai giocata»", "Annulla partita");
     if (mot) act(() => rpc("pp_annulla_partita", { mid: b.dataset.annulla, motivo: mot }), "Partita annullata"); });
   $$("[data-diario]").forEach(r => r.onclick = () => { S.sub = "diario"; draw(); scrollTo(0, 0); });
-  $$("[data-sfo]").forEach(b => b.onclick = () => act(() => rpc("pp_set_sfotto", { si: b.dataset.sfo === "1" }), b.dataset.sfo === "1" ? "Sfottò attivi: che vinca il migliore!" : "Niente sfottò su di te"));
+  $$("[data-sfo]").forEach(b => b.onclick = () => act(() => rpc("pp_set_sfotto", { si: b.dataset.sfo === "1" }), b.dataset.sfo === "1" ? "Beffe attive: che vinca il migliore!" : "Niente beffe su di te"));
   $$("[data-rea]").forEach(b => b.onclick = () => act(() => rpc("pp_reagisci", { mid: b.dataset.rmid, e: b.classList.contains("on") ? null : b.dataset.rea }), ""));
   $$("[data-it]").forEach(b => b.onclick = () => { S.ideaTipo = b.dataset.it; S.ideaBozza = $("#id-txt").value; draw(); });
   if ($("#id-txt")) $("#id-txt").oninput = e => S.ideaBozza = e.target.value;
