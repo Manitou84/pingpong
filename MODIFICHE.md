@@ -46,4 +46,3 @@ Per un errore le modifiche 14, 15 e 16, fatte dopo il rilascio, sono finite dire
 30. (23/12, subito nella v15) Nuove imprese annunciate in cima al Blasone (e con il numero sulla barra): si legge la storia, poi si chiude e va nell'«Archivio imprese». Cosa è già archiviato sta nel database, quindi vale su ogni telefono. Nel Blasone si possono vedere anche tutte e 15.
 
 Prossime modifiche: versione 16 (da aprire).
-Da fare alla fine delle modifiche: rifare le riprese del trailer (tasti nuovi, imprese).
