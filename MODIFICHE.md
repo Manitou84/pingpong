@@ -51,5 +51,6 @@ Per un errore le modifiche 14, 15 e 16, fatte dopo il rilascio, sono finite dire
 35. (23/12, subito nella v15) Sfondi molto più leggeri (da 42% a 12%) in tutti e due i temi: non distraggono da testi e tasti.
 36. (23/12, subito nella v15) Colori: otto casate al posto dei colori base (Corona, Forgia, Drago, Rosa, Arcano, Ghiaccio, Foresta, Ossidiana), ognuna con metallo, smalto e sfondo propri, da scegliere con gli scudi in Gilda › Impostazioni › Aspetto. Chi aveva già un colore passa alla casata corrispondente.
 37. (23/12, subito nella v15) Tasti, selettori e barra in metallo spazzolato con cornice lucida, in tutti e due i temi; titoli sbalzati e angoli dei riquadri più marcati.
+38. (23/12, subito nella v15) Aggiornamento automatico: a ogni ritorno nell'app (e ogni 3 minuti) si controlla se sul sito c'è una copia nuova, anche dentro la stessa versione. Si aggiorna da sola sulla schermata di Face ID o appena si rientra, tornando dov'eri; mai a metà di una partita o di un modulo. Altrimenti un avviso da toccare. Per pubblicare: `sh pubblica.sh 15`.
 
 Prossime modifiche: versione 16 (da aprire).

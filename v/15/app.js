@@ -7,6 +7,7 @@
 // Numero di questa versione dell'app. Ogni versione ha una copia in v/<numero>/:
 // gli amici usano la versione «rilasciata» dallo sviluppatore, lo sviluppatore usa sempre l'ultima.
 const VERSIONE = 15;
+const COPIA = "f940d1b74243";   // impronta di questa copia: la scrive pubblica.sh, uguale a copia.txt; se sul sito è diversa c'è un aggiornamento
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -1908,7 +1909,7 @@ async function render() {
     await loadGroups();
     if (!S.g) return viewCreate(false);
     try { localStorage.setItem("pp-group", S.g.group_id); } catch (e) { }
-    await loadData(); draw(); assesta(); controllaVersione();
+    const r = riprendi(); await loadData(); draw(); if (r) { window.scrollTo(0, r.y || 0); toast("App aggiornata ⚔️"); } assesta(); cercaCopia();
   } catch (e) {
     if (e.status === 401) return;
     $("#app").innerHTML = `<div class="hero"><img src="icons/icon-192.png" alt=""><h1>Ping Pong</h1><p class="hint">${esc(e.message)}</p></div><button class="btn pri wide" id="retry">Riprova</button>`;
@@ -1962,21 +1963,69 @@ if (window.visualViewport) visualViewport.addEventListener("resize", () => { con
 
 // niente zoom con due dita (il doppio tocco lo blocca touch-action nello stile, senza rallentare i tasti)
 ["gesturestart", "gesturechange"].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
-/* nuova versione rilasciata mentre l'app è aperta: compare un avviso in alto, un tocco e si aggiorna */
-async function controllaVersione() {
-  if ((window.PP_BASE || "./") === "./" || window.DEMO_HANDLER || document.getElementById("avviso-ver")) return;
-  let v = 0; try { v = await rpc("pp_versione"); } catch (e) { return; }
-  if (!(typeof v === "number" && v > VERSIONE)) return;
-  const b = document.createElement("button"); b.id = "avviso-ver"; b.innerHTML = `⚔️ È arrivata la versione ${v}<br><b>Tocca per aggiornare</b>`;
-  b.onclick = () => { try { localStorage.setItem("pp-ver", String(v)); } catch (e) { } location.reload(); };
-  document.body.appendChild(b);
+/* ---------- aggiornamento automatico ----------
+   L'iPhone tiene l'app viva in memoria: tornandoci non si ricarica da sola. Quindi a ogni ritorno (e ogni 3 minuti)
+   si confronta l'impronta di questa copia con quella sul sito. Se è diversa, si ricarica nel primo momento in cui non dà fastidio:
+   sulla schermata di Face ID, oppure appena si torna nell'app. Altrimenti compare un avviso da toccare. */
+let nuovaCopia = null, ultimoTocco = 0, tornato = Date.now(), cercando = false;
+["touchstart", "pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => { ultimoTocco = Date.now(); }, { passive: true, capture: true }));
+async function cercaCopia() {
+  if (window.DEMO_HANDLER || cercando || document.hidden) return;
+  cercando = true;
+  try {
+    let base = window.PP_BASE || "./", v = 0;
+    if (base !== "./") {   // gli amici seguono la versione rilasciata, lo sviluppatore l'ultima
+      const r = await fetch(CONFIG.supabaseUrl + "/rest/v1/rpc/pp_versione", { method: "POST", body: "{}", cache: "no-store", headers: { apikey: CONFIG.supabaseKey, Authorization: "Bearer " + CONFIG.supabaseKey, "Content-Type": "application/json" } });
+      v = r.ok ? await r.json() : 0;
+      if (typeof v === "number" && v > VERSIONE) { nuovaCopia = "v" + v; try { localStorage.setItem("pp-ver", String(v)); } catch (e) { } }
+    }
+    if (!nuovaCopia) {
+      const r = await fetch(base + "copia.txt", { cache: "no-store" }), c = r.ok ? (await r.text()).trim() : "";
+      if (/^[0-9a-f]{12}$/.test(c) && c !== COPIA) nuovaCopia = c;
+    }
+  } catch (e) { } finally { cercando = false; }
+  applicaCopia();
 }
-setInterval(controllaVersione, 5 * 60000);
+// già provato da poco con questa stessa copia? allora il sito non l'ha ancora distribuita ovunque: si aspetta, niente ricariche a ripetizione
+const giaProvata = () => { try { const p = JSON.parse(sessionStorage.getItem("pp-copia") || "null"); return !!p && p.c === nuovaCopia && Date.now() - p.t < 10 * 60000; } catch (e) { return false; } };
+function ricaricaCopia() {
+  try {
+    sessionStorage.setItem("pp-copia", JSON.stringify({ c: nuovaCopia, t: Date.now() }));
+    sessionStorage.setItem("pp-torna", JSON.stringify({ tab: S.tab, sub: typeof S.sub === "string" ? S.sub : null, y: S.data ? window.scrollY : 0, t: Date.now() }));
+  } catch (e) { }
+  location.reload();
+}
+function staScrivendo() {   // qualcosa a metà: partita, torneo, idea, password, finestre aperte
+  const a = document.activeElement;
+  return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || !!document.querySelector(".foglio-ov, #guida-ov, #m-go, #t-go") || S.tab === "nuova" || !!S.risultatoT || !!S.ideaBozza
+    || $$("#app input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([disabled]), #app textarea").some(x => x.value !== x.defaultValue);
+}
+function applicaCopia() {
+  if (!nuovaCopia || giaProvata()) return;
+  const serratura = document.querySelector(".lockscr");
+  if (serratura) { const f = $("#l-fid"); if (f && !f.disabled) ricaricaCopia(); return; }   // schermata di Face ID, non ancora toccata: nessuno se ne accorge
+  if (staScrivendo()) return;
+  const appenaTornato = Date.now() - tornato < 6000 && ultimoTocco < tornato;
+  if (!FID.attivo() && appenaTornato) return ricaricaCopia();
+  if (!S.data || document.getElementById("avviso-ver")) return;   // con Face ID aperto ricaricare lo richiederebbe: decide la persona, oppure alla prossima chiusura
+  const b = document.createElement("button"); b.id = "avviso-ver"; b.innerHTML = "⚔️ C'è un aggiornamento<br><b>Tocca per averlo subito</b>";
+  b.onclick = ricaricaCopia; document.body.appendChild(b);
+}
+// dopo l'aggiornamento si torna dov'eravamo
+function riprendi() {
+  let r = null; try { r = JSON.parse(sessionStorage.getItem("pp-torna") || "null"); sessionStorage.removeItem("pp-torna"); } catch (e) { }
+  if (!r || Date.now() - r.t > 5 * 60000) return null;
+  if (r.tab && r.tab !== "nuova") { S.tab = r.tab; S.sub = r.sub; }
+  return r;
+}
+setInterval(cercaCopia, 3 * 60000);
+window.addEventListener("online", cercaCopia);
 let nascostaDa = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { nascostaDa = Date.now(); return; }
-  if (FID.attivo() && FID.sbloccato && nascostaDa && Date.now() - nascostaDa > 60000) { FID.blocca(); S.data = null; S.conPw = false; return render(); }   // richiusa dopo 1 minuto in sottofondo
+  tornato = Date.now();
+  if (FID.attivo() && FID.sbloccato && nascostaDa && Date.now() - nascostaDa > 60000) { FID.blocca(); S.data = null; S.conPw = false; render(); return cercaCopia(); }   // richiusa dopo 1 minuto in sottofondo
   if (S.data && S.session) loadData().then(() => { draw(); assesta(); }).catch(() => { }); else assesta();
-  controllaVersione();
+  cercaCopia();
 });
 render();
