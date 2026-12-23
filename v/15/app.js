@@ -474,7 +474,7 @@ function seedBracket(players) {
 /* ---------- schermate ---------- */
 const ICONS = { dash: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>', classifica: '<path d="M8 21V10M16 21V4M4 21v-6M12 21v-8M20 21v-3"/>', partite: '<path d="M12 6.5C10 4.8 7 4.2 3 4.5v13.8c4-.3 7 .3 9 2 2-1.7 5-2.3 9-2V4.5c-4-.3-7 .3-9 2zM12 6.5v13.8"/>',
   nuova: '<path d="M17.4 15.1L6.4 4.1 3.3 3.3l.8 3.1 11 11M19.6 13.4l-6.2 6.2M16.6 16.6l4 4"/><path d="M13.4 8.3l4.2-4.2 3.1-.8-.8 3.1-4.2 4.2M8.3 13.4l-1.7 1.7M10.6 15.7l-1.7 1.7M4.4 13.4l6.2 6.2M7.4 16.6l-4 4"/>', tornei: '<path d="M8 4h8v4a4 4 0 0 1-8 0zM6 5H4v1a3 3 0 0 0 3 3M18 5h2v1a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/>',
-  gruppo: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-4-5.6"/>' };
+  gruppo: '<path d="M5.7 6.3V2.7l2 1.6L9 2.2l1.3 2.1 2-1.6v3.6z"/><path d="M6 8.4a3.1 3.1 0 1 0 6 0"/><path d="M2.8 20.8c0-3.8 2.5-6 6.2-6s6.2 2.2 6.2 6z"/><path d="M15.3 6.4a2.9 2.9 0 1 1 .3 5.5M17.2 14.6c2.6.4 4.1 2.5 4.1 6.2h-2.9"/>' };
 // lo stemma illustrato nel titolo di ogni pagina, uno per ogni voce della barra (disegni in style.css)
 const stemma = k => { k = k || S.tab; k = k === "classifica" ? "partite" : ICONS[k] ? k : "dash"; return `<span class="stemma s-${k}" aria-hidden="true"></span>`; };
 function tabsBar() {
