@@ -571,7 +571,7 @@ function regolamento() {
       <li>Chi ha inserito la partita può correggerla o eliminarla da solo entro <b>24 ore</b>.</li>
       <li>Le partite giocate <b>più di 7 giorni fa</b> contano quando le approva un amministratore.</li>
       <li>Anche le partite dei <b>tornei</b> contano subito: per cambiarle si propone una <b>correzione</b>, che vale quando la confermano i giocatori.</li></ul>`)
-    + C("🏆 3. Classifica della stagione", `<p>Tutti partono da <b>1000 punti</b> e la classifica <b>riparte da capo ogni anno</b> (il 1° gennaio). A ogni partita il vincitore prende punti e il perdente perde gli stessi punti.</p>
+    + C("🏆 3. Classifica della stagione", `<p>Si entra in classifica con la <b>prima partita in singolo</b> della stagione: fino ad allora si è <b>fuori classifica</b>. Tutti partono da <b>1000 punti</b> e la classifica <b>riparte da capo ogni anno</b> (il 1° gennaio). A ogni partita il vincitore prende punti e il perdente perde gli stessi punti.</p>
       ${tab(["", "1 set", "3 set"], [["Punti in palio", "20", "<b>30</b>"], ["Contro uno alla pari", "+10 / −10", "+15 / −15"]])}
       <ul><li>Batti uno <b>più forte</b> di te: prendi più della metà dei punti in palio, tanto di più quanto più è forte. Batti uno <b>più debole</b>: ne prendi meno.</li>
       <li>Perdi contro uno più forte: perdi poco. Perdi contro uno più debole: perdi tanto.</li>
@@ -663,6 +663,7 @@ function viewDash(top) {
     `<div class="card vetrina"><div class="vt-av">${av(p, 116)}</div>
       ${nm ? `<div class="vt-mossa">✦ ${nm} ✦</div>` : ""}
       <div class="vt-nome">${esc(p.name)} ${(PS.icone[me] || []).join("")}</div>
+      ${fuoriCl(p) ? `<div class="vt-fuori"><b>${FUORI}</b><span>Entri con la tua prima partita in singolo della stagione</span></div>` : ""}
       ${mv && (window.AVATAR_BIO || {})[mv.k] ? `<div class="vt-leg"><span>📖 La leggenda</span><p>${esc(AVATAR_BIO[mv.k])}</p></div>` : ""}
       <div class="vt-lv">${lvBadge(me)} ${L.ico} ${esc(L.nome)}</div>
       <div class="bar"><i style="width:${L.perc}%"></i></div><p class="hint" style="margin:6px 0 0">${Math.round(L.xp)} punti esperienza${L.prossimo ? ` · mancano ${Math.ceil(L.manca)} per «${esc(L.prossimo)}»` : " · livello massimo"}</p></div>` +
@@ -711,6 +712,9 @@ function viewDash(top) {
   return h;
 }
 /* ---------- podio della classifica: i primi tre (con almeno una partita) stanno sopra, gli altri nell'elenco ---------- */
+// fuori classifica: chi in questa stagione non ha ancora una partita valida in singolo
+const fuoriCl = p => !(p.w + p.l);
+const FUORI = "⏳ Fuori classifica";
 const nPodio = R => { let n = 0; while (n < 3 && R[n] && R[n].w + R[n].l) n++; return n; };
 function podioClassifica(R) {
   const n = nPodio(R); if (!n) return "";
@@ -988,7 +992,7 @@ function viewGuida(i) {
     ["📊", "Punti e classifica", `<p>Tutti partono da <b>1000 punti</b>. A ogni partita <b>chi vince prende punti dall'avversario</b>: così la classifica dice chi è più forte adesso, non chi gioca di più.</p>
       <table class="g-tab"><tr><td>Batti uno <b>più forte</b></td><td>tanti punti 🔥</td></tr><tr><td>Batti uno <b>alla pari</b></td><td>metà posta</td></tr><tr><td>Batti uno <b>più debole</b></td><td>pochi punti</td></tr><tr><td>Posta massima</td><td>20 (1 set) · <b>30</b> (3 set)</td></tr></table>
       <p class="hint">Es.: tu e Marco a 1000, vinci al meglio dei 3 → 1015 a 985.</p>
-`],
+      <div class="g-box">⏳ Appena arrivi sei <b>fuori classifica</b>: entri con la tua <b>prima partita in singolo</b>.</div>`],
     ["🎆", "Ogni anno si riparte", `<p>La classifica vale per l'<b>anno solare</b>: il <b>31 dicembre</b> si chiude e a gennaio tutti ripartono da 1000.</p>
       <div class="g-box">📜 Le classifiche finali restano nell'<b>Archivio delle stagioni</b>, in fondo alla <b>Classifica</b> (in Cronache), con il podio 🥇🥈🥉 e i tornei vinti.</div>
       <p>Le classifiche sono tre: <b>Generale</b>, <b>Dal mio ingresso</b> (solo le partite da quando sei nel gruppo) e <b>Doppio</b>, separata dal singolo.</p>`],
@@ -1121,7 +1125,7 @@ function disegna() {
     h = top(p.name, "", daGruppo ? "Giocatori" : S.daDash ? "Blasone" : "Classifica") + `<p class="hint" style="margin:-2px 18px 8px">Numeri della stagione ${D.anno}: si azzerano il 31 dicembre. Il livello invece resta.</p><div class="card"><div class="row" style="border:0;padding:0 0 10px">${av(p, 52)}<span class="n"><b>${lvBadge(p.id)} ${L.ico} ${esc(L.nome)}</b><em>${Math.round(L.xp)} punti esperienza${L.prossimo ? ` · mancano ${Math.ceil(L.manca)} per «${esc(L.prossimo)}»` : " · livello massimo"}</em></span></div>
       <div class="bar"><i style="width:${L.perc}%"></i></div></div>${bioMossa(p.id)}<div class="card"><div class="big"><div><b>${pct(p.w, n)}%</b><span>partite vinte</span></div><div><b>${p.ns ? pct(p.sw, p.sw + p.sl) + "%" : "—"}</b><span>set vinti</span></div><div><b>${p.ns ? pct(p.pw, p.pw + p.pl) + "%" : "—"}</b><span>punti vinti</span></div></div>
       ${p.ns < n ? `<p class="hint" style="margin:8px 0 0">Set e punti contano solo ${p.ns === 1 ? "la partita" : "le " + p.ns + " partite"} con il punteggio; ${n - p.ns === 1 ? "l'altra vale" : "le altre " + (n - p.ns) + " valgono"} solo come vittoria o sconfitta.</p>` : ""}
-      <div class="kv" style="margin-top:10px"><span>Punteggio</span><b>${p.elo}${p.delta ? ` <small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</b></div>
+      <div class="kv" style="margin-top:10px"><span>Punteggio</span><b>${fuoriCl(p) ? FUORI : p.elo}${p.delta ? ` <small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</b></div>
       <div class="kv"><span>Partite</span><b>${p.w} vinte · ${p.l} perse</b></div>
       ${p.dw + p.dl ? `<div class="kv"><span>In doppio</span><b>${p.dw} vinte · ${p.dl} perse</b></div>` : ""}
       <div class="kv"><span>Ultime ${Math.min(6, p.form.length)}</span><span class="form">${p.form.slice(-6).map(f => `<span class="${f}">${f === "W" ? "V" : "P"}</span>`).join("") || "—"}</span></div>
@@ -1148,14 +1152,16 @@ function disegna() {
         <button class="btn wide" style="margin:0 0 10px;width:100%" data-adm="${p.id}|${mm.role === "admin" ? "player" : "admin"}">${mm.role === "admin" ? "Togli da amministratore" : "Rendi amministratore"}</button>
         <button class="btn danger wide" style="margin:0;width:100%" data-rem="${p.id}">Togli dal gruppo</button></div>`;
   } else if (S.tab === "classifica") {
-    const dop = S.vista === "doppio" && D.doppi.length, mia = !dop && S.vista === "mia" && D.mine, R = dop ? D.doppioRank : mia ? D.mine.ranking : D.ranking;
+    const dop = S.vista === "doppio" && D.doppi.length, mia = !dop && S.vista === "mia" && D.mine, tuttiR = dop ? D.doppioRank : mia ? D.mine.ranking : D.ranking,
+      R = tuttiR.filter(p => !fuoriCl(p)), fuori = tuttiR.filter(fuoriCl).sort((a, b) => a.name.localeCompare(b.name));
     const passate = stagioniPassate(D), vuota = !D.ranking.some(p => p.w + p.l), PS = premiSettimana();
     h = top("Albo della Gloria", `${g.name} · stagione ${D.anno}`) + sezCron() +
       (vuota && passate.length ? `<p class="hint" style="margin:0 18px 8px">🎉 Nuova stagione: si riparte tutti da 1000. La classifica del ${passate[0]} è nell'Archivio.</p>` : "") +
       (D.mine || D.doppi.length ? `<div class="seg" id="c-vista" style="margin:0 14px 4px"><button data-v="generale" class="${mia || dop ? "" : "on"}">Generale</button>${D.mine ? `<button data-v="mia" class="${mia ? "on" : ""}">Dal mio ingresso</button>` : ""}${D.doppi.length ? `<button data-v="doppio" class="${dop ? "on" : ""}">Doppio</button>` : ""}</div>
         <p class="hint" style="margin:6px 18px 0">${dop ? "Solo le partite in doppio: la coppia vale la media dei due, e i compagni prendono gli stessi punti." : mia ? `Conta solo le partite in singolo dal ${dlab(D.mine.dal)}, da quando fai parte del gruppo.` : "Conta tutte le partite in singolo del gruppo."}</p>` : "") +
-      podioClassifica(R) + `<div class="card"${R.length && R.length <= nPodio(R) ? " hidden" : ""}>${dop && !R.length ? `<p class="empty">Ancora nessun doppio.</p>` : ""}${R.map((p, i) => i < nPodio(R) ? "" : `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)} ${(PS.icone[p.id] || []).join("")} ${lvBadge(p.id)}</b><em class="lvn">${livello(p.id).ico} ${esc(livello(p.id).nome)}</em><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
+      podioClassifica(R) + `<div class="card"${R.length && R.length <= nPodio(R) ? " hidden" : ""}>${!R.length ? `<p class="empty">${dop ? "Ancora nessun doppio." : "Ancora nessuno in classifica: si entra con la prima partita in singolo."}</p>` : ""}${R.map((p, i) => i < nPodio(R) ? "" : `<div class="row tap" data-p="${p.id}"><span class="pos">${i + 1}</span>${av(p)}<span class="n"><b>${esc(p.name)} ${(PS.icone[p.id] || []).join("")} ${lvBadge(p.id)}</b><em class="lvn">${livello(p.id).ico} ${esc(livello(p.id).nome)}</em><em>${p.w}V · ${p.l}P${p.w + p.l ? " · " + pct(p.w, p.w + p.l) + "%" : ""}</em></span>
         <span class="pts">${p.elo}${p.delta ? `<small class="${p.delta > 0 ? "up" : "dn"}">${p.delta > 0 ? "▲" : "▼"} ${Math.abs(p.delta)}</small>` : ""}</span></div>`).join("")}</div>
+      ${fuori.length ? `<div class="card fuori"><h3>${FUORI}</h3><p class="hint" style="margin:0 0 4px">Entrano in classifica con la prima partita in singolo${mia ? " dal tuo ingresso" : ""}.</p>${fuori.map(p => `<div class="row tap" data-p="${p.id}"><span class="pos">–</span>${av(p)}<span class="n"><b>${esc(p.name)} ${lvBadge(p.id)}</b><em class="lvn">${livello(p.id).ico} ${esc(livello(p.id).nome)}</em></span><b class="chev">›</b></div>`).join("")}</div>` : ""}
       ${PS.premi.length ? `<div class="card premi"><h3>🏅 Premi della settimana <small>${dlab(PS.da)} – ${dlab(PS.a)}</small></h3>${PS.premi.map(x => `<div class="row"><span class="pos" style="font-size:22px">${x.ico}</span>${av(P[x.id], 34)}<span class="n"><b>${esc(x.nome)}</b><em>${esc(D.name(x.id))} · ${esc(x.perche)}</em></span></div>`).join("")}
         <p class="hint" style="margin:8px 0 0">Premi per ridere, non cambiano i punti. 🧥 = ha preso un cappotto (un set con 2 punti o meno, 4 nei set a 21) negli ultimi 7 giorni, 🔨 = l'ha dato, 🗿 = tre sconfitte di fila, 🥣 = sotto i 900 punti.</p></div>` : ""}
       <div class="card"><div class="row tap" data-arch="" style="border:0;padding:2px 0"><span class="pos">📜</span><span class="n"><b>Archivio delle stagioni</b><em>${passate.length ? `Classifiche finali: ${passate.join(", ")}` : `La stagione ${D.anno} si chiude il 31 dicembre`}</em></span><b class="chev">›</b></div></div>
