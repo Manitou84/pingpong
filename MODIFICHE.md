@@ -41,5 +41,8 @@ Per un errore le modifiche 14, 15 e 16, fatte dopo il rilascio, sono finite dire
 25. (23/12, subito nella v15) Barra: Gilda ha due compagni, uno con la corona, come nel titolo.
 26. (23/12, subito nella v15) «Sfottò» diventa «Beffe» in tutta l'app.
 27. (23/12, subito nella v15) Tasti, selettori e voce attiva della barra: acciaio e borchie nel tema scuro, ceralacca e oro nel tema chiaro.
+28. (23/12, subito nella v15) Imprese: «Ammazzagiganti» sta su una riga anche sugli iPhone piccoli.
+29. (23/12, subito nella v15) Imprese toccabili (Blasone e scheda giocatore): 15 leggende epiche, come si ottiene, quando e contro chi è stata conquistata, quanto manca, mossa sbloccata, chi ce l'ha.
 
 Prossime modifiche: versione 16 (da aprire).
+Da fare alla fine delle modifiche: rifare le riprese del trailer (tasti nuovi, imprese).

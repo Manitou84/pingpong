@@ -521,36 +521,78 @@ const IMPRESE = [["prima", "🥇", "Prima vittoria", "Vinci la tua prima partita
   ["leggenda", "🐉", "Leggenda vivente", "8 vittorie di fila"], ["giganti", "🗡️", "Ammazzagiganti", "Batti il n°1 della classifica"], ["cappotto", "🔨", "Cappotto dato", "Vinci un set lasciando all'avversario al massimo 2 punti (4 nei set a 21)"],
   ["rimonta", "🌋", "Rimonta epica", "Vinci dopo aver perso il primo set"], ["taglia", "🎯", "Cacciatore di taglie", "Ferma chi è in serie e incassa la taglia"], ["imbattuto", "🛡️", "Imbattuto del mese", "Un mese con almeno 3 vittorie e nessuna sconfitta"]];
 IMPRESE.push(["torneo", "⚜️", "Vincitore di torneo", "Vinci una giostra (torneo)"]);
+// la leggenda di ogni impresa, che si apre toccandola
+const LEGGENDE = {
+  prima: "Nessuno canta di chi non ha mai combattuto. Quella sera la pallina rimbalzò due volte dall'altra parte del tavolo, e nella taverna calò il silenzio. L'oste posò il boccale, il bardo intinse la penna: un nome nuovo entrava nel libro. Ogni leggenda ha una prima riga. Questa è la tua.",
+  v10: "Dieci volte il tavolo ha tremato, dieci volte lo stesso nome è risuonato fino alle stalle. I garzoni hanno smesso di scommettere contro, e il fabbro ha inciso dieci tacche sul manico della racchetta. Alla decima si è fermato, ha guardato il legno rimasto e ha sospirato: servirà un manico più lungo.",
+  v50: "Cinquanta battaglie vinte lasciano il segno: sul tavolo, consumato agli angoli, e negli occhi di chi sta dall'altra parte. Il vecchio capitano della guardia si è tolto la medaglia dal petto e l'ha appoggiata accanto alla rete. «Io l'ho avuta per molto meno», ha detto. E se n'è andato senza voltarsi.",
+  v100: "Alla centesima vittoria le campane suonarono da sole. C'è chi parla del vento e chi giura di aver visto la pallina brillare come una stella caduta. I monaci cercarono nelle cronache un'altra mano capace di tanto: trovarono solo pagine bianche. Così ne scrissero una nuova, con l'inchiostro d'oro.",
+  v150: "Centocinquanta avversari hanno stretto quella mano, e a molti tremava ancora. Ormai le sfide non si lanciano più: si chiedono, con il cappello tra le dita. Nella sala grande hanno alzato una coppa così pesante che servono due scudieri per spostarla. Nessuno ci prova: tutti sanno di chi è.",
+  v200: "Duecento vittorie. I re regnano per diritto di sangue, questa corona è stata presa un punto alla volta. Il giorno dell'incoronazione il trono rimase vuoto: chi doveva sedersi era al tavolo, a giocarne un'altra. Perché chi arriva fin qui ha capito il segreto: il regno è lungo due metri e settantaquattro.",
+  fiamme: "La prima vittoria scaldò il legno. La seconda fece fumare la gomma. Alla terza la racchetta prese fuoco, e nessuno trovò il coraggio di spegnerla. Da quella notte, quando tre nomi cadono uno dopo l'altro, i vecchi della taverna spostano le sedie: sanno che le scintille arrivano lontano.",
+  inarr: "Hanno provato con le mura, con gli incantesimi, persino con una pallina truccata. Niente. Cinque sfidanti si sono messi in mezzo e cinque sono finiti a raccogliere palline sotto le panche. Un fulmine non si ferma: al massimo ci si sposta. E anche in quel caso, conviene farlo in fretta.",
+  leggenda: "Otto vittorie, una dopo l'altra, e il drago che dormiva sotto la taverna aprì un occhio. Salì le scale, guardò il tavolo, guardò chi impugnava la racchetta. Poi chinò la testa. I draghi si inchinano una volta sola nella vita, e i bardi ancora litigano su come raccontarlo.",
+  giganti: "Stava in cima alla classifica come un gigante sulla montagna, e la sua ombra copriva l'intera gilda. Tutti ci giravano intorno. Una sola persona salì, con una racchetta in mano e nessuna paura. Il tonfo si sentì fino al villaggio vicino. La montagna è ancora lì: il gigante, un po' meno alto.",
+  cappotto: "Fuori era una notte mite, ma dall'altra parte del tavolo scese l'inverno. Un punto, forse due, poi più niente: solo neve e silenzio. Il sarto della gilda prese le misure senza dire una parola e cucì il cappotto più pesante che avesse mai fatto. Lo consegnò in fretta: c'era qualcuno che tremava.",
+  rimonta: "Il primo set era perduto e in taverna stavano già spegnendo le candele. «È finita», disse l'oste. Ma sotto la cenere qualcosa si mosse. Un colpo, poi un altro, e la montagna esplose. Quando tornò la luce il tavolo fumava, e chi aveva già festeggiato fissava il fondo del bicchiere.",
+  taglia: "Il manifesto era appeso alla porta da giorni: ricercato, imbattuto, pericoloso. In molti lo leggevano, pochi si facevano avanti. Finché qualcuno lo strappò dal chiodo, lo piegò in tasca e chiese solo: «Dove si gioca?». Al tramonto la serie era spezzata, e la ricompensa tintinnava sul bancone.",
+  imbattuto: "Una luna intera, da falce a falce, e nemmeno una crepa sullo scudo. Lo hanno colpito d'effetto, di taglio, di forza e di fortuna: ha retto sempre. Alla fine del mese gli araldi cercarono sconfitte da annunciare, frugarono in ogni pergamena e tornarono a mani vuote. Per una volta, bastò il silenzio.",
+  torneo: "Squillarono le trombe, si alzarono gli stendardi e il tabellone si riempì di nomi. Poi, turno dopo turno, i nomi cominciarono a sparire. All'ultimo rimbalzo ne restava uno solo, e la folla lo gridò finché le travi scricchiolarono. Le giostre finiscono, la polvere si posa. Quel nome resta.",
+};
+// scheda di un'impresa: leggenda, come si ottiene, quando è stata conquistata, cosa sblocca e chi l'ha già fatta
+function schedaImpresa(k, id) {
+  const D = S.data, I = IMPRESE.find(x => x[0] === k); if (!I) return;
+  const [, e, t, d] = I, Sr = D.serie, mio = id === uid(), q = (Sr.imp[id] || {})[k], mv = Object.entries(window.AVATAR_SPECIALI || {}).find(([, v]) => v === k);
+  const meta = { prima: 1, v10: 10, v50: 50, v100: 100, v150: 150, v200: 200 }[k], serieN = { fiamme: 3, inarr: 5, leggenda: 8 }[k];
+  const data = g => new Date(String(g).slice(0, 10) + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
+  let quando = "";
+  if (q && q.mese) quando = "Mese da imbattuto: " + new Date(q.mese + "-15T12:00").toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+  else if (q && q.giostra) quando = `Alla giostra «${esc(q.giostra)}»`;
+  else if (q && q.played_on) quando = `${/^(8|11) /.test(data(q.played_on)) ? "L'" : "Il "}${data(q.played_on)}, contro ${perdenti(q).map(x => esc(D.name(x))).join(" e ")}`;
+  const v = meta ? Sr.wins[id] || 0 : serieN ? Sr.best[id] || 0 : null, tot = meta || serieN;
+  const chi = D.members.filter(m => m.status === "approved" && (Sr.imp[m.user_id] || {})[k]);
+  const ov = document.createElement("div"); ov.className = "foglio-ov";
+  ov.innerHTML = `<div class="foglio imp-sch${q ? " on" : ""}" role="dialog" aria-label="${esc(t)}"><div class="is-med"><span>${e}</span></div><h3>${esc(t)}</h3>
+    <div class="is-st">${q ? `🏅 ${mio ? "Conquistata" : `Conquistata da ${esc(D.name(id))}`}` : `🔒 ${mio ? "Ancora da conquistare" : `${esc(D.name(id))} deve ancora conquistarla`}`}</div>
+    <div class="is-leg"><span>📖 La leggenda</span><p>${esc(LEGGENDE[k] || "")}</p></div>
+    <div class="is-r"><span>Come si ottiene</span><b>${esc(d)}</b></div>
+    ${quando ? `<div class="is-r"><span>Quando</span><b>${quando}</b></div>` : ""}
+    ${!q && tot ? `<div class="is-r"><span>${meta ? "Vittorie" : "Serie migliore"}</span><b>${v} su ${tot}</b></div><div class="bar"><i style="width:${Math.min(100, Math.round(v * 100 / tot))}%"></i></div>` : ""}
+    ${mv && window.AVATARS && AVATARS[mv[0]] ? `<div class="is-r"><span>✨ Sblocca la mossa</span><b>${esc(AVATARS[mv[0]].n)}</b></div>` : ""}
+    <div class="is-r"><span>Chi ce l'ha</span><b>${chi.length ? chi.map(m => esc(m.display_name)).join(", ") : "Ancora nessuno"}</b></div>
+    <button class="btn pri wide" data-x>Chiudi</button></div>`;
+  const chiudi = () => { ov.classList.add("via"); setTimeout(() => ov.remove(), 180); };
+  ov.onclick = ev => { if (ev.target === ov) chiudi(); }; ov.querySelector("[data-x]").onclick = chiudi;
+  document.body.appendChild(ov);
+}
 const taglia = n => n >= 3 ? Math.min(10 * (n - 2), 50) : 0;   // esperienza in palio per chi ferma una serie di n vittorie
 function serie(D) {
   const cur = {}, best = {}, xpExtra = {}, imp = {}, wins = {}, taglie = {}, mesi = {}, elo = {}, inc = {}; let anno = 0;
-  const add = (o, id, n) => o[id] = (o[id] || 0) + n, ok = (id, k) => (imp[id] = imp[id] || {})[k] = true;
+  const add = (o, id, n) => o[id] = (o[id] || 0) + n, ok = (id, k, q) => { const o = imp[id] = imp[id] || {}; if (!o[k]) o[k] = q || true; };
   D.tutte.filter(m => m.status === "confirmed").forEach(m => {
     const W = vincitori(m), L = perdenti(m), mese = String(m.played_on).slice(0, 7);
     // taglia: chi ferma una serie di 3 o più incassa esperienza
-    const t = Math.max(...L.map(id => taglia(cur[id] || 0))); if (t) { W.forEach(id => { add(xpExtra, id, t / W.length); ok(id, "taglia"); add(taglie, id, 1); }); inc[m.id] = t; }
+    const t = Math.max(...L.map(id => taglia(cur[id] || 0))); if (t) { W.forEach(id => { add(xpExtra, id, t / W.length); ok(id, "taglia", m); add(taglie, id, 1); }); inc[m.id] = t; }
     // ammazzagiganti: in singolo, battere chi in quel momento è primo nella classifica della stagione
     if (!m.doppio) { const a = annoDi(m.played_on); if (a !== anno) { anno = a; for (const k in elo) delete elo[k]; }
-      const lead = Object.entries(elo).sort((x, y) => y[1] - x[1])[0]; if (lead && lead[0] === L[0] && (elo[L[0]] || 1000) > (elo[W[0]] || 1000)) ok(W[0], "giganti");
+      const lead = Object.entries(elo).sort((x, y) => y[1] - x[1])[0]; if (lead && lead[0] === L[0] && (elo[L[0]] || 1000) > (elo[W[0]] || 1000)) ok(W[0], "giganti", m);
       const ea = 1 / (1 + Math.pow(10, ((elo[L[0]] || 1000) - (elo[W[0]] || 1000)) / 400)), d = Math.round(kElo(m) * (1 - ea)); elo[W[0]] = (elo[W[0]] || 1000) + d; elo[L[0]] = (elo[L[0]] || 1000) - d; }
     W.forEach(id => { cur[id] = (cur[id] || 0) + 1; best[id] = Math.max(best[id] || 0, cur[id]); add(wins, id, 1);
       if (cur[id] >= 3) add(xpExtra, id, Math.min(5 * (cur[id] - 2), 15));   // esperienza extra dalla 3ª vittoria di fila
       const mm = (mesi[id] = mesi[id] || {})[mese] = (mesi[id][mese] || [0, 0]); mm[0]++;
-      if (cappotto(m)) ok(id, "cappotto"); const sw = setW(m); if (sw.length >= 3 && sw[0][0] < sw[0][1]) ok(id, "rimonta"); });
+      if (cappotto(m)) ok(id, "cappotto", m); const sw = setW(m); if (sw.length >= 3 && sw[0][0] < sw[0][1]) ok(id, "rimonta", m);
+      const w = wins[id], b = cur[id], v = { 1: "prima", 10: "v10", 50: "v50", 100: "v100", 150: "v150", 200: "v200" }[w], f = { 3: "fiamme", 5: "inarr", 8: "leggenda" }[b]; if (v) ok(id, v, m); if (f) ok(id, f, m); });
     L.forEach(id => { cur[id] = 0; const mm = (mesi[id] = mesi[id] || {})[mese] = (mesi[id][mese] || [0, 0]); mm[1]++; });
   });
-  Object.keys(wins).forEach(id => { const w = wins[id], b = best[id] || 0;
-    if (w >= 1) ok(id, "prima"); if (w >= 10) ok(id, "v10"); if (w >= 50) ok(id, "v50"); if (w >= 100) ok(id, "v100"); if (w >= 150) ok(id, "v150"); if (w >= 200) ok(id, "v200");
-    if (b >= 3) ok(id, "fiamme"); if (b >= 5) ok(id, "inarr"); if (b >= 8) ok(id, "leggenda"); });
   // vincitore di torneo: basta averne vinto uno, in qualsiasi anno
-  (D.tournaments || []).filter(t => t.status !== "iscrizioni").forEach(t => { const c = tourState(t, D.matches).champion; if (c) ok(c, "torneo"); });
+  (D.tournaments || []).filter(t => t.status !== "iscrizioni").forEach(t => { const c = tourState(t, D.matches).champion; if (c) ok(c, "torneo", { giostra: t.name }); });
   const meseOra = new Date().toISOString().slice(0, 7);
-  Object.entries(mesi).forEach(([id, ms]) => Object.entries(ms).forEach(([k, [w, l]]) => { if (k < meseOra && w >= 3 && !l) ok(id, "imbattuto"); }));
+  Object.entries(mesi).forEach(([id, ms]) => Object.entries(ms).forEach(([k, [w, l]]) => { if (k < meseOra && w >= 3 && !l) ok(id, "imbattuto", { mese: k }); }));
   // campione del mese: più vittorie nel mese scorso (almeno 2, senza pari merito)
   const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); const scorso = d.toISOString().slice(0, 7);
   const cl = Object.entries(mesi).map(([id, ms]) => [id, (ms[scorso] || [0])[0]]).filter(x => x[1] >= 2).sort((a, b) => b[1] - a[1]);
   const campione = cl.length && (cl.length === 1 || cl[0][1] > cl[1][1]) ? cl[0][0] : null;
-  return { cur, best, xpExtra, imp, taglie, inc, campione, scorso };
+  return { cur, best, wins, xpExtra, imp, taglie, inc, campione, scorso };
 }
 const segnoSerie = id => { const n = (S.data.serie.cur || {})[id] || 0; return SERIE.find(([k]) => n >= k) || null; };
 
@@ -701,8 +743,8 @@ function viewDash(top) {
       ${Object.keys(contro).length ? `<h4 class="dsub">Testa a testa in singolo</h4>${Object.entries(contro).sort((a, b) => (b[1][0] + b[1][1]) - (a[1][0] + a[1][1])).map(([o, [a, b]]) =>
         `<div class="row tap h2h" data-p="${o}">${av(P[o] || { name: D.name(o), color: "#888" }, 32)}<span class="n"><b>${esc(D.name(o))}</b><div class="bar"><i style="width:${pct(a, a + b)}%"></i></div></span><span class="pts">${a}–${b}</span></div>`).join("")}` : ""}`);
   h += card(`🏅 Imprese <small style="color:var(--muted);font-weight:500">${fatte.length} di ${IMPRESE.length}</small>`, `
-      ${fatte.length ? `<div class="dimp">${fatte.map(([, e, t]) => `<span title="${esc(t)}">${e}<small>${esc(t)}</small></span>`).join("")}</div>` : ""}
-      ${traguardi.length ? `<h4 class="dsub">Le prossime</h4>${traguardi.map(x => { const [, e, t, d] = impInfo(x.k); return `<div class="kv"><span>${e} ${esc(t)}</span><b>${x.v} su ${x.t}</b></div><div class="bar"><i style="width:${x.perc}%"></i></div>`; }).join("")}` : ""}
+      ${fatte.length ? `<div class="dimp">${fatte.map(([k, e, t]) => `<button type="button" data-imp="${k}|${me}">${e}<small>${esc(t)}</small></button>`).join("")}</div>` : ""}
+      ${traguardi.length ? `<h4 class="dsub">Le prossime</h4>${traguardi.map(x => { const [, e, t, d] = impInfo(x.k); return `<div class="tap" data-imp="${x.k}|${me}"><div class="kv"><span>${e} ${esc(t)}</span><b>${x.v} su ${x.t} ›</b></div><div class="bar"><i style="width:${x.perc}%"></i></div></div>`; }).join("")}` : ""}
       ${sbl.length ? `<h4 class="dsub">Mosse speciali sbloccate</h4><div class="dsp">${sbl.map(a => `<span><span class="av img" style="width:40px;height:40px">${AVATARS[a].svg}</span><small>${esc(AVATARS[a].n)}</small></span>`).join("")}</div>` : ""}`);
   h += card("🎖️ Premi e marchi", `${premi.map(x => kv(`${x.ico} ${esc(x.nome)}`, esc(x.perche))).join("")}${marchi.map(x => `<div class="kv"><span>${x}</span><b>in corso</b></div>`).join("")}
       ${K(taglia(Sr.cur[me] || 0), "💰 Taglia sulla tua testa", `${taglia(Sr.cur[me] || 0)} esperienza a chi ti ferma`)}`);
@@ -1006,7 +1048,7 @@ function viewGuida(i) {
     ["🔥", "Serie vincenti", `<p>Vinci di fila e accanto al nome compare un marchio, che sparisce alla prima sconfitta.</p>
       <table class="g-tab"><tr><td>🔥 <b>In fiamme</b></td><td>3 di fila</td></tr><tr><td>⚡ <b>Inarrestabile</b></td><td>5 di fila · <b>+2 punti</b></td></tr><tr><td>🐉 <b>Leggenda vivente</b></td><td>8 di fila · aura di fuoco</td></tr><tr><td>Dieci di fila</td><td><b>+5 punti</b> in classifica</td></tr></table>
       <div class="g-box">⭐ Dalla 3ª vittoria di fila prendi <b>esperienza extra</b> (+5, +10, +15). 💰 Chi è in serie ha una <b>taglia</b>: chi lo ferma la incassa in esperienza.</div>`],
-    ["🏅", "Imprese e mosse speciali", `<p>Nella scheda di ognuno ci sono <b>15 imprese</b> da collezionare: prima vittoria, 10, 50, 100, 150 e 200 vittorie, una giostra vinta, serie, rimonte, cappotti… Restano <b>per sempre</b>, non si azzerano a gennaio.</p>
+    ["🏅", "Imprese e mosse speciali", `<p>Nella scheda di ognuno ci sono <b>15 imprese</b> da collezionare: prima vittoria, 10, 50, 100, 150 e 200 vittorie, una giostra vinta, serie, rimonte, cappotti… Restano <b>per sempre</b>, non si azzerano a gennaio. <b>Tocca un'impresa</b> per leggere la sua leggenda.</p>
       <div class="g-box">✨ Alcune imprese sbloccano le <b>mosse speciali</b> con la cornice d'oro, come il <i>Drago d'oro</i> o la <i>Corona dei mille regni</i>.</div>
       <p>👑 Chi vince più partite nel mese è <b>Campione del mese</b> e porta la corona per tutto il mese dopo.</p>`],
     ["✦", "La tua mossa", `<p>La <b>mossa</b> è la tua immagine nel gruppo: tipo <i>Racchetta di fuoco</i> o <i>Top spin del demone</i>.</p>
@@ -1139,7 +1181,7 @@ function disegna() {
           ${n >= 2 || Sr.campione === p.id ? `<div class="kv"><span>Serie in corso</span><b>${sg ? sg[1] + " " + esc(sg[2]) + " · " : ""}${n} vittorie di fila</b></div>${taglia(n) ? `<div class="kv"><span>Taglia sulla testa</span><b>💰 ${taglia(n)} esperienza a chi lo ferma</b></div>` : ""}${Sr.campione === p.id ? `<div class="kv"><span>Campione del mese</span><b>👑 ${new Date(Sr.scorso + "-15").toLocaleDateString("it-IT", { month: "long", year: "numeric" })}</b></div>` : ""}` : ""}
           ${p.bonus ? `<div class="kv"><span>Bonus serie in classifica</span><b>+${p.bonus} punti</b></div>` : ""}
           <div class="imprese">${IMPRESE.map(([k, e, t, d]) => { const mv = Object.entries(window.AVATAR_SPECIALI || {}).find(([, v]) => v === k);
-            return `<div class="impresa${im[k] ? " on" : ""}" title="${esc(d)}"><span>${e}</span><b>${esc(t)}</b><small>${esc(d)}</small>${mv && window.AVATARS[mv[0]] ? `<em>✨ sblocca ${esc(AVATARS[mv[0]].n)}</em>` : ""}</div>`; }).join("")}</div></div>`; })()}
+            return `<button type="button" class="impresa${im[k] ? " on" : ""}" data-imp="${k}|${p.id}"><span>${e}</span><b>${esc(t)}</b><small>${esc(d)}</small>${mv && window.AVATARS[mv[0]] ? `<em>✨ sblocca ${esc(AVATARS[mv[0]].n)}</em>` : ""}</button>`; }).join("")}</div><p class="hint" style="margin:10px 0 0;text-align:center">Tocca un'impresa per leggere la sua leggenda.</p></div>`; })()}
       ${sfottoScheda(p.id)}
       ${(() => { const mo = mossaDi(p.id), ne = mo && nemica(mo.k); if (!ne) return "";
         const chi = D.members.find(x => x.avatar === ne.a && x.status === "approved"), nT = (D.trofei || {})[p.id] || 0;
@@ -1536,6 +1578,7 @@ function bind() {
   $$("[data-ok]").forEach(b => b.onclick = () => { const m = trova(b.dataset.ok);
     act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: true }), ultimo(m.conferme, m) ? "Confermata: entra in classifica" : "Conferma registrata: " + manca(m)); });
   // «Non è andata così»: si apre la correzione del punteggio (il nuovo risultato lo confermano gli altri); rifiutarla del tutto resta possibile da lì
+  $$("[data-imp]").forEach(b => b.onclick = e => { e.stopPropagation(); const [k, id] = b.dataset.imp.split("|"); schedaImpresa(k, id); });
   $$("[data-mai]").forEach(b => b.onclick = async () => { const m = trova(b.dataset.mai); if (await domanda("Contestare la partita perché non si è mai giocata? Esce subito dalla classifica; poi decidono gli altri giocatori o l'amministratore.", "Contesta")) { S.sub = m.id; act(() => rpc(fn(m, "pp_contesta_match", "pp_contesta_doppio"), { mid: m.id, mai_giocata: true }), "Contestata: non conta in classifica"); } });
   $$("[data-ko]").forEach(b => b.onclick = e => { e.stopPropagation(); S.tab = "partite"; S.sub = "edit:" + b.dataset.ko; draw(); scrollTo(0, 0); });
   $$("[data-rifiuta]").forEach(b => b.onclick = async () => { const m = trova(b.dataset.rifiuta); if (await domanda("Rifiutare del tutto questa partita? Sparisce dalle partite da confermare.")) { S.sub = null; act(() => rpc(fn(m, "pp_confirm_match", "pp_confirm_doppio"), { mid: m.id, ok: false }), "Partita rifiutata"); } });
