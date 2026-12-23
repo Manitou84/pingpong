@@ -276,13 +276,20 @@ function applicaAspetto() {
     const bg = getComputedStyle(document.body).backgroundColor, mt = document.querySelector('meta[name="theme-color"]'); if (mt && bg) mt.content = bg; });
 }
 applicaAspetto();
-// sfondo del teschio: lo sceglie (e lo vede) solo lo sviluppatore, da Gilda › Sviluppatore
-const leggiSfondo = () => { try { return localStorage.getItem("pp-sfondo"); } catch (e) { return null; } };
+// sfondi incisi: ognuno si sblocca con un'impresa (la magia è di tutti; lo sviluppatore li ha già tutti)
+const SFONDI = [["magia", "Magia", null], ["elmo", "Elmo", "inarr"], ["lupo", "Lupo", "imbattuto"], ["stemma", "Stemma", "torneo"], ["castello", "Castello", "v50"], ["drago", "Drago", "leggenda"], ["mago", "Mago", "v100"], ["teschio", "Teschio", "v150"]];   // dalle imprese difficili, non dalle prime
+const leggiSfondo = () => { try { const k = localStorage.getItem("pp-sfondo"); return SFONDI.some(x => x[0] === k) ? k : null; } catch (e) { return null; } };
+const sfondoDi = imp => SFONDI.find(x => x[2] === imp);   // lo sfondo che un'impresa sblocca
+const sfondoAperto = k => { const x = SFONDI.find(y => y[0] === k); return !!x && (!x[2] || !!(S.dev && S.dev.sviluppatore) || !!(S.data && S.data.serie && (S.data.serie.imp[uid()] || {})[x[2]])); };
 function applicaSfondo() {
-  const h = document.documentElement, dev = S.dev ? !!S.dev.sviluppatore : leggiSfondo() === "teschio";   // finché non so chi è, vale la scelta salvata su questo telefono
-  if (S.dev && dev && !leggiSfondo()) try { localStorage.setItem("pp-sfondo", "teschio"); } catch (e) { }   // così all'avvio compare subito
-  if (dev && leggiSfondo() !== "magia") h.setAttribute("data-sfondo", "teschio"); else h.removeAttribute("data-sfondo");
+  const h = document.documentElement;
+  if (S.session && S.dev && S.dev.sviluppatore && !leggiSfondo()) try { localStorage.setItem("pp-sfondo", "teschio"); } catch (e) { }
+  // prima dell'accesso (Face ID compreso) e finché non ci sono i dati vale la scelta salvata su questo telefono
+  const k = leggiSfondo(), noto = S.session && S.dev && S.data && S.data.serie;
+  if (k && k !== "magia" && (!noto || sfondoAperto(k))) h.setAttribute("data-sfondo", k); else h.removeAttribute("data-sfondo");
 }
+function scegliSfondo(k) { try { localStorage.setItem("pp-sfondo", k); } catch (e) { } applicaSfondo(); draw(); }
+applicaSfondo();
 try { scuroIphone.addEventListener("change", applicaAspetto); } catch (e) { scuroIphone.addListener && scuroIphone.addListener(applicaAspetto); }
 
 /* ---------- modalità sviluppatore ----------
@@ -559,7 +566,7 @@ async function archiviaImprese(chiavi) {
 }
 const grigliaImprese = id => { const im = (S.data.serie.imp || {})[id] || {};
   return `<div class="imprese">${IMPRESE.map(([k, e, t, d]) => { const mv = Object.entries(window.AVATAR_SPECIALI || {}).find(([, v]) => v === k);
-    return `<button type="button" class="impresa${im[k] ? " on" : ""}" data-imp="${k}|${id}"><span>${e}</span><b>${esc(t)}</b><small>${esc(d)}</small>${mv && window.AVATARS[mv[0]] ? `<em>✨ sblocca ${esc(AVATARS[mv[0]].n)}</em>` : ""}</button>`; }).join("")}</div>`; };
+    return `<button type="button" class="impresa${im[k] ? " on" : ""}" data-imp="${k}|${id}"><span>${e}</span><b>${esc(t)}</b><small>${esc(d)}</small>${mv && window.AVATARS[mv[0]] ? `<em>✨ sblocca ${esc(AVATARS[mv[0]].n)}</em>` : ""}${sfondoDi(k) ? `<em>🖼️ sfondo ${sfondoDi(k)[1]}</em>` : ""}</button>`; }).join("")}</div>`; };
 // scheda di un'impresa: leggenda, come si ottiene, quando è stata conquistata, cosa sblocca e chi l'ha già fatta
 function schedaImpresa(k, id) {
   const D = S.data, I = IMPRESE.find(x => x[0] === k); if (!I) return;
@@ -580,10 +587,13 @@ function schedaImpresa(k, id) {
     ${quando ? `<div class="is-r"><span>Quando</span><b>${quando}</b></div>` : ""}
     ${!q && tot ? `<div class="is-r"><span>${meta ? "Vittorie" : "Serie migliore"}</span><b>${v} su ${tot}</b></div><div class="bar"><i style="width:${Math.min(100, Math.round(v * 100 / tot))}%"></i></div>` : ""}
     ${mv && window.AVATARS && AVATARS[mv[0]] ? `<div class="is-r"><span>✨ Sblocca la mossa</span><b>${esc(AVATARS[mv[0]].n)}</b></div>` : ""}
+    ${sfondoDi(k) ? `<div class="is-r"><span>🖼️ Sblocca lo sfondo</span><b>${sfondoDi(k)[1]}</b></div>` : ""}
     <div class="is-r"><span>Chi ce l'ha</span><b>${chi.length ? chi.map(m => esc(m.display_name)).join(", ") : "Ancora nessuno"}</b></div>
+    ${mio && q && sfondoDi(k) && document.documentElement.getAttribute("data-sfondo") !== sfondoDi(k)[0] ? `<button class="btn wide" data-usasf>🖼️ Metti lo sfondo ${sfondoDi(k)[1]}</button>` : ""}
     <button class="btn pri wide" data-x>${nuova ? "📜 Chiudi e archivia" : "Chiudi"}</button></div>`;
   const chiudi = () => { ov.classList.add("via"); setTimeout(() => ov.remove(), 180); };
   ov.onclick = ev => { if (ev.target === ov) chiudi(); }; ov.querySelector("[data-x]").onclick = () => { chiudi(); if (nuova) archiviaImprese([k]); };
+  const us = ov.querySelector("[data-usasf]"); if (us) us.onclick = () => { us.remove(); scegliSfondo(sfondoDi(k)[0]); toast(`Sfondo ${sfondoDi(k)[1]} attivo`); };
   document.body.appendChild(ov);
 }
 const taglia = n => n >= 3 ? Math.min(10 * (n - 2), 50) : 0;   // esperienza in palio per chi ferma una serie di n vittorie
@@ -661,7 +671,8 @@ function regolamento() {
       <h4 class="dsub">Livelli</h4>${tab(["Livello", "Da"], LIVELLI.map(([xp, n, ic], i) => [`${i + 1}. ${ic} ${n}`, `${xp}`]))}`)
     + C("🏅 7. Imprese", `<p>Le imprese si conquistano una volta e <b>restano per sempre</b>. Non danno punti in classifica.</p>
       <div class="reg-imp">${IMPRESE.map(([, e, t, d]) => `<div><span>${e}</span><p><b>${t}</b><small>${d}</small></p></div>`).join("")}</div>
-      ${spec.length ? `<h4 class="dsub">Mosse speciali sbloccate dalle imprese</h4>${tab(["Impresa", "Mossa"], spec)}` : ""}`)
+      ${spec.length ? `<h4 class="dsub">Mosse speciali sbloccate dalle imprese</h4>${tab(["Impresa", "Mossa"], spec)}` : ""}
+      <h4 class="dsub">Sfondi sbloccati dalle imprese</h4>${tab(["Impresa", "Sfondo"], SFONDI.filter(x => x[2]).map(x => { const i = IMPRESE.find(y => y[0] === x[2]); return [`${i[1]} ${i[2]}`, `🖼️ ${x[1]}`]; }))}`)
     + C("🎭 8. Segni, trofei e premi scherzosi", `<ul>
       <li>🔥 In fiamme (3 di fila), ⚡ Inarrestabile (5), 🐉 Leggenda vivente (8): segni accanto al nome finché dura la serie.</li>
       <li>👑 <b>Campione del mese</b>: chi ha vinto più partite il mese scorso (almeno 2, senza pari merito).</li>
@@ -1075,7 +1086,7 @@ function viewGuida(i) {
       <table class="g-tab"><tr><td>🔥 <b>In fiamme</b></td><td>3 di fila</td></tr><tr><td>⚡ <b>Inarrestabile</b></td><td>5 di fila · <b>+2 punti</b></td></tr><tr><td>🐉 <b>Leggenda vivente</b></td><td>8 di fila · aura di fuoco</td></tr><tr><td>Dieci di fila</td><td><b>+5 punti</b> in classifica</td></tr></table>
       <div class="g-box">⭐ Dalla 3ª vittoria di fila prendi <b>esperienza extra</b> (+5, +10, +15). 💰 Chi è in serie ha una <b>taglia</b>: chi lo ferma la incassa in esperienza.</div>`],
     ["🏅", "Imprese e mosse speciali", `<p>Nella scheda di ognuno ci sono <b>15 imprese</b> da collezionare: prima vittoria, 10, 50, 100, 150 e 200 vittorie, una giostra vinta, serie, rimonte, cappotti… Restano <b>per sempre</b>, non si azzerano a gennaio. <b>Tocca un'impresa</b> per leggere la sua leggenda. Quando ne conquisti una, il <b>Blasone</b> te la annuncia: leggi la storia e archiviala.</p>
-      <div class="g-box">✨ Alcune imprese sbloccano le <b>mosse speciali</b> con la cornice d'oro, come il <i>Drago d'oro</i> o la <i>Corona dei mille regni</i>.</div>
+      <div class="g-box">✨ Alcune imprese sbloccano le <b>mosse speciali</b> con la cornice d'oro, come il <i>Drago d'oro</i> o la <i>Corona dei mille regni</i>. Le più difficili sbloccano gli <b>sfondi</b>: elmo, lupo, stemma, castello, drago, mago e teschio (Gilda › Impostazioni).</div>
       <p>👑 Chi vince più partite nel mese è <b>Campione del mese</b> e porta la corona per tutto il mese dopo.</p>`],
     ["✦", "La tua mossa", `<p>La <b>mossa</b> è la tua immagine nel gruppo: tipo <i>Racchetta di fuoco</i> o <i>Top spin del demone</i>.</p>
       <div class="g-box">🔒 Ognuno ha la <b>sua</b>: quelle già prese non si possono scegliere. È <b>obbligatoria</b> e la cambi quando vuoi da Gilda › Impostazioni › Profilo.</div>
@@ -1150,6 +1161,7 @@ function rigaScelta(id, attr, on) {
   return `<div class="row tap scelta${on ? " on" : ""}" ${attr}>${av(p, 48)}<span class="n"><b>${esc(p.name || D.name(id))} ${lvBadge(id)}</b><em class="lvn">${L.ico} ${esc(L.nome)}</em>${mossa ? `<em>✦ ${esc(mossa)}</em>` : ""}</span>${on ? `<b class="chev" style="color:var(--accInk)">✓</b>` : `<b class="chev">›</b>`}</div>`;
 }
 function draw() {
+  applicaSfondo();
   disegna();
   if (S.data && (S.guida != null || !guidaVista())) viewGuida(S.guida || 0);   // la guida al primo accesso (sopra l'app)
   else if (S.data) novitaDaMostrare();
@@ -1378,6 +1390,9 @@ function disegna() {
       <div class="card"><h3>🎨 Aspetto</h3><div class="temi">${TEMI.map(([k, n, c]) => `<button type="button" data-tm="${k}" class="${leggiAspetto().t === k ? "on" : ""}"><i style="background:radial-gradient(circle at 32% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 55%, color-mix(in srgb, ${c} 70%, #000))"></i>${n}</button>`).join("")}</div>
         <div class="seg" id="g-luce">${[["auto", "Automatico"], ["scuro", "Scuro"], ["chiaro", "Chiaro"]].map(([k, n]) => `<button type="button" data-lu="${k}" class="${leggiAspetto().m === k ? "on" : ""}">${n}</button>`).join("")}</div>
         <p class="hint" style="margin:8px 0 0">Automatico segue l'aspetto chiaro o scuro scelto sull'iPhone. Vale solo su questo telefono.</p></div>
+      <div class="card"><h3>🖼️ Sfondo</h3><div class="sfondi">${SFONDI.map(([k, n, imp]) => { const ap = sfondoAperto(k), usa = document.documentElement.getAttribute("data-sfondo") || "magia";
+          return `<button type="button" data-sfondo-k="${k}"${k === "magia" ? "" : ` data-sfondo="${k}"`} class="${usa === k ? "on" : ""}${ap ? "" : " chiuso"}"><i></i>${n}${ap ? "" : `<small>🔒 ${esc(IMPRESE.find(x => x[0] === imp)[2])}</small>`}</button>`; }).join("")}</div>
+        <p class="hint" style="margin:8px 0 0">${S.dev && S.dev.sviluppatore ? "Tu li hai tutti sbloccati. Gli altri li conquistano con le imprese." : "Ogni sfondo si sblocca con un'impresa: tocca quelli chiusi per sapere quale."}</p></div>
       ${FID.ok ? `<div class="card" id="g-fid"><h3>🔐 ${FID.nome()}</h3>${FID.attivo()
         ? `<p class="hint">Attivo su questo iPhone.${FID.forte() ? " La sessione è cifrata e si apre solo con il tuo volto." : " Face ID fa da serratura dell'app."} Se lasci l'app in sottofondo per più di un minuto, al ritorno chiede di nuovo ${FID.nome()}.</p><button class="btn" id="g-fid-off">Togli ${FID.nome()} da questo iPhone</button>`
         : `<p class="hint">Entra guardando l'iPhone, senza scrivere la password. Vale solo per questo telefono.</p><button class="btn pri" id="g-fid-on">Attiva ${FID.nome()}</button>`}<p class="err" id="g-fid-err"></p></div>` : ""}
@@ -1427,9 +1442,7 @@ function disegna() {
     h = top("Sviluppatore", "Visibile solo a te", "Gilda") + `<div class="card dev"><h3>🛠️ Versione dell'app</h3>
         <div class="kv"><span>Stai usando</span><b>${inDev ? `versione in sviluppo ${VERSIONE}` : `versione degli altri ${VERSIONE}`}</b></div>
         <div class="kv"><span>Gli altri usano</span><b>${ril ? "versione " + ril : "nessuna rilasciata"}</b></div>
-        ${window.DEMO_HANDLER ? "" : `<button class="btn" style="width:100%;margin-top:10px" id="dev-vista">${inDev ? "Prova la versione degli altri" : "Torna alla versione in sviluppo"}</button>`}</div>
-      <div class="card dev"><h3>💀 Sfondo dell'app</h3><div class="seg" id="dev-sfondo">${[["teschio", "Teschio"], ["magia", "Magia"]].map(([k, n]) => `<button type="button" data-sfondo-k="${k}" class="${(leggiSfondo() === "magia" ? "magia" : "teschio") === k ? "on" : ""}">${n}</button>`).join("")}</div>
-        <p class="hint" style="margin:8px 0 0">Lo vedi solo tu, su questo telefono. Gli altri hanno sempre la magia.</p></div>`;
+        ${window.DEMO_HANDLER ? "" : `<button class="btn" style="width:100%;margin-top:10px" id="dev-vista">${inDev ? "Prova la versione degli altri" : "Torna alla versione in sviluppo"}</button>`}</div>`;
     if (inDev && VERSIONE > ril) h += `<div class="card"><h3>🚀 Rilascia la versione ${VERSIONE}</h3>
         <p class="hint" style="margin-top:0">Scegli le novità da comunicare: gli altri le vedono una volta sola, alla prima apertura della nuova versione. Tocca un testo per cambiarne le parole.</p>
         <div class="nv-sel">${nuove.map(x => `<label class="nv-r"><input type="checkbox" data-nvon="${x.i}" ${sc.on[x.i] ? "checked" : ""}><textarea class="nv-txt" rows="1" data-nvtx="${x.i}" maxlength="140">${esc(sc.testi[x.i] != null ? sc.testi[x.i] : x.t)}</textarea></label>`).join("")}
@@ -1810,7 +1823,7 @@ function bind() {
   $$("[data-isa]").forEach(b => b.onclick = async () => { const id = b.dataset.isa;
     try { await rpc("pp_idea_rispondi", { iid: id, st: $(`[data-ist="${id}"]`).value, risp: $(`[data-iri="${id}"]`).value }); S.idee = null; toast("Risposta salvata"); draw(); }
     catch (e) { toast(e.message); } });
-  $$("[data-sfondo-k]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-sfondo", b.dataset.sfondoK); } catch (e) { } applicaSfondo(); draw(); });
+  $$("[data-sfondo-k]").forEach(b => b.onclick = () => { const k = b.dataset.sfondoK; sfondoAperto(k) ? scegliSfondo(k) : schedaImpresa(SFONDI.find(x => x[0] === k)[2], uid()); });
   $$("[data-tm]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-tema", b.dataset.tm); } catch (e) { } applicaAspetto(); draw(); });
   $$("[data-lu]").forEach(b => b.onclick = () => { try { localStorage.setItem("pp-luce", b.dataset.lu); } catch (e) { } applicaAspetto(); draw(); });
   if ($("#g-prof")) $("#g-prof").onclick = () => { S.profilo = !S.profilo; draw(); };
